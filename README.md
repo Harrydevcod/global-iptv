@@ -1,8 +1,14 @@
 # GLOBAL IPTV
 
-Base de um leitor IPTV para conteúdos disponibilizados pelo próprio utilizador. O objetivo inicial é preparar uma arquitetura para Android TV, Fire TV e computadores; os restantes sistemas serão avaliados em fases posteriores.
+App do operador para o serviço Global IPTV (Android TV primeiro). Só abre em dispositivos ativados com código ligado à conta do cliente no ISPM. Ver `docs/product.md` (fases) e `docs/operator-activation.md` (contrato com o ISPM).
 
-## Estado atual
+## Modo operador
+
+Ao arrancar, a app pede o código de ativação, confirma a conta no portal do ISPM e abre diretamente o catálogo do operador. Conta suspensa ou cancelada bloqueia o catálogo. Compile com `--dart-define=GLOBAL_PORTAL_URL=https://…`; sem esse valor a app mostra "Serviço por configurar".
+
+## Ferramentas de teste (protótipo genérico)
+
+O conteúdo abaixo descreve o protótipo inicial, que só aparece com `--dart-define=GLOBAL_DEV_TOOLS=true`.
 
 Existe um protótipo Flutter em `apps/global_iptv`: aceita conteúdo M3U colado, apresenta entradas HTTP(S) e abre uma tela de reprodução experimental. A lista M3U é mantida apenas em memória. Não há ainda instalador, catálogo persistente, importação por ficheiro ou URL nem EPG. A reprodução e a interface precisam de testes em dispositivos reais.
 

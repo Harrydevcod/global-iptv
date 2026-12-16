@@ -4,10 +4,22 @@ import 'core/xtream.dart';
 import 'core/source_store.dart';
 
 class XtreamScreen extends StatefulWidget {
-  const XtreamScreen({super.key, required this.onPlay, this.clientFactory});
+  const XtreamScreen({
+    super.key,
+    required this.onPlay,
+    this.clientFactory,
+    this.fixedSource,
+    this.actions = const [],
+  });
   final void Function(BuildContext context, String title, Uri url) onPlay;
   final XtreamClient Function(String server, String username, String password)?
   clientFactory;
+
+  /// Modo operador: abre diretamente esta fonte, sem login nem troca de fonte.
+  final SavedSource? fixedSource;
+
+  /// Ações extra na barra superior (ex.: menu da conta no modo operador).
+  final List<Widget> actions;
   @override
   State<XtreamScreen> createState() => _XtreamScreenState();
 }
@@ -43,6 +55,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
   @override
   void initState() {
     super.initState();
+    final fixed = widget.fixedSource;
+    if (fixed != null) {
+      readingSources = false;
+      client = makeClient(fixed.server, fixed.username, fixed.password);
+      catalogName = fixed.name.isEmpty ? 'Catálogo' : fixed.name;
+      return;
+    }
     restoreSources();
   }
 
@@ -240,7 +259,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(client == null ? 'Fontes Xtream' : catalogName)),
+    appBar: AppBar(
+      title: Text(client == null ? 'Fontes Xtream' : catalogName),
+      actions: widget.actions,
+    ),
     body: readingSources
         ? const Center(child: CircularProgressIndicator())
         : client != null
@@ -384,17 +406,19 @@ class _XtreamScreenState extends State<XtreamScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openSection(entry.$1),
         ),
-      const SizedBox(height: 20),
-      TextButton(
-        onPressed: () {
-          client?.close();
-          setState(() {
-            client = null;
-            showLogin = false;
-          });
-        },
-        child: const Text('Mudar de fonte'),
-      ),
+      if (widget.fixedSource == null) ...[
+        const SizedBox(height: 20),
+        TextButton(
+          onPressed: () {
+            client?.close();
+            setState(() {
+              client = null;
+              showLogin = false;
+            });
+          },
+          child: const Text('Mudar de fonte'),
+        ),
+      ],
     ],
   );
 

@@ -7,16 +7,48 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core/m3u.dart';
+import 'operator/activation_api.dart';
+import 'operator/operator_config.dart';
+import 'operator/operator_gate.dart';
+import 'operator/session_store.dart';
 import 'xtream_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  runApp(const GlobalIptv());
+  runApp(GlobalIptv(config: OperatorConfig.fromEnvironment()));
 }
 
+/// Cria o cliente do portal; devolve `null` se a configuração for inválida.
+ActivationApi? _portalApi(OperatorConfig config) {
+  if (!config.hasPortal) return null;
+  try {
+    return HttpActivationApi(
+      portalUrl: config.portalUrl,
+      allowInsecure: config.devTools,
+    );
+  } on ActivationException {
+    return null;
+  }
+}
+
+void _play(BuildContext context, String title, Uri url) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(
+    builder: (_) => PlayerScreen(
+      entry: PlaylistEntry(title: title, url: url),
+    ),
+  ),
+);
+
 class GlobalIptv extends StatelessWidget {
-  const GlobalIptv({super.key});
+  const GlobalIptv({super.key, required this.config, this.api, this.store});
+  final OperatorConfig config;
+
+  /// Substituíveis nos testes.
+  final ActivationApi? api;
+  final SessionStore? store;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
@@ -28,10 +60,23 @@ class GlobalIptv extends StatelessWidget {
         surface: Color(0xff151b2d),
       ),
     ),
-    home: const HomeScreen(),
+    home: OperatorGate(
+      config: config,
+      api: api ?? _portalApi(config),
+      store: store ?? SessionStore(),
+      devToolsBuilder: (_) => const HomeScreen(),
+      homeBuilder: (context, session, accountMenu) => XtreamScreen(
+        key: ValueKey('${session.service.server}|${session.service.username}'),
+        fixedSource: session.service.toSource(config.operatorName),
+        actions: [accountMenu],
+        onPlay: _play,
+      ),
+    ),
   );
 }
 
+/// Ecrã do protótipo genérico (M3U e Xtream manual). Só acessível com
+/// `GLOBAL_DEV_TOOLS=true`, para testes internos.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override

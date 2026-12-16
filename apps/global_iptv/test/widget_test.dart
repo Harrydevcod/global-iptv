@@ -1,4 +1,4 @@
-// Mesma biblioteca Material usada pela aplicação durante a migração.
+// Mesma biblioteca Material usada pela aplicaÃ§Ã£o durante a migraÃ§Ã£o.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,7 +8,7 @@ import 'package:global_iptv/main.dart';
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('valida os dados de login Xtream', (tester) async {
-    await tester.pumpWidget(const GlobalIptv());
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await tester.tap(find.text('Ligar Xtream'));
     await tester.pumpAndSettle();
     expect(find.text('Nome da fonte (opcional)'), findsOneWidget);
@@ -25,7 +25,7 @@ void main() {
     );
   });
   testWidgets('permite adicionar uma lista M3U', (tester) async {
-    await tester.pumpWidget(const GlobalIptv());
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await tester.tap(find.text('Adicionar lista'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -35,7 +35,7 @@ void main() {
     await tester.tap(find.text('Adicionar'));
     await tester.pumpAndSettle();
     expect(find.text('Canal teste'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'não existe');
+    await tester.enterText(find.byType(TextField), 'nÃ£o existe');
     await tester.pumpAndSettle();
     expect(find.text('Nenhum canal encontrado.'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'TESTE');
