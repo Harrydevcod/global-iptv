@@ -1,0 +1,665 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'core/xtream.dart';
+import 'core/source_store.dart';
+
+class XtreamScreen extends StatefulWidget {
+  const XtreamScreen({super.key, required this.onPlay, this.clientFactory});
+  final void Function(BuildContext context, String title, Uri url) onPlay;
+  final XtreamClient Function(String server, String username, String password)?
+  clientFactory;
+  @override
+  State<XtreamScreen> createState() => _XtreamScreenState();
+}
+
+class _XtreamScreenState extends State<XtreamScreen> {
+  final sourceName = TextEditingController();
+  final server = TextEditingController();
+  final username = TextEditingController();
+  final password = TextEditingController();
+  final store = SourceStore();
+  List<SavedSource> sources = [];
+  bool readingSources = true;
+  bool showLogin = false;
+  bool storageUnavailable = false;
+  XtreamClient? client;
+  String? error;
+  bool loading = false;
+  int? tab;
+  String query = '';
+  String catalogName = 'Catálogo Xtream';
+  List<List<XtreamItem>?> catalog = [null, null, null];
+  List<List<XtreamCategory>> categories = [[], [], []];
+  final sectionLoading = [false, false, false];
+  final sectionErrors = <String?>[null, null, null];
+  final categoriesLoaded = [false, false, false];
+  final requestVersion = [0, 0, 0];
+  String? country;
+  String? categoryId;
+  XtreamClient makeClient(String url, String user, String pass) =>
+      widget.clientFactory?.call(url, user, pass) ??
+      XtreamClient(server: url, username: user, password: pass);
+
+  @override
+  void initState() {
+    super.initState();
+    restoreSources();
+  }
+
+  Future<void> restoreSources() async {
+    try {
+      final saved = await store.read();
+      if (mounted) {
+        setState(() {
+          sources = saved;
+          showLogin = saved.isEmpty;
+          readingSources = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          storageUnavailable = true;
+          showLogin = true;
+          readingSources = false;
+          error = 'Não foi possível aceder ao armazenamento seguro.';
+        });
+      }
+    }
+  }
+
+  void activateSource(SavedSource source, {XtreamClient? validated}) {
+    client?.close();
+    setState(() {
+      client =
+          validated ??
+          makeClient(source.server, source.username, source.password);
+      catalogName = source.name.isEmpty ? 'Catálogo Xtream' : source.name;
+      tab = null;
+      query = '';
+      country = null;
+      categoryId = null;
+      catalog = [null, null, null];
+      categories = [[], [], []];
+      for (var i = 0; i < 3; i++) {
+        sectionLoading[i] = false;
+        sectionErrors[i] = null;
+        categoriesLoaded[i] = false;
+        requestVersion[i]++;
+      }
+    });
+  }
+
+  Future<void> openSection(int index) async {
+    if (tab == index) return;
+    setState(() {
+      if (tab != index && index != 0) {
+        catalog[index] = null;
+        requestVersion[index]++;
+        sectionLoading[index] = false;
+      }
+      tab = index;
+      country = null;
+      categoryId = null;
+      query = '';
+    });
+    if (categoriesLoaded[index]) {
+      if (index == 0 && catalog[index] == null && !sectionLoading[index]) {
+        await loadItems(index, null);
+      }
+      return;
+    }
+    final active = client!;
+    setState(() {
+      sectionLoading[index] = true;
+      sectionErrors[index] = null;
+    });
+    try {
+      List<XtreamCategory> groups;
+      try {
+        groups = await active.categories(XtreamKind.values[index]);
+      } on XtreamException {
+        groups = [];
+      }
+      if (!mounted || client != active) return;
+      setState(() {
+        categories[index] = groups;
+        categoriesLoaded[index] = true;
+        sectionLoading[index] = false;
+      });
+      if (index == 0 || groups.isEmpty) await loadItems(index, null);
+    } on XtreamException catch (e) {
+      if (mounted && client == active) {
+        setState(() {
+          sectionLoading[index] = false;
+          sectionErrors[index] = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> loadItems(int index, String? selectedCategory) async {
+    final active = client!;
+    final version = ++requestVersion[index];
+    setState(() {
+      sectionLoading[index] = true;
+      sectionErrors[index] = null;
+      catalog[index] = null;
+    });
+    try {
+      final items = await active.load(
+        XtreamKind.values[index],
+        categoryId: selectedCategory,
+      );
+      if (!mounted || client != active || requestVersion[index] != version) {
+        return;
+      }
+      setState(() {
+        catalog[index] = items;
+        sectionLoading[index] = false;
+      });
+    } on XtreamException catch (e) {
+      if (mounted && client == active && requestVersion[index] == version) {
+        setState(() {
+          sectionLoading[index] = false;
+          sectionErrors[index] = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> login() async {
+    if (server.text.trim().isEmpty ||
+        username.text.trim().isEmpty ||
+        password.text.isEmpty) {
+      setState(
+        () => error = 'Preencha o servidor, o utilizador e a palavra-passe.',
+      );
+      return;
+    }
+    XtreamClient? pending;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      pending = makeClient(server.text, username.text.trim(), password.text);
+      await pending.authenticate();
+      if (storageUnavailable) throw StateError('storage unavailable');
+      final source = SavedSource(
+        name: sourceName.text.trim(),
+        server: pending.base.toString(),
+        username: username.text.trim(),
+        password: password.text,
+      );
+      final updated = [
+        ...sources.where(
+          (s) => s.server != source.server || s.username != source.username,
+        ),
+        source,
+      ];
+      await store.save(updated);
+      if (!mounted) {
+        pending.close();
+        return;
+      }
+      setState(() {
+        sources = updated;
+        loading = false;
+      });
+      activateSource(source, validated: pending);
+      password.clear();
+    } on XtreamException catch (e) {
+      pending?.close();
+      if (mounted) {
+        setState(() {
+          error = e.message;
+          loading = false;
+        });
+      }
+    } catch (_) {
+      pending?.close();
+      if (mounted) {
+        setState(() {
+          error = 'Não foi possível guardar a fonte no armazenamento seguro.';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    client?.close();
+    sourceName.dispose();
+    server.dispose();
+    username.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(client == null ? 'Fontes Xtream' : catalogName)),
+    body: readingSources
+        ? const Center(child: CircularProgressIndicator())
+        : client != null
+        ? (tab == null ? sectionsView() : catalogView())
+        : showLogin
+        ? loginView()
+        : sourcesView(),
+  );
+
+  Widget loginView() => Center(
+    child: SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Ligue o seu provedor',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'A fonte será validada e guardada de forma segura neste dispositivo.',
+              ),
+              const SizedBox(height: 24),
+              TextField(
+                controller: sourceName,
+                enabled: !loading,
+                maxLength: 80,
+                decoration: const InputDecoration(
+                  labelText: 'Nome da fonte (opcional)',
+                  hintText: 'Ex.: Sala ou Provedor principal',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: server,
+                enabled: !loading,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Servidor',
+                  hintText: 'https://servidor:porta',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: username,
+                enabled: !loading,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Utilizador',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                enabled: !loading,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                onSubmitted: (_) {
+                  if (!loading) login();
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Palavra-passe',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.',
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: Colors.redAccent)),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: loading ? null : login,
+                child: Text(loading ? 'A ligar…' : 'Ligar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget sourcesView() => ListView(
+    padding: const EdgeInsets.all(24),
+    children: [
+      const Text(
+        'As suas fontes',
+        style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 16),
+      for (final source in sources)
+        ListTile(
+          leading: const Icon(Icons.live_tv),
+          title: Text(source.name.isEmpty ? 'Fonte Xtream' : source.name),
+          subtitle: Text(Uri.tryParse(source.server)?.host ?? ''),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => activateSource(source),
+        ),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: () => setState(() {
+          showLogin = true;
+          error = null;
+        }),
+        icon: const Icon(Icons.add),
+        label: const Text('Adicionar fonte Xtream'),
+      ),
+    ],
+  );
+
+  Widget sectionsView() => ListView(
+    padding: const EdgeInsets.all(24),
+    children: [
+      Text(
+        catalogName,
+        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 12),
+      const Text('Escolha o conteúdo que pretende carregar.'),
+      const SizedBox(height: 20),
+      for (final entry in [
+        (Icons.live_tv, 'TV em direto'),
+        (Icons.movie_outlined, 'Filmes'),
+        (Icons.video_library_outlined, 'Séries'),
+      ].indexed)
+        ListTile(
+          leading: Icon(entry.$2.$1),
+          title: Text(entry.$2.$2),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => openSection(entry.$1),
+        ),
+      const SizedBox(height: 20),
+      TextButton(
+        onPressed: () {
+          client?.close();
+          setState(() {
+            client = null;
+            showLogin = false;
+          });
+        },
+        child: const Text('Mudar de fonte'),
+      ),
+    ],
+  );
+
+  Widget catalogView() {
+    final currentTab = tab!;
+    final items = catalog[currentTab] ?? [];
+    final groups = categories[currentTab];
+    final byId = {for (final group in groups) group.id: group};
+    final countrySet = groups
+        .map((group) => countryForCategory(group.name))
+        .toSet();
+    if (items.any((item) => !byId.containsKey(item.categoryId))) {
+      countrySet.add('Outros');
+    }
+    final countries = countrySet.toList()..sort();
+    final filteredGroups = groups
+        .where(
+          (group) =>
+              country == null || countryForCategory(group.name) == country,
+        )
+        .toList();
+    final visible = items
+        .where(
+          (item) =>
+              item.name.toLowerCase().contains(query) &&
+              (categoryId == null || item.categoryId == categoryId) &&
+              (country == null ||
+                  countryForCategory(byId[item.categoryId]?.name ?? '') ==
+                      country),
+        )
+        .toList(growable: false);
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('TV em direto')),
+              ButtonSegment(value: 1, label: Text('Filmes')),
+              ButtonSegment(value: 2, label: Text('Séries')),
+            ],
+            selected: {currentTab},
+            onSelectionChanged: (value) => openSection(value.first),
+          ),
+          TextButton(
+            onPressed: () => setState(() => tab = null),
+            child: const Text('Escolher conteúdo'),
+          ),
+          const SizedBox(height: 16),
+          if (groups.isNotEmpty) ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: country,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'País',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Todos os países'),
+                      ),
+                      for (final value in countries)
+                        DropdownMenuItem(value: value, child: Text(value)),
+                    ],
+                    onChanged: (value) => setState(() {
+                      country = value;
+                      categoryId = null;
+                      if (currentTab != 0) {
+                        catalog[currentTab] = null;
+                        requestVersion[currentTab]++;
+                        sectionLoading[currentTab] = false;
+                      }
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 300,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('$currentTab/$country'),
+                    initialValue: categoryId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Categoria',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Todas as categorias'),
+                      ),
+                      for (final group in filteredGroups)
+                        DropdownMenuItem(
+                          value: group.id,
+                          child: Text(
+                            group.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      setState(() => categoryId = value);
+                      if (currentTab != 0) loadItems(currentTab, value);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          TextField(
+            key: ValueKey('search-$currentTab'),
+            onChanged: (value) =>
+                setState(() => query = value.trim().toLowerCase()),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Pesquisar no catálogo',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: sectionLoading[currentTab]
+                ? const Center(child: CircularProgressIndicator())
+                : sectionErrors[currentTab] != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(sectionErrors[currentTab]!),
+                        TextButton(
+                          onPressed: () {
+                            if (categoriesLoaded[currentTab]) {
+                              loadItems(currentTab, categoryId);
+                            } else {
+                              setState(() => tab = null);
+                              openSection(currentTab);
+                            }
+                          },
+                          child: const Text('Tentar novamente'),
+                        ),
+                      ],
+                    ),
+                  )
+                : catalog[currentTab] == null && groups.isNotEmpty
+                ? const Center(
+                    child: Text(
+                      'Escolha uma categoria para carregar os conteúdos.',
+                    ),
+                  )
+                : visible.isEmpty
+                ? const Center(child: Text('Não há conteúdos para mostrar.'))
+                : ListView.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) {
+                      final item = visible[index];
+                      return ListTile(
+                        title: Text(item.name),
+                        leading: Icon(
+                          currentTab == 0
+                              ? Icons.live_tv
+                              : currentTab == 1
+                              ? Icons.movie_outlined
+                              : Icons.video_library_outlined,
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          if (item.kind == XtreamKind.series) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => EpisodesScreen(
+                                  client: client!,
+                                  series: item,
+                                  onPlay: widget.onPlay,
+                                ),
+                              ),
+                            );
+                          } else {
+                            play(item);
+                          }
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void play(XtreamItem item) {
+    try {
+      widget.onPlay(context, item.name, client!.stream(item));
+    } on XtreamException catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
+class EpisodesScreen extends StatelessWidget {
+  const EpisodesScreen({
+    super.key,
+    required this.client,
+    required this.series,
+    required this.onPlay,
+  });
+  final XtreamClient client;
+  final XtreamItem series;
+  final void Function(BuildContext, String, Uri) onPlay;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(series.name)),
+    body: FutureBuilder<Map<String, List<XtreamItem>>>(
+      future: client.episodes(series.id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(
+            child: Text('Não foi possível carregar os episódios.'),
+          );
+        }
+        final groups = snapshot.data ?? {};
+        if (groups.isEmpty) {
+          return const Center(child: Text('Não há episódios disponíveis.'));
+        }
+        final seasons = groups.keys.toList()
+          ..sort(
+            (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
+          );
+        return ListView(
+          children: [
+            for (final season in seasons)
+              ExpansionTile(
+                title: Text('Temporada $season'),
+                children: [
+                  for (final item in groups[season]!)
+                    ListTile(
+                      title: Text(item.name),
+                      trailing: const Icon(Icons.play_arrow),
+                      onTap: () {
+                        try {
+                          onPlay(context, item.name, client.stream(item));
+                        } on XtreamException catch (e) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(e.message)));
+                        }
+                      },
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}

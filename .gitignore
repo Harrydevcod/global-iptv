@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.log
+.reversa/flutter-sdk/
+.reversa/rea-tools/
+.reversa/rea-iptvs/
+.idea/
+*.iml

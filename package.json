@@ -1,0 +1,9 @@
+{
+  "name": "global-iptv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Base multiplataforma para um leitor IPTV com conteúdos fornecidos pelo utilizador.",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
+}
