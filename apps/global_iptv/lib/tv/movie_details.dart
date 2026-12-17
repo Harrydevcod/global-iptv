@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/xtream.dart';
 import 'movie_browse.dart';
 import 'poster_grid.dart';
+import 'trailer_screen.dart';
 
 /// Página do filme: imagem larga, cartaz, sinopse, elenco, duração, género,
 /// "Ver"/"Continuar", trailer e títulos parecidos.
@@ -43,10 +44,10 @@ class MovieDetailsScreen extends StatefulWidget {
 class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   late Future<VodInfo> info = widget.loadInfo(widget.item);
 
-  Future<void> trailer(Uri url) async {
+  Future<void> trailer(Uri? url) async {
     final open = widget.openTrailer;
-    if (open != null) return open(url);
-    await launchTrailer(context, url, title: widget.item.name);
+    if (open != null && url != null) return open(url);
+    await playTrailerFor(context, widget.item, catalogUrl: url);
   }
 
   Widget fact(String label, String value) => value.isEmpty
@@ -133,12 +134,12 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       icon: const Icon(Icons.replay),
                       label: const Text('Desde o início'),
                     ),
-                  if (trailerUrl != null)
-                    OutlinedButton.icon(
-                      onPressed: () => trailer(trailerUrl),
-                      icon: const Icon(Icons.smart_display_outlined),
-                      label: const Text('Trailer'),
-                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('detalhes-trailer'),
+                    onPressed: () => trailer(trailerUrl),
+                    icon: const Icon(Icons.smart_display_outlined),
+                    label: const Text('Trailer'),
+                  ),
                 ],
               ),
               const SizedBox(height: 20),

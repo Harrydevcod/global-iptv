@@ -160,12 +160,7 @@ Future<void> launchTrailer(
   String title = 'Trailer',
 }) async {
   if (youtubeIdOf(url.toString()) != null) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => TrailerScreen(url: url, title: title),
-      ),
-    );
+    await showTrailer(context, url, title: title);
     return;
   }
   final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -394,17 +389,16 @@ class _MovieBrowseState extends State<MovieBrowse> {
                     : null,
                 onPlay: () => widget.onPlay(hero),
                 onDetails: () => widget.onDetails(hero),
-                onTrailer: infos[hero.id]?.trailerUrl == null
-                    ? null
-                    : () {
-                        final url = infos[hero.id]!.trailerUrl!;
-                        final open = widget.openTrailer;
-                        unawaited(
-                          open != null
-                              ? open(url)
-                              : launchTrailer(context, url, title: hero.name),
-                        );
-                      },
+                // Sempre disponível: sem trailer no catálogo, procura-o.
+                onTrailer: () {
+                  final url = infos[hero.id]?.trailerUrl;
+                  final open = widget.openTrailer;
+                  unawaited(
+                    open != null && url != null
+                        ? open(url)
+                        : playTrailerFor(context, hero, catalogUrl: url),
+                  );
+                },
                 onPrevious: () => showHero(heroIndex - 1),
                 onNext: () => showHero(heroIndex + 1),
               ),

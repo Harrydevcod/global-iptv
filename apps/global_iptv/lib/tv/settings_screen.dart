@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/channel_library.dart';
 import '../core/featured_prefs.dart';
+import '../core/trailer_finder.dart';
 import '../core/my_list.dart';
 import '../core/parental.dart';
 import '../core/profile_scope.dart';
@@ -51,6 +52,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ChannelLibrary get library => widget.library ?? channelLibrary;
   WatchProgress get progress => widget.progress ?? watchProgress;
   final osKey = TextEditingController();
+  final tmdbKey = TextEditingController();
+  final ytKey = TextEditingController();
   final subdlKey = TextEditingController();
   final aiKey = TextEditingController();
   bool ready = false;
@@ -65,8 +68,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         catalogViewPrefs.load(),
         library.load(),
         progress.load(),
+        trailerFinder.load(),
       ]).then((_) {
         if (!mounted) return;
+        tmdbKey.text = trailerFinder.tmdbKey;
+        ytKey.text = trailerFinder.youtubeKey;
         osKey.text = subs.openSubtitlesKey;
         subdlKey.text = subs.subdlKey;
         aiKey.text = subs.aiKey;
@@ -78,6 +84,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     osKey.dispose();
+    tmdbKey.dispose();
+    ytKey.dispose();
     subdlKey.dispose();
     aiKey.dispose();
     super.dispose();
@@ -85,6 +93,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void notify(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> saveTrailerKeys() async {
+    trailerFinder
+      ..tmdbKey = tmdbKey.text.trim()
+      ..youtubeKey = ytKey.text.trim();
+    await trailerFinder.save();
+    notify('Chaves dos trailers guardadas neste aparelho.');
+  }
 
   Future<void> saveKeys() async {
     subs
@@ -390,6 +406,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           alignment: Alignment.centerRight,
                           child: FilledButton(
                             onPressed: saveKeys,
+                            child: const Text('Guardar chaves'),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    section('Trailers', [
+                      ListTile(
+                        leading: const Icon(Icons.smart_display_outlined),
+                        title: const Text('Abrir trailers'),
+                        subtitle: const Text(
+                          'Tocam sempre dentro da app. Pode alternar no '
+                          'próprio trailer.',
+                        ),
+                        trailing: SegmentedButton<TrailerMode>(
+                          key: const ValueKey('modo-trailer'),
+                          segments: const [
+                            ButtonSegment(
+                              value: TrailerMode.compact,
+                              label: Text('Recolhido'),
+                            ),
+                            ButtonSegment(
+                              value: TrailerMode.fullscreen,
+                              label: Text('Ecrã inteiro'),
+                            ),
+                          ],
+                          selected: {trailerFinder.mode},
+                          onSelectionChanged: (s) {
+                            setState(() => trailerFinder.mode = s.first);
+                            unawaited(trailerFinder.save());
+                          },
+                        ),
+                      ),
+                      const ListTile(
+                        leading: Icon(Icons.travel_explore),
+                        title: Text('Títulos sem trailer no catálogo'),
+                        subtitle: Text(
+                          'Com uma chave grátis do TMDB (themoviedb.org > '
+                          'Definições > API) ou do YouTube (Google Cloud > '
+                          'YouTube Data API v3), a app encontra o trailer '
+                          'certo. Sem chave, abre a pesquisa do YouTube '
+                          'dentro da app.',
+                        ),
+                      ),
+                      keyField(
+                        tmdbKey,
+                        'Chave da API do TMDB (v3)',
+                        'Recomendado: encontra o trailer oficial, em '
+                            'português quando existe.',
+                      ),
+                      keyField(
+                        ytKey,
+                        'Chave da YouTube Data API',
+                        'Alternativa: procura "título ano trailer" no '
+                            'YouTube.',
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            key: const ValueKey('guardar-chaves-trailer'),
+                            onPressed: saveTrailerKeys,
                             child: const Text('Guardar chaves'),
                           ),
                         ),

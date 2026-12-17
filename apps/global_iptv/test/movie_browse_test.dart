@@ -166,7 +166,8 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 / 2'), findsOneWidget);
-    expect(find.byKey(const ValueKey('destaque-trailer')), findsNothing);
+    // Sem trailer no catálogo o botão continua (procura no TMDB/YouTube).
+    expect(find.byKey(const ValueKey('destaque-trailer')), findsOneWidget);
 
     // Com o comando no botão "seguinte": troca, o foco fica lá e deixa de
     // rodar sozinho enquanto escolhe.

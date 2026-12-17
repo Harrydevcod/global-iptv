@@ -33,6 +33,7 @@ import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/year_filter.dart';
+import 'tv/trailer_screen.dart';
 import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
 
@@ -1811,34 +1812,19 @@ class _XtreamScreenState extends State<XtreamScreen> {
       url = null;
     }
     if (!mounted) return;
-    if (url == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Este título não tem trailer.')),
-        );
-      return;
-    }
-    await launchTrailer(context, url, title: item.name);
+    // Sem trailer no catálogo: TMDB/YouTube ou pesquisa dentro da app.
+    await playTrailerFor(context, item, catalogUrl: url);
   }
 
   /// Botões da pré-visualização de um filme: Trailer (se o fornecedor o
   /// indicar) e Informações.
   List<Widget> previewActions(XtreamItem item) => [
-    FutureBuilder<VodInfo>(
-      key: ValueKey('trailer-${item.id}'),
-      future: client!.vodInfo(item),
-      builder: (context, snapshot) {
-        final url = snapshot.data?.trailerUrl;
-        if (url == null) return const SizedBox.shrink();
-        return OutlinedButton.icon(
-          key: const ValueKey('previa-trailer'),
-          onPressed: () =>
-              unawaited(launchTrailer(context, url, title: item.name)),
-          icon: const Icon(Icons.smart_display_outlined),
-          label: const Text('Trailer'),
-        );
-      },
+    // Sempre: sem trailer no catálogo, procura-o (TMDB/YouTube).
+    OutlinedButton.icon(
+      key: const ValueKey('previa-trailer'),
+      onPressed: () => unawaited(openTrailerOf(item)),
+      icon: const Icon(Icons.smart_display_outlined),
+      label: const Text('Trailer'),
     ),
     OutlinedButton.icon(
       key: const ValueKey('previa-info'),

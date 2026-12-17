@@ -41,8 +41,13 @@ jobs:
       - name: Runtime do Visual C++
         run: |
           $out = 'build\windows\x64\runner\Release'
-          Get-ChildItem C:\Windows\System32 -Include msvcp140*.dll,vcruntime140*.dll,concrt140.dll -File -Name |
-            ForEach-Object { Copy-Item "C:\Windows\System32\$_" $out -Force; "copiado $_" }
+          # So as DLL de release redistribuiveis (nunca as de debug, *d.dll).
+          foreach ($dll in 'msvcp140.dll','msvcp140_1.dll','msvcp140_2.dll',
+                           'msvcp140_atomic_wait.dll','msvcp140_codecvt_ids.dll',
+                           'vcruntime140.dll','vcruntime140_1.dll','concrt140.dll') {
+            $src = "C:\Windows\System32\$dll"
+            if (Test-Path $src) { Copy-Item $src $out -Force; "copiado $dll" }
+          }
 
       - name: Inno Setup
         run: |
