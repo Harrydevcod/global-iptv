@@ -1,11 +1,26 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/source_store.dart';
 
 class XtreamScreen extends StatefulWidget {
-  const XtreamScreen({super.key, required this.onPlay, this.clientFactory});
+  const XtreamScreen({
+    super.key,
+    required this.onPlay,
+    this.clientFactory,
+    this.onPlayLive,
+  });
   final void Function(BuildContext context, String title, Uri url) onPlay;
+
+  /// Opcional: abre um canal em direto com a lista de canais visíveis,
+  /// para trocar de canal no leitor. Sem isto, usa [onPlay].
+  final void Function(
+    BuildContext context,
+    List<PlaylistEntry> channels,
+    int index,
+  )?
+  onPlayLive;
   final XtreamClient Function(String server, String username, String password)?
   clientFactory;
   @override
@@ -582,7 +597,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                               ),
                             );
                           } else {
-                            play(item);
+                            play(item, visible);
                           }
                         },
                       );
@@ -594,7 +609,27 @@ class _XtreamScreenState extends State<XtreamScreen> {
     );
   }
 
-  void play(XtreamItem item) {
+  void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
+    final onPlayLive = widget.onPlayLive;
+    if (item.kind == XtreamKind.live && onPlayLive != null) {
+      // Lista de canais visíveis, para trocar de canal dentro do leitor.
+      final channels = <PlaylistEntry>[];
+      var start = 0;
+      for (final channel in visible.where((i) => i.kind == XtreamKind.live)) {
+        try {
+          if (identical(channel, item)) start = channels.length;
+          channels.add(
+            PlaylistEntry(title: channel.name, url: client!.stream(channel)),
+          );
+        } on XtreamException {
+          continue;
+        }
+      }
+      if (channels.isNotEmpty) {
+        onPlayLive(context, channels, start);
+        return;
+      }
+    }
     try {
       widget.onPlay(context, item.name, client!.stream(item));
     } on XtreamException catch (e) {

@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core/m3u.dart';
+import 'tv/live_playback.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'xtream_screen.dart';
@@ -159,6 +160,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+                            onPlayLive: (context, channels, index) =>
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PlayerScreen.live(
+                                      channels: channels,
+                                      index: index,
+                                    ),
+                                  ),
+                                ),
                           ),
                         ),
                       ),
@@ -257,8 +268,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          PlayerScreen(entry: entry),
+                                      builder: (_) => PlayerScreen.live(
+                                        channels: visible,
+                                        index: index,
+                                      ),
                                     ),
                                   ),
                                 );
@@ -277,70 +290,228 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.entry});
+  const PlayerScreen({super.key, required this.entry})
+    : channels = const [],
+      index = 0,
+      live = false;
+
+  /// Canal em direto com lista de canais: cima/baixo trocam de canal e o
+  /// leitor religa sozinho quando a emissão cai.
+  PlayerScreen.live({super.key, required this.channels, required this.index})
+    : entry = channels[index],
+      live = true;
+
   final PlaylistEntry entry;
+  final List<PlaylistEntry> channels;
+  final int index;
+  final bool live;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  static const policy = ReconnectPolicy();
   late final player = Player();
   late final controller = VideoController(player);
-  StreamSubscription<String>? errors;
+  final subscriptions = <StreamSubscription<Object?>>[];
+  late int index = widget.index;
+  late PlaylistEntry current = widget.entry;
   bool failed = false;
+  bool reconnecting = false;
+  bool showBanner = false;
+  int attempts = 0;
+  int generation = 0;
+  Timer? retryTimer, bannerTimer;
+
+  bool get hasChannels => widget.channels.length > 1;
+
   @override
   void initState() {
     super.initState();
-    errors = player.stream.error.listen((_) {
-      if (mounted) setState(() => failed = true);
-    });
+    subscriptions
+      ..add(player.stream.error.listen((_) => onDrop()))
+      ..add(
+        player.stream.completed.listen((done) {
+          // Num canal em direto, "terminou" significa que a emissão caiu.
+          if (done && widget.live) onDrop();
+        }),
+      )
+      ..add(
+        player.stream.buffering.listen((buffering) {
+          if (!buffering && player.state.playing && mounted) {
+            if (attempts > 0 || reconnecting) {
+              setState(() {
+                attempts = 0;
+                reconnecting = false;
+              });
+            }
+          }
+        }),
+      );
+    if (hasChannels) flashBanner();
+    openCurrent();
+  }
+
+  void openCurrent() {
+    final mine = ++generation;
     unawaited(
-      player.open(Media(widget.entry.url.toString())).catchError((Object _) {
-        if (mounted) setState(() => failed = true);
+      player.open(Media(current.url.toString())).catchError((Object _) {
+        if (mine == generation) onDrop();
       }),
     );
   }
 
+  void onDrop() {
+    if (!mounted) return;
+    if (!widget.live) {
+      setState(() => failed = true);
+      return;
+    }
+    if (retryTimer?.isActive ?? false) return;
+    final delay = policy.delayFor(attempts + 1);
+    if (delay == null) {
+      setState(() {
+        failed = true;
+        reconnecting = false;
+      });
+      return;
+    }
+    setState(() {
+      attempts++;
+      reconnecting = true;
+    });
+    retryTimer = Timer(delay, () {
+      if (mounted) openCurrent();
+    });
+  }
+
+  void retry() {
+    retryTimer?.cancel();
+    setState(() {
+      failed = false;
+      reconnecting = false;
+      attempts = 0;
+    });
+    openCurrent();
+  }
+
+  void flashBanner() {
+    bannerTimer?.cancel();
+    showBanner = true;
+    bannerTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => showBanner = false);
+    });
+  }
+
+  void switchChannel(int step) {
+    if (!hasChannels) return;
+    retryTimer?.cancel();
+    setState(() {
+      index = wrapChannel(index, step, widget.channels.length);
+      current = widget.channels[index];
+      failed = false;
+      reconnecting = false;
+      attempts = 0;
+      flashBanner();
+    });
+    openCurrent();
+  }
+
   @override
   void dispose() {
-    unawaited(errors?.cancel());
+    retryTimer?.cancel();
+    bannerTimer?.cancel();
+    for (final subscription in subscriptions) {
+      unawaited(subscription.cancel());
+    }
     player.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.entry.title)),
-    body: failed
-        ? const Center(
-            child: Text(
-              'Não foi possível reproduzir este conteúdo. Verifique a fonte e a ligação.',
-            ),
-          )
-        : TvPlayerKeys(
-            onToggle: () => unawaited(player.playOrPause()),
-            onPlay: () => unawaited(player.play()),
-            onPause: () => unawaited(player.pause()),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Center(child: Video(controller: controller)),
-                // Indicador de pausa visível de longe quando se usa o comando.
-                StreamBuilder<bool>(
-                  stream: player.stream.playing,
-                  initialData: true,
-                  builder: (context, snapshot) => snapshot.data == false
-                      ? const IgnorePointer(
-                          child: Icon(
-                            Icons.pause_circle_filled,
-                            size: 96,
-                            color: Color(0xccffffff),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
+    appBar: AppBar(title: Text(current.title)),
+    body: TvPlayerKeys(
+      onToggle: failed ? retry : () => unawaited(player.playOrPause()),
+      onPlay: () => unawaited(player.play()),
+      onPause: () => unawaited(player.pause()),
+      onChannelUp: hasChannels ? () => switchChannel(-1) : null,
+      onChannelDown: hasChannels ? () => switchChannel(1) : null,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (failed)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  [
+                    'Não foi possível reproduzir este conteúdo. Verifique a fonte e a ligação.',
+                    if (widget.live) 'Carregue em OK para tentar novamente.',
+                    if (hasChannels) 'Use cima/baixo para mudar de canal.',
+                  ].join('\n'),
+                  textAlign: TextAlign.center,
                 ),
-              ],
+              ),
+            )
+          else
+            Center(child: Video(controller: controller)),
+          // Indicador de pausa visível de longe quando se usa o comando.
+          if (!failed)
+            StreamBuilder<bool>(
+              stream: player.stream.playing,
+              initialData: true,
+              builder: (context, snapshot) =>
+                  snapshot.data == false && !reconnecting
+                  ? const IgnorePointer(
+                      child: Icon(
+                        Icons.pause_circle_filled,
+                        size: 96,
+                        color: Color(0xccffffff),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
-          ),
+          if (reconnecting && !failed)
+            const IgnorePointer(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text('Sinal perdido. A religar…'),
+                ],
+              ),
+            ),
+          if (showBanner)
+            Positioned(
+              left: 24,
+              top: 24,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xcc090e1c),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xffa77cff)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      '${index + 1}  ${current.title}',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }

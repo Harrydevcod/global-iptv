@@ -11,11 +11,16 @@ class TvPlayerKeys extends StatelessWidget {
     required this.onToggle,
     this.onPlay,
     this.onPause,
+    this.onChannelUp,
+    this.onChannelDown,
   });
 
   final Widget child;
   final VoidCallback onToggle;
   final VoidCallback? onPlay, onPause;
+
+  /// Cima/CH+ e baixo/CH− (só quando há lista de canais).
+  final VoidCallback? onChannelUp, onChannelDown;
 
   static final _toggle = {
     LogicalKeyboardKey.select,
@@ -31,6 +36,18 @@ class TvPlayerKeys extends StatelessWidget {
     final key = event.logicalKey;
     if (_toggle.contains(key)) {
       onToggle();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.channelUp) &&
+        onChannelUp != null) {
+      onChannelUp!();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.channelDown) &&
+        onChannelDown != null) {
+      onChannelDown!();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaPlay && onPlay != null) {
