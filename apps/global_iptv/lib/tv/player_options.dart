@@ -237,23 +237,37 @@ class PlayerOptionsPanel extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onClose();
       },
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Material(
-          color: const Color(0xee090e1c),
-          child: SizedBox(
-            width: 340,
-            // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor
-            // focado, e as setas não saem do painel.
-            child: FocusScope(
-              autofocus: true,
-              child: ListView(
-                padding: const EdgeInsets.only(top: 8),
-                children: children,
+      child: Stack(
+        children: [
+          // Clicar fora do painel fecha-o (e não chega ao vídeo).
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('fora-do-painel'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onClose,
+              onSecondaryTap: onClose,
+              child: const ColoredBox(color: Color(0x33000000)),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              color: const Color(0xee090e1c),
+              child: SizedBox(
+                width: 340,
+                // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor
+                // focado, e as setas não saem do painel.
+                child: FocusScope(
+                  autofocus: true,
+                  child: ListView(
+                    padding: const EdgeInsets.only(top: 8),
+                    children: children,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
