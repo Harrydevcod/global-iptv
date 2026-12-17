@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core/backup_sources.dart';
+import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
@@ -470,7 +471,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       widget.episodes.isNotEmpty && episode + 1 < widget.episodes.length;
 
   void saveProgress({bool force = false}) {
-    if (widget.live) return;
+    // Programas vistos de novo não entram em "Continuar a ver".
+    if (widget.live || isCatchupUrl(current.url)) return;
     final now = DateTime.now();
     if (!force && now.difference(lastSave) < const Duration(seconds: 10)) {
       return;
@@ -531,6 +533,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           channels: channels,
           load: guide.load,
           initialIndex: at < 0 ? 0 : at,
+          canReplay: guide.canReplay,
+          onReplay: guide.onReplay,
           onPlay: (gridContext, row) =>
               Navigator.of(gridContext).pop(positions[row]),
         ),

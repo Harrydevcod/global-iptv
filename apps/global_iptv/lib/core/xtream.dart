@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'catchup.dart';
 import 'epg.dart';
 
 enum XtreamKind { live, movie, series }
@@ -15,6 +16,7 @@ class XtreamItem {
     this.extension = '',
     this.categoryId = '',
     this.epgChannelId = '',
+    this.archiveDays = 0,
   });
   final String id;
   final String name;
@@ -24,6 +26,9 @@ class XtreamItem {
 
   /// `channel id` do canal no guia XMLTV (vazio se o fornecedor não o der).
   final String epgChannelId;
+
+  /// Dias de arquivo para "Ver de novo" (0 = o servidor não guarda).
+  final int archiveDays;
 }
 
 class XtreamCategory {
@@ -189,6 +194,33 @@ class XtreamClient {
     return utf8.decode(bytes, allowMalformed: true);
   }
 
+  Duration? _serverOffset;
+
+  /// Fuso do servidor (para o timeshift), lido uma vez de `server_info`.
+  Future<Duration> serverOffset() async {
+    final cached = _serverOffset;
+    if (cached != null) return cached;
+    final data = await _get();
+    final info = data is Map ? data['server_info'] : null;
+    return _serverOffset = serverOffsetFrom(info is Map ? info : null);
+  }
+
+  /// URL para ver de novo [program] de um canal com arquivo.
+  Future<Uri> catchup(XtreamItem item, EpgProgram program) async {
+    if (!_validId(item.id) || item.archiveDays <= 0) {
+      throw const XtreamException('Este canal não tem arquivo.');
+    }
+    final offset = await serverOffset();
+    return _uri([
+      'timeshift',
+      username,
+      password,
+      '${timeshiftMinutes(program)}',
+      formatTimeshiftStart(program.start, offset),
+      '${item.id}.ts',
+    ]);
+  }
+
   /// Identifica o servidor e a conta sem a palavra-passe (chave de cache).
   String get accountKey => '${base.host}:${base.port}|$username';
 
@@ -221,6 +253,7 @@ class XtreamClient {
               extension: row['container_extension']?.toString() ?? '',
               categoryId: row['category_id']?.toString() ?? '',
               epgChannelId: row['epg_channel_id']?.toString().trim() ?? '',
+              archiveDays: kind == XtreamKind.live ? archiveDaysOf(row) : 0,
             );
           })
           .where((item) => _validId(item.id) && item.name.isNotEmpty),

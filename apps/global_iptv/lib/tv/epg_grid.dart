@@ -9,6 +9,17 @@ import '../core/epg.dart';
 import '../core/m3u.dart';
 import '../core/xmltv.dart';
 
+/// O programa [program] de [channel] pode ser visto de novo (arquivo)?
+typedef ReplayCheck = bool Function(GuideChannel channel, EpgProgram program);
+
+/// Abre "Ver de novo" de um programa que já passou.
+typedef ReplayOpener =
+    void Function(
+      BuildContext context,
+      GuideChannel channel,
+      EpgProgram program,
+    );
+
 /// Canal da grelha: a entrada para reproduzir e o seu id no XMLTV.
 class GuideChannel {
   const GuideChannel(this.entry, this.xmltvId);
@@ -19,9 +30,16 @@ class GuideChannel {
 /// Guia completo disponível para a lista de canais que se está a ver, para o
 /// leitor abrir a grelha no canal atual (tecla Guia). Chave: [channelKey].
 class GuideContext {
-  const GuideContext({required this.xmltvIds, required this.load});
+  const GuideContext({
+    required this.xmltvIds,
+    required this.load,
+    this.canReplay,
+    this.onReplay,
+  });
   final Map<String, String> xmltvIds;
   final Future<XmltvGuide> Function({bool refresh}) load;
+  final ReplayCheck? canReplay;
+  final ReplayOpener? onReplay;
 
   /// Canais da lista que têm guia, e a posição de cada um na lista original.
   (List<GuideChannel>, List<int>) channelsFor(List<PlaylistEntry> list) {
@@ -50,6 +68,8 @@ class EpgGridScreen extends StatefulWidget {
     this.library,
     this.clock,
     this.initialIndex = 0,
+    this.canReplay,
+    this.onReplay,
   });
 
   final List<GuideChannel> channels;
@@ -59,6 +79,10 @@ class EpgGridScreen extends StatefulWidget {
   final void Function(BuildContext context, int index) onPlay;
   final ChannelLibrary? library;
   final DateTime Function()? clock;
+
+  /// "Ver de novo" (catch-up), quando o servidor tem arquivo do canal.
+  final ReplayCheck? canReplay;
+  final ReplayOpener? onReplay;
 
   /// Linha que abre com o foco (o canal que se está a ver).
   final int initialIndex;
@@ -135,6 +159,10 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
   Future<void> showDetails(int index, EpgProgram program) async {
     final channel = widget.channels[index];
     final onAir = program.isOnAir(_now());
+    final replay =
+        !onAir &&
+        widget.onReplay != null &&
+        (widget.canReplay?.call(channel, program) ?? false);
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xff10172a),
@@ -175,8 +203,15 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                       icon: const Icon(Icons.play_arrow),
                       label: const Text('Ver agora'),
                     ),
+                  if (replay)
+                    FilledButton.icon(
+                      autofocus: true,
+                      onPressed: () => Navigator.pop(context, 'replay'),
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Ver de novo'),
+                    ),
                   OutlinedButton(
-                    autofocus: !onAir,
+                    autofocus: !onAir && !replay,
                     onPressed: () => Navigator.pop(context, 'earlier'),
                     child: const Text('Guia −1 h'),
                   ),
@@ -201,6 +236,8 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
     if (!mounted || action == null) return;
     if (action == 'play') {
       widget.onPlay(context, index);
+    } else if (action == 'replay') {
+      widget.onReplay?.call(context, channel, program);
     } else {
       final shift = library.epgShiftFor(channel.entry);
       final next = (shift + (action == 'later' ? 60 : -60)).clamp(-720, 720);

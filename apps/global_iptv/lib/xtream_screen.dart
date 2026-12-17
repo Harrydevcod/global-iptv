@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
@@ -984,9 +985,51 @@ class _XtreamScreenState extends State<XtreamScreen> {
             );
             play(item, items);
           },
+          canReplay: (channel, program) => canReplay(items, channel, program),
+          onReplay: (gridContext, channel, program) =>
+              replay(gridContext, items, channel, program),
         ),
       ),
     );
+  }
+
+  XtreamItem? itemOf(List<XtreamItem> items, GuideChannel channel) {
+    for (final item in items) {
+      if (item.id == channel.entry.epgId) return item;
+    }
+    return null;
+  }
+
+  /// "Ver de novo": o programa já passou e o servidor guarda o canal.
+  bool canReplay(
+    List<XtreamItem> items,
+    GuideChannel channel,
+    EpgProgram program,
+  ) {
+    final item = itemOf(items, channel);
+    return item != null &&
+        canCatchUp(program, DateTime.now(), item.archiveDays);
+  }
+
+  Future<void> replay(
+    BuildContext target,
+    List<XtreamItem> items,
+    GuideChannel channel,
+    EpgProgram program,
+  ) async {
+    final item = itemOf(items, channel);
+    final active = client;
+    if (item == null || active == null) return;
+    try {
+      final url = await active.catchup(item, program);
+      if (!target.mounted) return;
+      widget.onPlay(target, '${item.name} \u00b7 ${program.title}', url);
+    } on XtreamException catch (e) {
+      if (!target.mounted) return;
+      ScaffoldMessenger.of(
+        target,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
@@ -1014,6 +1057,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
       }
       if (channels.isNotEmpty) {
         final active = client!;
+        final liveItems = [
+          for (final i in visible)
+            if (i.kind == XtreamKind.live) i,
+        ];
         // Tecla Guia no leitor: grelha completa desta lista.
         currentGuideContext = xmltvIds.isEmpty
             ? null
@@ -1024,6 +1071,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   xmltvIds.values.toSet(),
                   refresh: refresh,
                 ),
+                canReplay: (channel, program) =>
+                    canReplay(liveItems, channel, program),
+                onReplay: (gridContext, channel, program) =>
+                    replay(gridContext, liveItems, channel, program),
               );
         onPlayLive(
           context,
