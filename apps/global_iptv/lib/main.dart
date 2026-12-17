@@ -16,6 +16,7 @@ import 'core/watch_progress.dart';
 import 'core/xtream.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
+import 'subtitles/subtitle_search.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/home_widgets.dart';
@@ -672,6 +673,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  Future<void> searchSubtitle() async {
+    closeOptions();
+    final doc = await showSubtitleSearch(context, title: current.title);
+    if (doc != null && mounted) await loadSubtitle(doc);
+    refocusPlayer();
+  }
+
   // --- Filmes e séries: continuar a ver e próximo episódio ---
   late int episode = widget.episodeIndex;
   DateTime lastSave = DateTime.fromMillisecondsSinceEpoch(0);
@@ -904,6 +912,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? subtitles.lastIndexWhere((t) => t.title == track.subtitle.title)
           : subtitles.indexWhere((t) => t.id == track.subtitle.id),
       onImportSubtitle: importSubtitle,
+      onSearchSubtitle: searchSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
       onSubtitle: (i) async {

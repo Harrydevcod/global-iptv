@@ -1,0 +1,310 @@
+import 'dart:async';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import 'subtitle_file.dart';
+import 'subtitle_providers.dart';
+import 'subtitle_settings.dart';
+
+/// Abre a pesquisa de legendas online. Devolve a legenda descarregada, ou
+/// null se o utilizador fechar.
+Future<SubtitleDocument?> showSubtitleSearch(
+  BuildContext context, {
+  required String title,
+  SubtitleSettings? settings,
+  SubtitleHttp? http,
+}) => showDialog<SubtitleDocument>(
+  context: context,
+  builder: (_) => SubtitleSearchDialog(
+    title: title,
+    settings: settings ?? subtitleSettings,
+    http: http,
+  ),
+);
+
+class SubtitleSearchDialog extends StatefulWidget {
+  const SubtitleSearchDialog({
+    super.key,
+    required this.title,
+    required this.settings,
+    this.http,
+  });
+  final String title;
+  final SubtitleSettings settings;
+  final SubtitleHttp? http;
+  @override
+  State<SubtitleSearchDialog> createState() => _SubtitleSearchDialogState();
+}
+
+class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
+  late final query = SubtitleQuery.fromTitle(widget.title);
+  late final titleField = TextEditingController(text: query.title);
+  late final osKey = TextEditingController();
+  late final subdlKey = TextEditingController();
+  bool loading = true;
+  bool editingKeys = false;
+  bool busy = false;
+  Set<String> languages = {};
+  List<SubtitleResult>? results;
+  List<String> problems = const [];
+
+  SubtitleSettings get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      settings.load().then((_) {
+        if (!mounted) return;
+        setState(() {
+          loading = false;
+          languages = settings.languages.toSet();
+          osKey.text = settings.openSubtitlesKey;
+          subdlKey.text = settings.subdlKey;
+          editingKeys = settings.providers().isEmpty;
+        });
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    titleField.dispose();
+    osKey.dispose();
+    subdlKey.dispose();
+    super.dispose();
+  }
+
+  Future<void> saveKeys() async {
+    settings
+      ..openSubtitlesKey = osKey.text.trim()
+      ..subdlKey = subdlKey.text.trim();
+    await settings.save();
+    if (!mounted) return;
+    setState(() => editingKeys = settings.providers().isEmpty);
+  }
+
+  Future<void> search() async {
+    final providers = settings.providers(http: widget.http);
+    if (providers.isEmpty || languages.isEmpty) return;
+    settings.languages = [
+      for (final l in subtitleLanguages.keys)
+        if (languages.contains(l)) l,
+    ];
+    unawaited(settings.save());
+    final q = SubtitleQuery(
+      title: titleField.text.trim(),
+      year: query.year,
+      season: query.season,
+      episode: query.episode,
+      languages: settings.languages,
+    );
+    setState(() {
+      busy = true;
+      results = null;
+      problems = const [];
+    });
+    final found = <SubtitleResult>[];
+    final errors = <String>[];
+    await Future.wait([
+      for (final p in providers)
+        p
+            .search(q)
+            .then(found.addAll)
+            .catchError((Object e) => errors.add('${p.name}: $e')),
+    ]);
+    // Idioma preferido primeiro; depois as mais descarregadas.
+    final order = settings.languages;
+    int rank(SubtitleResult r) {
+      final i = order.indexWhere(
+        (l) => r.language.toLowerCase().startsWith(l.split('-').first),
+      );
+      return i < 0 ? order.length : i;
+    }
+
+    found.sort((a, b) {
+      final byLang = rank(a).compareTo(rank(b));
+      return byLang != 0 ? byLang : b.downloads.compareTo(a.downloads);
+    });
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      results = found;
+      problems = errors;
+    });
+  }
+
+  Future<void> pick(SubtitleResult result) async {
+    setState(() => busy = true);
+    try {
+      final doc = await result.provider.download(result);
+      if (mounted) Navigator.pop(context, doc);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        problems = ['${result.provider.name}: $e'];
+      });
+    }
+  }
+
+  Widget keysForm() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Text(
+        'Para procurar legendas, cole a chave gratuita de pelo menos um '
+        'fornecedor. Fica guardada só neste aparelho.',
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: osKey,
+        decoration: InputDecoration(
+          labelText: 'Chave OpenSubtitles',
+          helperText: OpenSubtitlesProvider(apiKey: '').keyHelp,
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: subdlKey,
+        decoration: InputDecoration(
+          labelText: 'Chave SubDL',
+          helperText: SubDlProvider(apiKey: '').keyHelp,
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 16),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(onPressed: saveKeys, child: const Text('Guardar')),
+      ),
+    ],
+  );
+
+  Widget searchForm() {
+    final list = results;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: titleField,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => search(),
+                decoration: InputDecoration(
+                  labelText: 'Título',
+                  helperText: query.season != null
+                      ? 'Temporada ${query.season}, episódio ${query.episode}'
+                      : null,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              onPressed: busy ? null : search,
+              icon: const Icon(Icons.search),
+              label: const Text('Procurar'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final e in subtitleLanguages.entries)
+              FilterChip(
+                label: Text(e.value),
+                selected: languages.contains(e.key),
+                onSelected: (on) => setState(
+                  () => on ? languages.add(e.key) : languages.remove(e.key),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final p in problems)
+          Text(p, style: const TextStyle(color: Color(0xffff8a65))),
+        if (busy) const LinearProgressIndicator(),
+        Expanded(
+          child: list == null
+              ? const Center(child: Text('Escreva o título e procure.'))
+              : list.isEmpty
+              ? const Center(child: Text('Nenhuma legenda encontrada.'))
+              : ListView.builder(
+                  itemCount: list.length,
+                  itemBuilder: (context, i) {
+                    final r = list[i];
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.subtitles_outlined),
+                      title: Text(
+                        r.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        [
+                          r.language,
+                          r.provider.name,
+                          if (r.downloads > 0) '${r.downloads} descargas',
+                        ].where((s) => s.isNotEmpty).join(' · '),
+                      ),
+                      onTap: busy ? null : () => pick(r),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Procurar legendas',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                if (!loading && !editingKeys)
+                  TextButton.icon(
+                    onPressed: () => setState(() => editingKeys = true),
+                    icon: const Icon(Icons.key, size: 18),
+                    label: const Text('Chaves'),
+                  ),
+                IconButton(
+                  tooltip: 'Fechar',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : editingKeys
+                  ? SingleChildScrollView(child: keysForm())
+                  : searchForm(),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
