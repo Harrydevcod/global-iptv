@@ -1671,7 +1671,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (!failed)
             StreamBuilder<bool>(
               stream: player.stream.playing,
-              initialData: true,
+              initialData: adopted == null || player.state.playing,
               builder: (context, snapshot) =>
                   snapshot.data == false && !reconnecting
                   ? const IgnorePointer(

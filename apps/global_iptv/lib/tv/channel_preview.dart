@@ -228,7 +228,9 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
       else
         StreamBuilder<bool>(
           stream: player.stream.buffering,
-          initialData: true,
+          // Leitor que volta do ecrã inteiro já está a tocar: o stream só
+          // avisa mudanças, por isso parte do estado atual.
+          initialData: returned == null || player.state.buffering,
           builder: (context, snapshot) => snapshot.data == true
               ? const Center(child: CircularProgressIndicator())
               : const SizedBox.shrink(),
