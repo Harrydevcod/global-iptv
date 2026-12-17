@@ -16,6 +16,7 @@ import 'tv/mini_guide.dart';
 import 'tv/player_options.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
+import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 
 void main() {
@@ -259,6 +260,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: const Icon(Icons.add),
                       label: const Text('Adicionar lista'),
                     ),
+                    if (devTools)
+                      IconButton(
+                        tooltip: 'Diagnóstico',
+                        icon: const Icon(Icons.speed),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ZapStatsScreen(),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 52),
@@ -413,6 +424,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String typedNumber = '';
   Timer? numberTimer;
   bool showOptions = false;
+
+  /// Mede pedido de canal → imagem a correr (diagnóstico de zapping).
+  Stopwatch? zapWatch;
+
+  void startZap() {
+    if (widget.live) zapWatch = Stopwatch()..start();
+  }
+
+  void maybeRecordZap() {
+    final watch = zapWatch;
+    if (watch == null) return;
+    zapWatch = null;
+    zapStats.record(current.title, watch.elapsed);
+  }
 
   /// Resultado da verificação de internet quando a reprodução desiste.
   bool? offline;
@@ -581,6 +606,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
       ..add(
+        player.stream.playing.listen((playing) {
+          if (playing && !player.state.buffering) maybeRecordZap();
+        }),
+      )
+      ..add(
         player.stream.completed.listen((done) {
           // Num canal em direto, "terminou" significa que a emissão caiu.
           if (done && widget.live) onDrop();
@@ -589,6 +619,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ..add(
         player.stream.buffering.listen((buffering) {
           if (!buffering && player.state.playing && mounted) {
+            maybeRecordZap();
             if (attempts > 0 || reconnecting) {
               setState(() {
                 attempts = 0;
@@ -598,6 +629,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           }
         }),
       );
+    startZap();
     openCurrent();
     remember();
     loadAspect();
@@ -615,6 +647,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void onDrop() {
     if (!mounted) return;
+    zapWatch = null; // Falhou: não conta como troca de canal.
     if (!widget.live) {
       setState(() => failed = true);
       checkConnection();
@@ -682,6 +715,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       flashBanner();
     });
     refocusPlayer();
+    startZap();
     openCurrent();
     remember();
     loadAspect();
