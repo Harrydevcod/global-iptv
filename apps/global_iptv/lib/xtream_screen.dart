@@ -4,6 +4,7 @@ import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
+import 'core/parental.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
 import 'tv/next_episode.dart';
@@ -11,6 +12,7 @@ import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
 import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
+import 'tv/pin_dialog.dart';
 import 'tv/search_screen.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
@@ -30,7 +32,11 @@ class XtreamScreen extends StatefulWidget {
     this.library,
     this.onPlayEpisodes,
     this.progress,
+    this.parental,
   });
+
+  /// Controlo parental (por defeito, o partilhado da app).
+  final ParentalControl? parental;
 
   /// "Continuar a ver" (por defeito, o registo partilhado da app).
   final WatchProgress? progress;
@@ -84,6 +90,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// TV em direto: 0 todos, 1 favoritos, 2 recentes.
   int liveView = 0;
+
+  /// Muda quando é preciso repor o menu de categorias (PIN recusado).
+  int dropdownEpoch = 0;
   ChannelLibrary get library => widget.library ?? channelLibrary;
 
   /// Canal em direto como entrada de lista (`null` se o ID for inválido).
@@ -150,6 +159,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     restoreSources();
     loadLibrary();
     loadProgress();
+    parental.load().then((_) => mounted ? setState(() {}) : null);
   }
 
   Future<void> restoreSources() async {
@@ -549,6 +559,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
               // Grupos ocultos não aparecem em "Todas as categorias".
               (categoryId != null ||
                   !library.isGroupHidden(groupKey(item.categoryId))) &&
+              // Controlo parental: grupos bloqueados só com o PIN.
+              !parental.hides(
+                groupKey(item.categoryId),
+                byId[item.categoryId]?.name ?? '',
+              ) &&
               (country == null ||
                   countryForCategory(byId[item.categoryId]?.name ?? '') ==
                       country),
@@ -622,7 +637,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   width: 300,
                   child: DropdownButtonFormField<String>(
                     key: ValueKey(
-                      '$currentTab/$country/${filteredGroups.map((g) => g.id).join(',')}',
+                      '$currentTab/$country/$dropdownEpoch/${filteredGroups.map((g) => g.id).join(',')}',
                     ),
                     initialValue: categoryId,
                     isExpanded: true,
@@ -639,12 +654,33 @@ class _XtreamScreenState extends State<XtreamScreen> {
                         DropdownMenuItem(
                           value: group.id,
                           child: Text(
-                            group.name,
+                            parental.isLocked(groupKey(group.id), group.name)
+                                ? '🔒 ${group.name}'
+                                : group.name,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                     ],
-                    onChanged: (value) {
+                    onChanged: (value) async {
+                      final name = byId[value]?.name ?? '';
+                      if (value != null &&
+                          parental.hides(groupKey(value), name)) {
+                        final pin = await askPin(
+                          context,
+                          message: 'Este grupo está bloqueado.',
+                        );
+                        if (!mounted) return;
+                        if (pin == null || !parental.unlock(pin)) {
+                          if (pin != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('PIN errado.')),
+                            );
+                          }
+                          // Repõe a escolha anterior no menu.
+                          setState(() => dropdownEpoch++);
+                          return;
+                        }
+                      }
                       setState(() => categoryId = value);
                       if (currentTab != 0) loadItems(currentTab, value);
                     },
@@ -659,6 +695,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           groups: groups,
                           keyOf: groupKey,
                           library: library,
+                          parental: parental,
                         ),
                       ),
                     );
@@ -802,6 +839,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   final guides = GuideRepository();
 
   WatchProgress get progress => widget.progress ?? watchProgress;
+  ParentalControl get parental => widget.parental ?? parentalControl;
 
   /// "Continuar a ver": filmes e episódios desta conta por acabar.
   List<Widget> continueWatchingTiles() {
@@ -856,6 +894,30 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
   }
 
+  /// Catálogo para a pesquisa, sem os grupos bloqueados pelo controlo
+  /// parental (a não ser que a sessão já esteja desbloqueada).
+  Future<List<XtreamItem>> allowedCatalog(
+    XtreamClient active,
+    XtreamKind kind,
+  ) async {
+    final items = await fullCatalog(active, kind);
+    await parental.load();
+    if (!parental.hasPin || parental.sessionUnlocked) return items;
+    List<XtreamCategory> groups;
+    try {
+      groups = await active.categories(kind);
+    } on XtreamException {
+      groups = const [];
+    }
+    final names = {for (final g in groups) g.id: g.name};
+    String key(String id) => '${active.accountKey}|${kind.index}|$id';
+    return [
+      for (final item in items)
+        if (!parental.hides(key(item.categoryId), names[item.categoryId] ?? ''))
+          item,
+    ];
+  }
+
   void openSearch() {
     final active = client;
     if (active == null) return;
@@ -863,7 +925,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => SearchScreen(
-          load: (kind) => fullCatalog(active, kind),
+          load: (kind) => allowedCatalog(active, kind),
           onOpen: (searchContext, item, sameKind) {
             if (item.kind == XtreamKind.series) {
               Navigator.push(
