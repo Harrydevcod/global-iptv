@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -8,7 +9,9 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/player_factory.dart';
 import 'core/xtream.dart';
+import 'core/catalog_cache.dart';
 import 'core/category_info.dart';
+import 'core/source_diagnostics.dart' show formatDuration;
 import 'core/parental.dart';
 import 'core/profile_scope.dart';
 import 'core/source_store.dart';
@@ -54,7 +57,14 @@ class XtreamScreen extends StatefulWidget {
     this.livePreview = true,
     this.previewVideoBuilder,
     this.movieBrowse = true,
+    this.catalogCache,
+    this.guideDir,
   });
+
+  /// Só para testes: onde apagar a cópia do catálogo e do guia ao remover
+  /// uma fonte (por defeito, as da app).
+  final CatalogDiskCache? catalogCache;
+  final Directory? guideDir;
 
   /// Filmes abrem com destaque e filas por categoria (estilo streaming).
   final bool movieBrowse;
@@ -242,9 +252,190 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
+  /// Ligação da fonte ativa: null = a verificar, true = ligada.
+  bool? connected;
+  String? connectionError;
+  Duration? connectionTime;
+
+  /// Fonte em edição no formulário (guardar substitui-a).
+  SavedSource? editingSource;
+
+  Future<void> checkConnection(XtreamClient active) async {
+    setState(() {
+      connected = null;
+      connectionError = null;
+    });
+    final watch = Stopwatch()..start();
+    try {
+      await active.authenticate();
+      if (!mounted || client != active) return;
+      setState(() {
+        connected = true;
+        connectionTime = watch.elapsed;
+      });
+    } on XtreamException catch (e) {
+      if (!mounted || client != active) return;
+      setState(() {
+        connected = false;
+        connectionError = e.message;
+      });
+    }
+  }
+
+  Widget sourceStatus() {
+    final active = client!;
+    final account = active.account;
+    final now = DateTime.now();
+    final (icon, color, state) = switch (connected) {
+      null => (Icons.sync, const Color(0xffb6bfd3), 'A verificar a ligação…'),
+      true => (Icons.check_circle, const Color(0xff4caf50), 'Ligada'),
+      false => (Icons.cloud_off, const Color(0xffff7043), 'Sem ligação'),
+    };
+    final details = [
+      state,
+      if (connected == true && connectionTime != null)
+        'resposta em ${formatDuration(connectionTime!)}',
+      if (connected == true && account != null) ...account.describe(now),
+    ];
+    return Card(
+      key: const ValueKey('fonte-ativa'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 32),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Fonte ativa: $catalogName · ${active.base.host}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(details.join(' · '), style: TextStyle(color: color)),
+                  if (connectionError != null) ...[
+                    const SizedBox(height: 4),
+                    Text(connectionError!),
+                  ],
+                  if (connected == true && account?.expiresSoon(now) == true)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'A conta termina em breve: fale com o fornecedor para renovar.',
+                        style: TextStyle(color: tvAccent),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            TextButton.icon(
+              key: const ValueKey('verificar-ligacao'),
+              onPressed: connected == null
+                  ? null
+                  : () => unawaited(checkConnection(active)),
+              icon: const Icon(Icons.network_check),
+              label: const Text('Verificar ligação'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Abre o formulário com a fonte; a palavra-passe nunca é mostrada.
+  void editSource(SavedSource source) {
+    sourceName.text = source.name;
+    server.text = source.server;
+    username.text = source.username;
+    password.clear();
+    setState(() {
+      editingSource = source;
+      showLogin = true;
+      error = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Altere o que precisar e escreva a palavra-passe para guardar.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> removeSource(SavedSource source) async {
+    final name = source.name.isEmpty ? 'Fonte Xtream' : source.name;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Remover "$name"?'),
+        content: const Text(
+          'Apaga deste dispositivo a conta guardada e a cópia local do '
+          'catálogo e do guia. Os favoritos e o histórico ficam.',
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirmar-remover'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final updated = [
+      for (final s in sources)
+        if (!identical(s, source)) s,
+    ];
+    try {
+      await store.save(updated);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Não foi possível alterar o armazenamento seguro. Tente de novo.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final key = XtreamClient.savedAccountKey(source.server, source.username);
+    if (key != null) {
+      await (catalogCache ?? defaultCatalogCache)?.clearAccount(key);
+      await GuideRepository.forget(key, dir: guideDir);
+    }
+    if (!mounted) return;
+    setState(() {
+      sources = updated;
+      showLogin = updated.isEmpty;
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('"$name" foi removida.')));
+  }
+
+  /// Para testes: onde ficam as cópias locais.
+  CatalogDiskCache? get catalogCache => widget.catalogCache;
+  Directory? get guideDir => widget.guideDir;
+
   void activateSource(SavedSource source, {XtreamClient? validated}) {
     client?.close();
     setState(() {
+      connected = validated != null ? true : null;
+      connectionError = null;
+      connectionTime = null;
       client =
           validated ??
           makeClient(source.server, source.username, source.password);
@@ -263,6 +454,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       }
     });
     watchRefresh(client!);
+    if (validated == null) unawaited(checkConnection(client!));
     final section = pendingSection;
     pendingSection = null;
     if (section == searchSection) {
@@ -478,7 +670,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
       );
       final updated = [
         ...sources.where(
-          (s) => s.server != source.server || s.username != source.username,
+          (s) =>
+              (s.server != source.server || s.username != source.username) &&
+              !identical(s, editingSource),
         ),
         source,
       ];
@@ -490,6 +684,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       setState(() {
         sources = updated;
         loading = false;
+        editingSource = null;
       });
       activateSource(source, validated: pending);
       password.clear();
@@ -656,7 +851,23 @@ class _XtreamScreenState extends State<XtreamScreen> {
           leading: const Icon(Icons.live_tv),
           title: Text(source.name.isEmpty ? 'Fonte Xtream' : source.name),
           subtitle: Text(Uri.tryParse(source.server)?.host ?? ''),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: ValueKey('editar-fonte-$index'),
+                tooltip: 'Editar nome, servidor ou palavra-passe',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => editSource(source),
+              ),
+              IconButton(
+                key: ValueKey('remover-fonte-$index'),
+                tooltip: 'Remover deste dispositivo',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => unawaited(removeSource(source)),
+              ),
+            ],
+          ),
           onTap: () => activateSource(source),
         ),
       const SizedBox(height: 16),
@@ -679,6 +890,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
         style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 12),
+      sourceStatus(),
+      const SizedBox(height: 16),
       const Text('Escolha o conteúdo que pretende carregar.'),
       const SizedBox(height: 20),
       Wrap(

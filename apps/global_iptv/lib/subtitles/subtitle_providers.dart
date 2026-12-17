@@ -61,6 +61,12 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
 
 class SubtitleProviderException implements Exception {
   const SubtitleProviderException(this.message);
+
+  /// Texto para o ecrã: só as mensagens próprias; outros erros podem trazer
+  /// o endereço do pedido ou a chave do serviço.
+  static String describe(Object error) => error is SubtitleProviderException
+      ? error.message
+      : 'Erro inesperado. Tente de novo dentro de alguns minutos.';
   final String message;
   @override
   String toString() => message;

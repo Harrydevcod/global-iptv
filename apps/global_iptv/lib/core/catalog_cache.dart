@@ -24,11 +24,11 @@ class CatalogDiskCache {
     final params = (extra.keys.toList()..sort())
         .map((k) => '$k=${extra[k]}')
         .join('&');
-    return _hash('$account|$action|$params');
+    return '${hashKey(account)}-${hashKey('$action|$params')}';
   }
 
   /// FNV-1a de 64 bits em hexadecimal (estável entre versões).
-  static String _hash(String value) {
+  static String hashKey(String value) {
     var hash = 0xcbf29ce484222325;
     const prime = 0x100000001b3;
     for (final byte in utf8.encode(value)) {
@@ -62,6 +62,18 @@ class CatalogDiskCache {
     } catch (_) {
       // Sem espaço ou sem permissão: continua sem cópia local.
     }
+  }
+
+  /// Apaga só as cópias de uma conta (ao remover a fonte).
+  Future<void> clearAccount(String account) async {
+    final prefix = '${hashKey(account)}-';
+    try {
+      if (!await dir.exists()) return;
+      await for (final entry in dir.list()) {
+        final name = entry.uri.pathSegments.last;
+        if (entry is File && name.startsWith(prefix)) await entry.delete();
+      }
+    } catch (_) {}
   }
 
   /// Apaga todas as cópias (Definições > Privacidade ou trocar de conta).

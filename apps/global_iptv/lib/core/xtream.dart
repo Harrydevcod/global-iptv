@@ -62,6 +62,56 @@ class XtreamException implements Exception {
   final String message;
 }
 
+/// Estado da conta Xtream (`user_info`), mostrado em "Fonte ativa".
+class AccountStatus {
+  const AccountStatus({
+    this.expiresAt,
+    this.maxConnections,
+    this.activeConnections,
+    this.trial = false,
+  });
+
+  factory AccountStatus.fromJson(Map<dynamic, dynamic> info) {
+    int? number(Object? v) => int.tryParse(v?.toString().trim() ?? '');
+    final exp = number(info['exp_date']);
+    return AccountStatus(
+      expiresAt: exp == null || exp <= 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(exp * 1000),
+      maxConnections: number(info['max_connections']),
+      activeConnections: number(info['active_cons']),
+      trial: info['is_trial']?.toString() == '1',
+    );
+  }
+
+  final DateTime? expiresAt;
+  final int? maxConnections, activeConnections;
+  final bool trial;
+
+  static String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/'
+      '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Faltam menos de 7 dias para a conta terminar.
+  bool expiresSoon(DateTime now) =>
+      expiresAt != null &&
+      expiresAt!.isAfter(now) &&
+      expiresAt!.difference(now) < const Duration(days: 7);
+
+  List<String> describe(DateTime now) => [
+    if (expiresAt == null)
+      'conta sem data de fim'
+    else if (!expiresAt!.isAfter(now))
+      'conta terminou a ${_date(expiresAt!)}'
+    else
+      'conta ativa até ${_date(expiresAt!)}',
+    if (maxConnections != null && maxConnections! > 0)
+      '${activeConnections ?? 0} de $maxConnections '
+          '${maxConnections == 1 ? 'ligação' : 'ligações'} em uso',
+    if (trial) 'conta de teste',
+  ];
+}
+
 /// Tempos de um pedido ao servidor, separados por fase.
 class RequestTiming {
   const RequestTiming({
@@ -321,7 +371,11 @@ class XtreamClient {
     xtreamMaxConnections = int.tryParse(
       info['max_connections']?.toString() ?? '',
     );
+    account = AccountStatus.fromJson(info);
   }
+
+  /// Estado da conta na última validação (null antes de validar).
+  AccountStatus? account;
 
   /// Guia curto de um canal em direto (agora e os próximos programas).
   Future<List<EpgProgram>> shortEpg(String streamId, {int limit = 4}) async {
@@ -369,7 +423,20 @@ class XtreamClient {
   }
 
   /// Identifica o servidor e a conta sem a palavra-passe (chave de cache).
-  String get accountKey => '${base.host}:${base.port}|$username';
+  String get accountKey => accountKeyFor(base, username);
+
+  /// Mesma chave a partir dos dados guardados (para apagar a cache de uma
+  /// fonte sem a ligar).
+  static String accountKeyFor(Uri base, String username) =>
+      '${base.host}:${base.port}|$username';
+
+  static String? savedAccountKey(String server, String username) {
+    try {
+      return accountKeyFor(_parseServer(server), username);
+    } on XtreamException {
+      return null;
+    }
+  }
 
   /// Lista de uma categoria (ou o catálogo todo). Usa a cópia local quando
   /// existe e atualiza-a em segundo plano (ver [refreshed]).

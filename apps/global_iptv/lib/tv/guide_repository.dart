@@ -1,7 +1,7 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import '../core/catalog_cache.dart';
 import '../core/xmltv.dart';
 import '../core/xtream.dart';
 
@@ -36,12 +36,21 @@ class GuideRepository {
     () => parseXmltv(xml, channels: channels, from: from, until: until),
   );
 
-  /// Ficheiro de cache por servidor+utilizador (sem a palavra-passe).
-  File cacheFile(XtreamClient client) {
-    final id = base64Url
-        .encode(utf8.encode(client.accountKey))
-        .replaceAll('=', '');
-    return File('${_dir.path}${Platform.pathSeparator}global_iptv_epg_$id.xml');
+  /// Ficheiro de cache por servidor+utilizador: só um resumo, sem o
+  /// endereço, o utilizador ou a palavra-passe em claro.
+  File cacheFile(XtreamClient client) => _fileFor(_dir, client.accountKey);
+
+  static File _fileFor(Directory dir, String account) => File(
+    '${dir.path}${Platform.pathSeparator}'
+    'global_iptv_epg_${CatalogDiskCache.hashKey(account)}.xml',
+  );
+
+  /// Apaga o guia guardado de uma conta (ao remover a fonte).
+  static Future<void> forget(String account, {Directory? dir}) async {
+    try {
+      final file = _fileFor(dir ?? Directory.systemTemp, account);
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
   }
 
   /// Guia dos [channels] (ids XMLTV) de 2 h atrás até 24 h à frente.

@@ -112,7 +112,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       if (!mounted) return;
       setState(() {
         running = null;
-        error = '$e';
+        error = SubtitleProviderException.describe(e);
       });
     }
   }

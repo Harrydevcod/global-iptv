@@ -112,7 +112,11 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
         p
             .search(q)
             .then(found.addAll)
-            .catchError((Object e) => errors.add('${p.name}: $e')),
+            .catchError(
+              (Object e) => errors.add(
+                '${p.name}: ${SubtitleProviderException.describe(e)}',
+              ),
+            ),
     ]);
     // Idioma preferido primeiro; depois as mais descarregadas.
     final order = settings.languages;
@@ -144,7 +148,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       if (!mounted) return;
       setState(() {
         busy = false;
-        problems = ['${result.provider.name}: $e'];
+        problems = [
+          '${result.provider.name}: ${SubtitleProviderException.describe(e)}',
+        ];
       });
     }
   }
