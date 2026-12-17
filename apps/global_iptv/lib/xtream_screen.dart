@@ -8,6 +8,7 @@ import 'core/source_store.dart';
 import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
 import 'tv/guide_repository.dart';
+import 'tv/search_screen.dart';
 
 class XtreamScreen extends StatefulWidget {
   const XtreamScreen({
@@ -326,7 +327,17 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(client == null ? 'Fontes Xtream' : catalogName)),
+    appBar: AppBar(
+      title: Text(client == null ? 'Fontes Xtream' : catalogName),
+      actions: [
+        if (client != null)
+          IconButton(
+            tooltip: 'Pesquisar canais, filmes e séries',
+            icon: const Icon(Icons.search),
+            onPressed: openSearch,
+          ),
+      ],
+    ),
     body: readingSources
         ? const Center(child: CircularProgressIndicator())
         : client != null
@@ -733,6 +744,50 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   final guides = GuideRepository();
+
+  /// Catálogo completo por tipo, pedido uma vez por servidor (pesquisa).
+  final _fullCatalog = <XtreamKind, Future<List<XtreamItem>>>{};
+  XtreamClient? _fullCatalogClient;
+
+  Future<List<XtreamItem>> fullCatalog(XtreamClient active, XtreamKind kind) {
+    if (!identical(active, _fullCatalogClient)) {
+      _fullCatalog.clear();
+      _fullCatalogClient = active;
+    }
+    return _fullCatalog[kind] ??= active.load(kind).catchError((Object e) {
+      _fullCatalog.remove(kind); // Deixa tentar outra vez mais tarde.
+      throw e;
+    });
+  }
+
+  void openSearch() {
+    final active = client;
+    if (active == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SearchScreen(
+          load: (kind) => fullCatalog(active, kind),
+          onOpen: (searchContext, item, sameKind) {
+            if (item.kind == XtreamKind.series) {
+              Navigator.push(
+                searchContext,
+                MaterialPageRoute<void>(
+                  builder: (_) => EpisodesScreen(
+                    client: active,
+                    series: item,
+                    onPlay: widget.onPlay,
+                  ),
+                ),
+              );
+            } else {
+              play(item, sameKind);
+            }
+          },
+        ),
+      ),
+    );
+  }
 
   /// Grelha do guia dos canais visíveis que o fornecedor liga ao XMLTV.
   void openGuide(List<XtreamItem> visible) {
