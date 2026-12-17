@@ -8,6 +8,7 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/parental.dart';
+import 'core/profile_scope.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
 import 'tv/next_episode.dart';
@@ -18,6 +19,8 @@ import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
 import 'tv/home_widgets.dart';
 import 'tv/pin_dialog.dart';
+import 'tv/movie_browse.dart';
+import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 
@@ -28,6 +31,9 @@ typedef EpisodesPlayer =
       List<PlaylistEntry> episodes,
       int index,
     );
+
+/// `initialSection` que abre logo a pesquisa.
+const searchSection = 3;
 
 class XtreamScreen extends StatefulWidget {
   const XtreamScreen({
@@ -42,7 +48,11 @@ class XtreamScreen extends StatefulWidget {
     this.initialSection,
     this.livePreview = true,
     this.previewVideoBuilder,
+    this.movieBrowse = true,
   });
+
+  /// Filmes abrem com destaque e filas por categoria (estilo streaming).
+  final bool movieBrowse;
 
   /// Pré-visualização dos canais ao lado da lista (ecrãs largos).
   final bool livePreview;
@@ -232,7 +242,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
     final section = pendingSection;
     pendingSection = null;
-    if (section != null && section >= 0 && section < 3) {
+    if (section == searchSection) {
+      // Atalho "Pesquisa" do menu principal.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openSearch();
+      });
+    } else if (section != null && section >= 0 && section < 3) {
       unawaited(openSection(section));
     }
   }
@@ -568,7 +583,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
   Widget catalogView() {
     final currentTab = tab!;
     final items = catalog[currentTab] ?? [];
-    final groups = categories[currentTab];
+    // Perfil Crianças: só categorias infantis.
+    final groups = kidsProfileActive
+        ? [
+            for (final g in categories[currentTab])
+              if (looksForKids(g.name)) g,
+          ]
+        : categories[currentTab];
     final byId = {for (final group in groups) group.id: group};
     final countrySet = groups
         .map((group) => countryForCategory(group.name))
@@ -578,6 +599,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
     final countries = countrySet.toList()..sort();
     String groupKey(String id) => '${client!.accountKey}|$currentTab|$id';
+    // Filmes sem categoria nem pesquisa: destaque e filas (estilo streaming).
+    final browsing =
+        currentTab == 1 &&
+        categoryId == null &&
+        query.isEmpty &&
+        country == null &&
+        widget.movieBrowse;
     final filteredGroups = arrangeGroups(
       groups
           .where(
@@ -593,6 +621,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           (item) =>
               item.name.toLowerCase().contains(query) &&
               (categoryId == null || item.categoryId == categoryId) &&
+              (!kidsProfileActive || byId.containsKey(item.categoryId)) &&
               // Grupos ocultos não aparecem em "Todas as categorias".
               (categoryId != null ||
                   !library.isGroupHidden(groupKey(item.categoryId))) &&
@@ -872,7 +901,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     // Ecrãs largos, TV em direto: lista + pré-visualização do canal.
     Widget withPreview(Widget list) {
-      if (!wide || currentTab == 2 || !widget.livePreview) return list;
+      if (!wide || currentTab == 2 || !widget.livePreview || browsing) {
+        return list;
+      }
       final live = currentTab == 0;
       // Só o que pertence ao separador aberto (canal ou filme).
       final chosen = previewItem;
@@ -1058,6 +1089,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       ],
                     ),
                   )
+                : browsing
+                ? MovieBrowse(
+                    key: ValueKey(
+                      'browse-${client!.accountKey}-$activeProfileId',
+                    ),
+                    items: browseItems(client!),
+                    groups: [
+                      for (final g in filteredGroups)
+                        if (!library.isGroupHidden(groupKey(g.id)) &&
+                            !parental.hides(groupKey(g.id), g.name))
+                          g,
+                    ],
+                    loadInfo: client!.vodInfo,
+                    progressOf: progressOf,
+                    onPlay: (item) => play(item),
+                    onDetails: openDetails,
+                    onCategory: chooseCategory,
+                  )
                 : catalog[currentTab] == null && groups.isNotEmpty
                 ? const Center(
                     child: Text(
@@ -1158,8 +1207,75 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
   }
 
+  (XtreamClient, String, Future<List<XtreamItem>>)? _browse;
+
+  /// Catálogo de filmes para o destaque e as filas (uma vez por conta e
+  /// perfil; sem grupos bloqueados nem, no perfil Crianças, adultos).
+  Future<List<XtreamItem>> browseItems(XtreamClient active) {
+    final cached = _browse;
+    if (cached != null &&
+        identical(cached.$1, active) &&
+        cached.$2 == activeProfileId) {
+      return cached.$3;
+    }
+    final future = allowedCatalog(active, XtreamKind.movie);
+    _browse = (active, activeProfileId, future);
+    return future;
+  }
+
+  PlaylistEntry? vodEntryOf(XtreamItem item) {
+    try {
+      return PlaylistEntry(title: item.name, url: client!.stream(item));
+    } on XtreamException {
+      return null;
+    }
+  }
+
+  /// Fração já vista de um filme (para as barras de "Continuar a ver").
+  double? progressOf(XtreamItem item) {
+    final entry = item.kind == XtreamKind.movie ? vodEntryOf(item) : null;
+    if (entry == null) return null;
+    final key = vodKey(entry);
+    for (final w in progress.inProgress) {
+      if (vodKey(w.entry) == key) return w.fraction;
+    }
+    return null;
+  }
+
+  /// Página do filme, com "Mais parecidos" da mesma categoria.
+  Future<void> openDetails(XtreamItem item) async {
+    final active = client;
+    if (active == null) return;
+    final all = await browseItems(
+      active,
+    ).catchError((Object _) => <XtreamItem>[]);
+    if (!mounted) return;
+    final similar = [
+      for (final other in all)
+        if (other.categoryId == item.categoryId && other.id != item.id) other,
+    ].take(20).toList();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MovieDetailsScreen(
+          item: item,
+          loadInfo: active.vodInfo,
+          progressOf: progressOf,
+          similar: similar,
+          onPlay: (_, movie) => play(movie),
+          onRestart: (movie) async {
+            final entry = vodEntryOf(movie);
+            if (entry != null) await progress.forget(entry);
+          },
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Entrada a tocar na pré-visualização (canal ou filme).
   PlaylistEntry? previewEntryOf(XtreamItem item) {
+    markPrivate([item]);
     if (item.kind == XtreamKind.live) return entryOf(item);
     final active = client;
     if (active == null || item.kind != XtreamKind.movie) return null;
@@ -1191,6 +1307,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             preview: widget.livePreview,
             previewVideoBuilder: widget.previewVideoBuilder,
             progress: progress,
+            sensitive: isSensitive(item),
           ),
         ),
       );
@@ -1263,7 +1380,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
   ) async {
     final items = await fullCatalog(active, kind);
     await parental.load();
-    if (!parental.hasPin || parental.sessionUnlocked) return items;
+    if (!kidsProfileActive && (!parental.hasPin || parental.sessionUnlocked)) {
+      return items;
+    }
     List<XtreamCategory> groups;
     try {
       groups = await active.categories(kind);
@@ -1274,7 +1393,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
     String key(String id) => '${active.accountKey}|${kind.index}|$id';
     return [
       for (final item in items)
-        if (!parental.hides(key(item.categoryId), names[item.categoryId] ?? ''))
+        if (kidsProfileActive
+            ? looksForKids(names[item.categoryId] ?? '')
+            : !parental.hides(
+                key(item.categoryId),
+                names[item.categoryId] ?? '',
+              ))
           item,
     ];
   }
@@ -1297,6 +1421,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     series: item,
                     onPlay: widget.onPlay,
                     onPlayEpisodes: widget.onPlayEpisodes,
+                    sensitive: isSensitive(item),
                   ),
                 ),
               );
@@ -1392,7 +1517,38 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
+  /// Conteúdo de um grupo adulto ou bloqueado pelo PIN: nunca fica no
+  /// histórico ("Vistos recentemente" e "Continuar a ver").
+  bool isSensitive(XtreamItem item) {
+    final tab = item.kind.index;
+    if (client == null || tab >= categories.length) return false;
+    final name =
+        categories[tab]
+            .where((g) => g.id == item.categoryId)
+            .firstOrNull
+            ?.name ??
+        '';
+    return looksAdult(name) ||
+        parental.isLocked(
+          '${client!.accountKey}|$tab|${item.categoryId}',
+          name,
+        );
+  }
+
+  /// Marca os endereços sensíveis antes de abrir o leitor.
+  void markPrivate(Iterable<XtreamItem> items) {
+    for (final item in items) {
+      if (!isSensitive(item)) continue;
+      try {
+        privateStreams.add(client!.stream(item).toString());
+      } on XtreamException {
+        continue;
+      }
+    }
+  }
+
   void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
+    markPrivate({item, ...visible});
     final onPlayLive = widget.onPlayLive;
     if (item.kind == XtreamKind.live && onPlayLive != null) {
       // Lista de canais visíveis, para trocar de canal dentro do leitor.
@@ -1468,9 +1624,20 @@ class EpisodesScreen extends StatelessWidget {
     this.preview = true,
     this.previewVideoBuilder,
     this.progress,
+    this.sensitive = false,
   });
   final XtreamClient client;
   final XtreamItem series;
+
+  /// Série de um grupo adulto ou bloqueado: os episódios não ficam no
+  /// histórico.
+  final bool sensitive;
+
+  Uri streamOf(XtreamItem episode) {
+    final url = client.stream(episode);
+    if (sensitive) privateStreams.add(url.toString());
+    return url;
+  }
 
   /// Ecrãs largos: episódio a tocar ao lado da lista antes do ecrã inteiro.
   final bool preview;
@@ -1484,7 +1651,7 @@ class EpisodesScreen extends StatelessWidget {
     try {
       final playEpisodes = onPlayEpisodes;
       if (playEpisodes == null) {
-        onPlay(context, item.name, client.stream(item));
+        onPlay(context, item.name, streamOf(item));
         return;
       }
       final entries = <PlaylistEntry>[];
@@ -1493,14 +1660,14 @@ class EpisodesScreen extends StatelessWidget {
         try {
           if (identical(episode, item)) index = entries.length;
           entries.add(
-            PlaylistEntry(title: episode.name, url: client.stream(episode)),
+            PlaylistEntry(title: episode.name, url: streamOf(episode)),
           );
         } on XtreamException {
           continue;
         }
       }
       if (entries.isEmpty) {
-        onPlay(context, item.name, client.stream(item));
+        onPlay(context, item.name, streamOf(item));
       } else {
         playEpisodes(context, entries, index);
       }
@@ -1557,10 +1724,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
 
   PlaylistEntry? entryOf(XtreamItem item) {
     try {
-      return PlaylistEntry(
-        title: item.name,
-        url: widget.screen.client.stream(item),
-      );
+      return PlaylistEntry(title: item.name, url: widget.screen.streamOf(item));
     } on XtreamException {
       return null;
     }

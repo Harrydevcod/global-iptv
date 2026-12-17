@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'm3u.dart';
+import 'profile_scope.dart';
 
 /// Chave estável de um canal. Num URL Xtream (`/live/<user>/<pass>/<id>.ts`)
 /// usa servidor + utilizador + `stream_id`, que não mudam quando o fornecedor
@@ -44,9 +45,28 @@ class ChannelLibrary {
 
   Future<void> load() => _loading ??= _read();
 
+  /// Troca de perfil: esquece o que está em memória; o próximo [load] lê
+  /// os dados do perfil ativo.
+  void reset() {
+    _favorites = [];
+    _recents = [];
+    _aspects = {};
+    _shifts = {};
+    _hiddenGroups = {};
+    _pinnedGroups = [];
+    _loaded = false;
+    _loading = null;
+  }
+
+  /// Apaga os dados guardados do perfil ativo (ao remover o perfil).
+  Future<void> wipe() async {
+    reset();
+    await _storage.delete(key: scopedKey(_key));
+  }
+
   Future<void> _read() async {
     try {
-      final raw = await _storage.read(key: _key);
+      final raw = await _storage.read(key: scopedKey(_key));
       if (raw != null) {
         final data = jsonDecode(raw) as Map;
         _favorites = [
@@ -101,7 +121,7 @@ class ChannelLibrary {
   }
 
   Future<void> _save() => _storage.write(
-    key: _key,
+    key: scopedKey(_key),
     value: jsonEncode({
       'favorites': _favorites,
       'recents': [
@@ -123,6 +143,23 @@ class ChannelLibrary {
   /// Grupos (categorias) ocultos e fixados no topo. A chave do grupo inclui
   /// a conta e o tipo: `<servidor|utilizador>|<tipo>|<category_id>`.
   bool isGroupHidden(String groupKey) => _hiddenGroups.contains(groupKey);
+
+  /// Tira um canal de "Vistos recentemente".
+  Future<void> removeRecent(PlaylistEntry channel) async {
+    await load();
+    final key = channelKey(channel);
+    final before = _recents.length;
+    _recents = [..._recents.where((r) => channelKey(r) != key)];
+    if (_recents.length != before) await _save();
+  }
+
+  /// Apaga todos os "Vistos recentemente" do perfil ativo.
+  Future<void> clearRecents() async {
+    await load();
+    if (_recents.isEmpty) return;
+    _recents = [];
+    await _save();
+  }
 
   /// Posição entre os fixados, ou -1.
   int groupPinRank(String groupKey) => _pinnedGroups.indexOf(groupKey);
@@ -203,6 +240,7 @@ class ChannelLibrary {
 
   /// Regista o canal como o mais recente (topo da lista, sem duplicados).
   Future<void> addRecent(PlaylistEntry channel) async {
+    if (isPrivateUrl(channel.url)) return;
     await load();
     final key = channelKey(channel);
     _recents

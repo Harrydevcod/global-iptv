@@ -1,0 +1,431 @@
+import 'dart:async';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../core/channel_library.dart';
+import '../core/parental.dart';
+import '../core/profile_scope.dart';
+import '../core/watch_progress.dart';
+import '../subtitles/subtitle_settings.dart';
+import '../subtitles/subtitle_translate.dart';
+import 'home_widgets.dart';
+import 'pin_dialog.dart';
+import 'poster_grid.dart';
+
+const appVersion = '0.1.0';
+
+/// Definições comuns: perfis, contas, aparência, legendas, controlo
+/// parental e sobre.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({
+    super.key,
+    this.onProfiles,
+    this.onAccounts,
+    this.onAddPlaylist,
+    this.parental,
+    this.subtitles,
+    this.library,
+    this.progress,
+    this.onPrivacyChanged,
+  });
+  final VoidCallback? onProfiles, onAccounts, onAddPlaylist;
+  final ParentalControl? parental;
+  final SubtitleSettings? subtitles;
+  final ChannelLibrary? library;
+  final WatchProgress? progress;
+
+  /// Modo anónimo ligado/desligado ou histórico apagado.
+  final VoidCallback? onPrivacyChanged;
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  ParentalControl get parental => widget.parental ?? parentalControl;
+  SubtitleSettings get subs => widget.subtitles ?? subtitleSettings;
+  ChannelLibrary get library => widget.library ?? channelLibrary;
+  WatchProgress get progress => widget.progress ?? watchProgress;
+  final osKey = TextEditingController();
+  final subdlKey = TextEditingController();
+  final aiKey = TextEditingController();
+  bool ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+      Future.wait([
+        parental.load(),
+        subs.load(),
+        catalogViewPrefs.load(),
+        library.load(),
+        progress.load(),
+      ]).then((_) {
+        if (!mounted) return;
+        osKey.text = subs.openSubtitlesKey;
+        subdlKey.text = subs.subdlKey;
+        aiKey.text = subs.aiKey;
+        setState(() => ready = true);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    osKey.dispose();
+    subdlKey.dispose();
+    aiKey.dispose();
+    super.dispose();
+  }
+
+  void notify(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> saveKeys() async {
+    subs
+      ..openSubtitlesKey = osKey.text.trim()
+      ..subdlKey = subdlKey.text.trim()
+      ..aiKey = aiKey.text.trim();
+    await subs.save();
+    notify('Chaves guardadas neste aparelho.');
+  }
+
+  Future<void> setPin() async {
+    if (parental.hasPin) {
+      final current = await askPin(context, title: 'PIN atual');
+      if (current == null) return;
+      if (!parental.check(current)) {
+        notify('PIN errado.');
+        return;
+      }
+    }
+    if (!mounted) return;
+    final pin = await askPin(context, title: 'Novo PIN (4 algarismos)');
+    if (pin == null || !mounted) return;
+    final again = await askPin(context, title: 'Repita o novo PIN');
+    if (again == null) return;
+    if (again != pin) {
+      notify('Os PIN não coincidem.');
+      return;
+    }
+    await parental.setPin(pin);
+    if (mounted) setState(() {});
+    notify('PIN guardado.');
+  }
+
+  Future<void> removePin() async {
+    final current = await askPin(context, title: 'PIN atual');
+    if (current == null) return;
+    if (!parental.check(current)) {
+      notify('PIN errado.');
+      return;
+    }
+    await parental.removePin();
+    if (mounted) setState(() {});
+    notify('Controlo parental desligado.');
+  }
+
+  Future<bool> confirm(String title, String text) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Apagar'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> clearRecents() async {
+    if (!await confirm(
+      'Apagar vistos recentemente?',
+      'Os canais vistos deixam de aparecer no ecrã inicial deste perfil.',
+    )) {
+      return;
+    }
+    await library.clearRecents();
+    widget.onPrivacyChanged?.call();
+    notify('Vistos recentemente apagados.');
+  }
+
+  Future<void> clearProgress() async {
+    if (!await confirm(
+      'Apagar "Continuar a ver"?',
+      'Filmes e episódios a meio deixam de aparecer neste perfil.',
+    )) {
+      return;
+    }
+    await progress.clearAll();
+    widget.onPrivacyChanged?.call();
+    notify('"Continuar a ver" apagado.');
+  }
+
+  Widget section(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Card(
+      color: const Color(0xff121829),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xffff9800),
+                ),
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget link(
+    IconData icon,
+    String title,
+    String? subtitle,
+    VoidCallback? on,
+  ) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: on,
+  );
+
+  Widget keyField(TextEditingController c, String label, String help) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: TextField(
+          controller: c,
+          obscureText: true,
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: help,
+            helperMaxLines: 2,
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final engine = AiEngine.byId(subs.aiProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Definições')),
+      body: !ready
+          ? const Center(child: CircularProgressIndicator())
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: ListView(
+                  padding: homeSafePadding,
+                  children: [
+                    section('Perfis e contas', [
+                      link(
+                        Icons.people_alt_outlined,
+                        'Perfis',
+                        'Quem está a ver, perfis da família e Crianças',
+                        widget.onProfiles,
+                      ),
+                      link(
+                        Icons.manage_accounts_outlined,
+                        'Contas Xtream',
+                        'Trocar, adicionar ou remover contas',
+                        widget.onAccounts,
+                      ),
+                      link(
+                        Icons.playlist_add,
+                        'Adicionar lista M3U',
+                        null,
+                        widget.onAddPlaylist,
+                      ),
+                    ]),
+                    section('Aparência', [
+                      ListTile(
+                        leading: const Icon(Icons.grid_view),
+                        title: const Text('Filmes e séries'),
+                        trailing: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: true, label: Text('Mosaico')),
+                            ButtonSegment(value: false, label: Text('Lista')),
+                          ],
+                          selected: {catalogViewPrefs.mosaic},
+                          onSelectionChanged: (s) async {
+                            await catalogViewPrefs.setMosaic(s.first);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                    ]),
+                    section('Legendas', [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final e in subtitleLanguages.entries)
+                              FilterChip(
+                                label: Text(e.value),
+                                selected: subs.languages.contains(e.key),
+                                onSelected: (on) {
+                                  final set = subs.languages.toSet();
+                                  on ? set.add(e.key) : set.remove(e.key);
+                                  if (set.isEmpty) return;
+                                  setState(
+                                    () => subs.languages = [
+                                      for (final l in subtitleLanguages.keys)
+                                        if (set.contains(l)) l,
+                                    ],
+                                  );
+                                  unawaited(subs.save());
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                      keyField(
+                        osKey,
+                        'Chave OpenSubtitles',
+                        'Grátis em opensubtitles.com → API consumers.',
+                      ),
+                      keyField(
+                        subdlKey,
+                        'Chave SubDL',
+                        'Grátis em subdl.com, no painel da conta.',
+                      ),
+                      ListTile(
+                        title: const Text('Tradução por IA'),
+                        trailing: SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'gemini',
+                              label: Text('Gemini'),
+                            ),
+                            ButtonSegment(value: 'groq', label: Text('Groq')),
+                          ],
+                          selected: {subs.aiProvider},
+                          onSelectionChanged: (s) {
+                            setState(() => subs.aiProvider = s.first);
+                            unawaited(subs.save());
+                          },
+                        ),
+                      ),
+                      keyField(aiKey, 'Chave ${engine.name}', engine.keyHelp),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: saveKeys,
+                            child: const Text('Guardar chaves'),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    section('Privacidade', [
+                      SwitchListTile(
+                        secondary: const Icon(Icons.visibility_off_outlined),
+                        title: const Text('Modo anónimo'),
+                        subtitle: const Text(
+                          'Até fechar a app, nada do que vê fica em "Vistos '
+                          'recentemente" nem em "Continuar a ver".',
+                        ),
+                        value: privateMode,
+                        onChanged: (on) {
+                          setState(() => privateMode = on);
+                          widget.onPrivacyChanged?.call();
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.history_toggle_off),
+                        title: const Text('Apagar vistos recentemente'),
+                        subtitle: Text(
+                          '${library.recents.length} canais neste perfil',
+                        ),
+                        onTap: clearRecents,
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.delete_sweep_outlined),
+                        title: const Text('Apagar "Continuar a ver"'),
+                        subtitle: Text(
+                          '${progress.inProgress.length} filmes ou episódios '
+                          'a meio',
+                        ),
+                        onTap: clearProgress,
+                      ),
+                      const ListTile(
+                        leading: Icon(Icons.shield_outlined),
+                        title: Text('Conteúdo para adultos'),
+                        subtitle: Text(
+                          'Canais e filmes de grupos para adultos ou '
+                          'bloqueados com PIN nunca ficam no histórico.',
+                        ),
+                      ),
+                    ]),
+                    section('Controlo parental', [
+                      ListTile(
+                        leading: Icon(
+                          parental.hasPin ? Icons.lock : Icons.lock_open,
+                        ),
+                        title: Text(parental.hasPin ? 'PIN ativo' : 'Sem PIN'),
+                        subtitle: const Text(
+                          'Os grupos bloqueiam-se em "Organizar grupos". '
+                          'Grupos para adultos ficam escondidos com PIN.',
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Wrap(
+                          spacing: 8,
+                          children: [
+                            FilledButton.tonal(
+                              onPressed: setPin,
+                              child: Text(
+                                parental.hasPin ? 'Mudar PIN' : 'Definir PIN',
+                              ),
+                            ),
+                            if (parental.hasPin)
+                              TextButton(
+                                onPressed: removePin,
+                                child: const Text('Desligar PIN'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ]),
+                    section('Sobre', [
+                      const ListTile(
+                        leading: Icon(Icons.info_outline),
+                        title: Text('GLOBAL IPTV'),
+                        subtitle: Text(
+                          'Versão $appVersion · Leitor para Android TV, '
+                          'telemóvel e PC',
+                        ),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

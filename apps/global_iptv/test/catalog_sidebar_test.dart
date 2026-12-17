@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/core/xtream.dart';
 import 'package:global_iptv/xtream_screen.dart';
 
@@ -39,6 +40,7 @@ Future<void> _login(WidgetTester tester, _Client client) async {
   await tester.pumpWidget(
     MaterialApp(
       home: XtreamScreen(
+        parental: ParentalControl(),
         onPlay: (_, _, _) {},
         clientFactory: (_, _, _) => client,
       ),

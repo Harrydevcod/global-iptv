@@ -148,9 +148,13 @@ class HomeRow extends StatelessWidget {
     required this.title,
     required this.children,
     this.height = 130,
+    this.action,
   });
 
   final String title;
+
+  /// Botão ao lado do título (ex.: "Gerir" para apagar do histórico).
+  final Widget? action;
   final List<Widget> children;
   final double height;
 
@@ -160,11 +164,16 @@ class HomeRow extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (action != null) ...[const SizedBox(width: 12), action!],
+          ],
         ),
         const SizedBox(height: 6),
         SizedBox(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'm3u.dart';
+import 'profile_scope.dart';
 
 /// Chave de um filme/episódio sem a palavra-passe: num URL Xtream
 /// (`/movie|series/<user>/<pass>/<id>.<ext>`) usa servidor+utilizador+id.
@@ -53,9 +54,21 @@ class WatchProgress {
 
   Future<void> load() => _loading ??= _read();
 
+  /// Troca de perfil: o próximo [load] lê o perfil ativo.
+  void reset() {
+    _items.clear();
+    _loading = null;
+  }
+
+  /// Apaga os dados guardados do perfil ativo (ao remover o perfil).
+  Future<void> wipe() async {
+    reset();
+    await _storage.delete(key: scopedKey(_key));
+  }
+
   Future<void> _read() async {
     try {
-      final raw = await _storage.read(key: _key);
+      final raw = await _storage.read(key: scopedKey(_key));
       final data = raw == null ? null : jsonDecode(raw);
       if (data is! List) return;
       for (final row in data.whereType<Map>()) {
@@ -79,7 +92,7 @@ class WatchProgress {
   }
 
   Future<void> _save() => _storage.write(
-    key: _key,
+    key: scopedKey(_key),
     value: jsonEncode([
       for (final w in inProgress)
         {
@@ -109,6 +122,7 @@ class WatchProgress {
     Duration duration, {
     DateTime? now,
   }) async {
+    if (isPrivateUrl(entry.url)) return;
     await load();
     final key = vodKey(entry);
     if (duration > Duration.zero &&
@@ -133,6 +147,14 @@ class WatchProgress {
   Future<void> forget(PlaylistEntry entry) async {
     await load();
     if (_items.remove(vodKey(entry)) != null) await _save();
+  }
+
+  /// Apaga todo o "Continuar a ver" do perfil ativo.
+  Future<void> clearAll() async {
+    await load();
+    if (_items.isEmpty) return;
+    _items.clear();
+    await _save();
   }
 }
 

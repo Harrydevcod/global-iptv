@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'catchup.dart';
 import 'epg.dart';
+import 'vod_info.dart';
+
+export 'vod_info.dart';
 
 enum XtreamKind { live, movie, series }
 
@@ -19,7 +22,11 @@ class XtreamItem {
     this.archiveDays = 0,
     this.cover = '',
     this.rating = '',
+    this.added = 0,
   });
+
+  /// Quando entrou no catálogo (segundos Unix; 0 se o painel não diz).
+  final int added;
   final String id;
   final String name;
   final XtreamKind kind;
@@ -270,6 +277,11 @@ class XtreamClient {
                       .trim() ??
                   '',
               rating: row['rating']?.toString().trim() ?? '',
+              added:
+                  int.tryParse(
+                    '${row['added'] ?? row['last_modified'] ?? ''}',
+                  ) ??
+                  0,
             );
           })
           .where((item) => _validId(item.id) && item.name.isNotEmpty),
@@ -301,6 +313,17 @@ class XtreamClient {
                 seen.add(category.id),
           ),
     );
+  }
+
+  /// Sinopse, elenco, trailer e imagens de um filme ou série.
+  Future<VodInfo> vodInfo(XtreamItem item) async {
+    if (!_validId(item.id)) throw const XtreamException('Conteúdo inválido.');
+    final series = item.kind == XtreamKind.series;
+    final data = await _get(
+      action: series ? 'get_series_info' : 'get_vod_info',
+      extra: {series ? 'series_id' : 'vod_id': item.id},
+    );
+    return VodInfo.fromJson(data);
   }
 
   Future<Map<String, List<XtreamItem>>> episodes(String seriesId) async {

@@ -11,6 +11,8 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/profile_scope.dart';
+import 'core/profiles.dart';
 import 'core/reminders.dart';
 import 'core/watch_progress.dart';
 import 'core/xtream.dart';
@@ -20,13 +22,17 @@ import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
+import 'tv/history_dialog.dart';
+import 'tv/home_nav.dart';
 import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
 import 'tv/poster_grid.dart';
+import 'tv/profiles_screen.dart';
 import 'tv/reminder_watcher.dart';
+import 'tv/settings_screen.dart';
 import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
@@ -119,7 +125,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(refreshLastChannel(focus: true));
+    unawaited(startUp());
+  }
+
+  /// Perfil primeiro ("Quem está a ver?" se houver vários), depois o
+  /// destaque e as filas desse perfil.
+  Future<void> startUp() async {
+    await profileStore.load();
+    if (profileStore.shouldAsk && mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<bool>(builder: (_) => const ProfilesScreen()),
+      );
+    }
+    if (mounted) await refreshLastChannel(focus: true);
   }
 
   @override
@@ -313,8 +332,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget header(BuildContext context) {
-    final narrow = MediaQuery.sizeOf(context).width < 600;
-    return Row(
+    final width = MediaQuery.sizeOf(context).width;
+    final narrow = width < 600;
+    final compactNav = width < 900;
+    final profile = profileStore.active;
+    final bar = Row(
       children: [
         Flexible(
           child: FittedBox(
@@ -345,6 +367,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        if (!compactNav) ...[
+          const SizedBox(width: 28),
+          HomeNavBar(onSelect: onNav),
+        ],
         const Spacer(),
         if (narrow)
           IconButton(
@@ -366,10 +392,98 @@ class _HomeScreenState extends State<HomeScreen> {
               MaterialPageRoute<void>(builder: (_) => const ZapStatsScreen()),
             ),
           ),
+        IconButton(
+          key: const ValueKey('modo-anonimo'),
+          tooltip: privateMode ? 'Modo anónimo ligado' : 'Modo anónimo',
+          onPressed: togglePrivate,
+          isSelected: privateMode,
+          color: privateMode ? const Color(0xffff9800) : null,
+          icon: Icon(
+            privateMode ? Icons.visibility_off : Icons.visibility_off_outlined,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Definições',
+          onPressed: openSettings,
+          icon: const Icon(Icons.settings_outlined),
+        ),
+        const SizedBox(width: 4),
+        Tooltip(
+          message: 'Utilizadores: ${profile.name}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => openProfiles(),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: ProfileAvatar(
+                name: profile.name,
+                color: Color(profile.colorValue),
+                kids: profile.kids,
+                size: 36,
+              ),
+            ),
+          ),
+        ),
         const SizedBox(width: 12),
         const HomeClock(),
       ],
     );
+    if (!compactNav) return bar;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bar,
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: HomeNavBar(onSelect: onNav),
+        ),
+      ],
+    );
+  }
+
+  /// Menu principal.
+  void onNav(HomeNav item) {
+    switch (item) {
+      case HomeNav.home:
+        break;
+      case HomeNav.live:
+        unawaited(openXtream(0));
+      case HomeNav.movies:
+        unawaited(openXtream(1));
+      case HomeNav.series:
+        unawaited(openXtream(2));
+      case HomeNav.search:
+        unawaited(openXtream(searchSection));
+    }
+  }
+
+  Future<void> openSettings() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          onProfiles: () => openProfiles(manage: true),
+          onAccounts: openXtream,
+          onAddPlaylist: () {
+            Navigator.pop(context);
+            unawaited(addPlaylist());
+          },
+          onPrivacyChanged: () => unawaited(refreshLastChannel()),
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> openProfiles({bool manage = false}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(builder: (_) => ProfilesScreen(manage: manage)),
+    );
+    if (!mounted) return;
+    setState(() {});
+    await refreshLastChannel();
   }
 
   Widget hero(BuildContext context) {
@@ -417,6 +531,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget manageButton(String id, VoidCallback onPressed) => TextButton.icon(
+    key: ValueKey('gerir-$id'),
+    onPressed: onPressed,
+    icon: const Icon(Icons.edit_outlined, size: 18),
+    label: const Text('Gerir'),
+  );
+
+  /// Tirar canais dos vistos (privacidade).
+  Future<void> manageRecents() async {
+    final recents = channelLibrary.recents;
+    await showHistoryDialog(
+      context,
+      title: 'Vistos recentemente',
+      items: [
+        for (final r in recents.take(12))
+          HistoryItem(title: r.title, icon: Icons.tv),
+      ],
+      onRemove: (i) => channelLibrary.removeRecent(recents[i]),
+      onClearAll: channelLibrary.clearRecents,
+    );
+    await refreshLastChannel();
+  }
+
+  /// Tirar filmes/episódios do "Continuar a ver".
+  Future<void> manageProgress() async {
+    final items = vodInProgress.take(12).toList();
+    await showHistoryDialog(
+      context,
+      title: 'Continuar a ver',
+      items: [
+        for (final w in items)
+          HistoryItem(
+            title: w.entry.title,
+            subtitle: 'Faltam ${formatPosition(w.duration - w.position)}',
+            icon: Icons.movie_outlined,
+          ),
+      ],
+      onRemove: (i) => watchProgress.forget(items[i].entry),
+      onClearAll: watchProgress.clearAll,
+    );
+    await refreshLastChannel();
+  }
+
+  void togglePrivate() {
+    setState(() => privateMode = !privateMode);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          privateMode
+              ? 'Modo anónimo ligado: nada fica no histórico até fechar a app.'
+              : 'Modo anónimo desligado.',
+        ),
+      ),
+    );
+  }
+
   List<Widget> rows(BuildContext context) {
     final recents = channelLibrary.recents;
     return [
@@ -453,6 +623,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (recents.isNotEmpty)
         HomeRow(
           title: 'Vistos recentemente',
+          action: manageButton('vistos', manageRecents),
           children: [
             for (var i = 0; i < recents.length && i < 12; i++)
               HomeTile(
@@ -470,6 +641,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (vodInProgress.isNotEmpty)
         HomeRow(
           title: 'Continuar a ver',
+          action: manageButton('continuar', manageProgress),
           children: [
             for (final item in vodInProgress.take(12))
               HomeTile(
@@ -502,6 +674,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 sliver: SliverList.list(
                   children: [
                     header(context),
+                    if (privateMode) ...[
+                      const SizedBox(height: 14),
+                      const PrivateModeBanner(),
+                    ],
                     const SizedBox(height: 22),
                     hero(context),
                     ...rows(context),

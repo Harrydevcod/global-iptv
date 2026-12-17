@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/core/xtream.dart';
 import 'package:global_iptv/tv/channel_preview.dart';
 import 'package:global_iptv/xtream_screen.dart';
@@ -59,6 +60,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: XtreamScreen(
+          parental: ParentalControl(),
           onPlay: (_, title, _) => played.add(title),
           clientFactory: (_, _, _) => _Client(),
           previewVideoBuilder: (_) =>
@@ -99,9 +101,9 @@ void main() {
     await tester.tap(find.text('Filmes').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Escolha um filme para pré-visualizar'), findsOneWidget);
-    await tester.tap(find.text('|PT| Notícias'));
+    await tester.tap(find.text('|PT| Notícias').first);
     await tester.pumpAndSettle();
+    expect(find.text('Escolha um filme para pré-visualizar'), findsOneWidget);
     await tester.tap(find.text('Canal Um').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
@@ -149,6 +151,7 @@ Future<void> _open(WidgetTester tester, List<String> played) async {
   await tester.pumpWidget(
     MaterialApp(
       home: XtreamScreen(
+        parental: ParentalControl(),
         onPlay: (_, title, _) => played.add(title),
         clientFactory: (_, _, _) => _Client(),
         previewVideoBuilder: (_) =>
