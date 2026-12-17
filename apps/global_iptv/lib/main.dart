@@ -157,6 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
   PlaylistEntry? lastChannel;
   final continueFocus = FocusNode(debugLabel: 'continuar');
 
+  /// Deslocamento do ecrã inicial (botão "Voltar ao topo").
+  final homeScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -178,6 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    homeScroll.dispose();
     continueFocus.dispose();
     super.dispose();
   }
@@ -699,80 +703,110 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((entry) => entry.title.toLowerCase().contains(query))
         .toList(growable: false);
     return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1600),
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: homeSafePadding,
-                sliver: SliverList.list(
-                  children: [
-                    header(context),
-                    if (privateMode) ...[
-                      const SizedBox(height: 14),
-                      const PrivateModeBanner(),
-                    ],
-                    const SizedBox(height: 22),
-                    hero(context),
-                    ...rows(context),
-                    if (entries.isNotEmpty) ...[
-                      const SizedBox(height: 28),
-                      Text(
-                        key: m3uSection,
-                        'A sua lista M3U',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        onChanged: (value) =>
-                            setState(() => query = value.trim().toLowerCase()),
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Pesquisar canais',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (visible.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Center(
-                            child: Text('Nenhum canal encontrado.'),
-                          ),
-                        ),
-                    ],
-                  ],
+      floatingActionButton: ListenableBuilder(
+        listenable: homeScroll,
+        builder: (context, _) =>
+            homeScroll.hasClients && homeScroll.offset > 600
+            ? FloatingActionButton.small(
+                tooltip: 'Voltar ao topo',
+                onPressed: () => homeScroll.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 400),
+                  curve: Curves.easeOutCubic,
                 ),
-              ),
-              if (visible.isNotEmpty)
+                child: const Icon(Icons.keyboard_arrow_up),
+              )
+            : const SizedBox.shrink(),
+      ),
+      // A rolagem ocupa a largura toda (a roda funciona também nas margens
+      // dos ecrãs largos); o conteúdo fica centrado até 1600 px.
+      body: Center(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final side = ((box.maxWidth - 1600) / 2).clamp(
+              0.0,
+              double.infinity,
+            );
+            return CustomScrollView(
+              controller: homeScroll,
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(48, 0, 48, 27),
-                  sliver: SliverList.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      final entry = visible[index];
-                      return ListTile(
-                        leading: ChannelLogo(url: entry.logo),
-                        title: Text(entry.title),
-                        trailing: const Icon(Icons.play_arrow),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => PlayerScreen.live(
-                              channels: visible,
-                              index: index,
-                            ),
+                  padding: EdgeInsets.symmetric(horizontal: side),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverPadding(
+                        padding: homeSafePadding,
+                        sliver: SliverList.list(
+                          children: [
+                            header(context),
+                            if (privateMode) ...[
+                              const SizedBox(height: 14),
+                              const PrivateModeBanner(),
+                            ],
+                            const SizedBox(height: 22),
+                            hero(context),
+                            ...rows(context),
+                            if (entries.isNotEmpty) ...[
+                              const SizedBox(height: 28),
+                              Text(
+                                key: m3uSection,
+                                'A sua lista M3U',
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                onChanged: (value) => setState(
+                                  () => query = value.trim().toLowerCase(),
+                                ),
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.search),
+                                  hintText: 'Pesquisar canais',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              if (visible.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Center(
+                                    child: Text('Nenhum canal encontrado.'),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (visible.isNotEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(48, 0, 48, 27),
+                          sliver: SliverList.builder(
+                            itemCount: visible.length,
+                            itemBuilder: (context, index) {
+                              final entry = visible[index];
+                              return ListTile(
+                                leading: ChannelLogo(url: entry.logo),
+                                title: Text(entry.title),
+                                trailing: const Icon(Icons.play_arrow),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PlayerScreen.live(
+                                      channels: visible,
+                                      index: index,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
+                    ],
                   ),
                 ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
     );
