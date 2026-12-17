@@ -6,6 +6,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/player_factory.dart';
 import 'core/xtream.dart';
 import 'core/category_info.dart';
 import 'core/parental.dart';
@@ -1272,6 +1273,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
   /// Fecha a pré-visualização antes do ecrã inteiro: muitas contas só
   /// aceitam uma ligação de cada vez.
   void maximize(XtreamItem item, List<XtreamItem> visible) {
+    final entry = previewEntryOf(item);
+    if (entry != null) playerHandoff.request(entry.url);
     setState(() => previewItem = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) play(item, visible);
@@ -1816,6 +1819,8 @@ class _SeasonsViewState extends State<_SeasonsView> {
   }
 
   void maximize(List<XtreamItem> ordered, XtreamItem item) {
+    final entry = entryOf(item);
+    if (entry != null) playerHandoff.request(entry.url);
     setState(() => previewItem = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.screen.open(context, ordered, item);

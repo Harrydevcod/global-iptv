@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../core/m3u.dart';
+import '../core/player_factory.dart';
 import 'epg_rows.dart';
 import 'poster_grid.dart';
 
@@ -146,7 +147,7 @@ class _MediaKitPreview extends StatefulWidget {
 }
 
 class _MediaKitPreviewState extends State<_MediaKitPreview> {
-  late final player = Player();
+  late final player = createPlayer(vod: !widget.live);
   late final controller = VideoController(player);
   StreamSubscription<String>? errors;
   bool failed = false;
@@ -199,7 +200,12 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
   void dispose() {
     report(widget);
     unawaited(errors?.cancel());
-    unawaited(player.dispose());
+    // Maximizar: o ecrã inteiro continua com este leitor (sem recarregar).
+    if (!failed && playerHandoff.wants(widget.channel.url)) {
+      playerHandoff.offer(widget.channel.url, (player, controller));
+    } else {
+      unawaited(player.dispose());
+    }
     super.dispose();
   }
 

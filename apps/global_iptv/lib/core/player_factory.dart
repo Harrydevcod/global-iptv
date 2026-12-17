@@ -1,0 +1,115 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+/// Memória para o vídeo já descarregado. Filmes e séries leem muito à
+/// frente (evita parar a meio para "carregar a parte seguinte"); canais em
+/// direto ficam com pouco, para o zapping ser rápido.
+int bufferBytesFor({required bool vod, TargetPlatform? platform}) {
+  final p = platform ?? defaultTargetPlatform;
+  final mobile = p == TargetPlatform.android || p == TargetPlatform.iOS;
+  if (!vod) return 32 * 1024 * 1024;
+  return (mobile ? 96 : 256) * 1024 * 1024;
+}
+
+/// Propriedades do mpv aplicadas a cada leitor.
+Map<String, String> mpvTuning({required bool vod, required int bufferBytes}) {
+  final mib = bufferBytes ~/ (1024 * 1024);
+  return {
+    'cache': 'yes',
+    // Ler até 10 min à frente nos filmes (limitado pela memória acima).
+    'cache-secs': vod ? '600' : '20',
+    'demuxer-readahead-secs': vod ? '600' : '20',
+    'demuxer-max-bytes': '${mib}MiB',
+    'demuxer-max-back-bytes': vod ? '48MiB' : '8MiB',
+    // Se o buffer esvaziar, espera 3 s de vídeo antes de continuar, em vez
+    // de andar aos solavancos.
+    'cache-pause-wait': vod ? '3' : '1',
+    'network-timeout': '30',
+    // Servidores Xtream cortam muitas vezes a ligação a meio do ficheiro:
+    // o ffmpeg volta a ligar e continua no mesmo ponto.
+    'stream-lavf-o':
+        'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,'
+        'reconnect_delay_max=5',
+  };
+}
+
+/// Cria um leitor já afinado para direto ou para filmes/séries.
+Player createPlayer({required bool vod}) {
+  final bytes = bufferBytesFor(vod: vod);
+  final player = Player(configuration: PlayerConfiguration(bufferSize: bytes));
+  unawaited(tunePlayer(player, vod: vod, bufferBytes: bytes));
+  return player;
+}
+
+Future<void> tunePlayer(
+  Player player, {
+  required bool vod,
+  required int bufferBytes,
+}) async {
+  final native = player.platform;
+  if (native is! NativePlayer) return;
+  for (final entry in mpvTuning(vod: vod, bufferBytes: bufferBytes).entries) {
+    try {
+      await native.setProperty(entry.key, entry.value);
+    } catch (_) {
+      // Propriedade não suportada nesta versão do mpv: ignora.
+    }
+  }
+}
+
+/// Passagem do leitor da pré-visualização para o ecrã inteiro: o vídeo
+/// continua sem voltar a ligar ao servidor (nem a carregar de novo).
+class PlayerHandoff<T> {
+  PlayerHandoff({
+    required this.release,
+    this.timeout = const Duration(seconds: 10),
+  });
+
+  /// Fecha o leitor se ninguém o levar a tempo.
+  final void Function(T value) release;
+  final Duration timeout;
+
+  Uri? _wanted, _url;
+  T? _value;
+  Timer? _expire;
+
+  /// Chamado antes de fechar a pré-visualização para maximizar [url].
+  void request(Uri url) => _wanted = url;
+
+  /// A pré-visualização pergunta ao fechar se deve entregar o leitor.
+  bool wants(Uri url) => _wanted == url;
+
+  /// A pré-visualização entrega o leitor (em vez de o fechar).
+  void offer(Uri url, T value) {
+    _drop();
+    _wanted = null;
+    _url = url;
+    _value = value;
+    _expire = Timer(timeout, _drop);
+  }
+
+  /// O ecrã inteiro leva o leitor se for o mesmo vídeo.
+  T? take(Uri url) {
+    final value = _value;
+    if (value == null || _url != url) return null;
+    _expire?.cancel();
+    _value = null;
+    _url = null;
+    return value;
+  }
+
+  void _drop() {
+    _expire?.cancel();
+    final value = _value;
+    _value = null;
+    _url = null;
+    if (value != null) release(value);
+  }
+}
+
+final playerHandoff = PlayerHandoff<(Player, VideoController)>(
+  release: (value) => unawaited(value.$1.dispose()),
+);

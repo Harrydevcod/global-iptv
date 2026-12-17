@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../core/m3u.dart';
+import '../core/player_factory.dart';
 import 'focus_visuals.dart';
 
 /// Vídeo de um quadro do multiview (nos testes troca-se por um falso).
@@ -332,7 +333,7 @@ class MultiViewTileVideo extends StatefulWidget {
 }
 
 class _MultiViewTileVideoState extends State<MultiViewTileVideo> {
-  late final player = Player();
+  late final player = createPlayer(vod: false);
   late final controller = VideoController(player);
   StreamSubscription<String>? errors;
   Timer? retry;

@@ -13,6 +13,7 @@ import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/pip.dart';
+import 'core/player_factory.dart';
 import 'core/profile_scope.dart';
 import 'core/profiles.dart';
 import 'core/reminders.dart';
@@ -831,8 +832,11 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   static const policy = ReconnectPolicy();
-  late final player = Player();
-  late final controller = VideoController(player);
+
+  /// Leitor vindo da pré-visualização (maximizar): continua sem recarregar.
+  late final adopted = playerHandoff.take(widget.entry.url);
+  late final player = adopted?.$1 ?? createPlayer(vod: !widget.live);
+  late final controller = adopted?.$2 ?? VideoController(player);
   final subscriptions = <StreamSubscription<Object?>>[];
   late int index = widget.index;
   late PlaylistEntry current = widget.entry;
@@ -1373,7 +1377,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       unawaited(loadBackupSources());
     }
     startZap();
-    if (widget.live) {
+    if (adopted != null) {
+      // Já está a tocar (veio da pré-visualização): não volta a abrir.
+      generation++;
+    } else if (widget.live) {
       openCurrent();
     } else {
       // Lê primeiro onde ficou, para abrir já na posição certa.
