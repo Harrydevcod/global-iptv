@@ -3,6 +3,7 @@ import 'dart:async';
 // media_kit_video ainda usa os widgets Material do SDK; migrar em conjunto.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -744,6 +745,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Leitor no PC (teclado e rato): setas saltam 10 s em filmes e séries.
+/// Pode ser forçado nos testes.
+bool? desktopPlayerOverride;
+bool get desktopPlayer =>
+    desktopPlayerOverride ??
+    (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.linux));
+
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.entry})
     : channels = const [],
@@ -1382,6 +1393,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : null,
       onDigit: hasChannels ? onDigit : null,
       onOptions: openOptions,
+      // PC: setas saltam 10 s em filmes/séries; opções no clique direito.
+      onSeek: !widget.live && desktopPlayer
+          ? (dir) => seekBy(Duration(seconds: 10 * dir))
+          : null,
       onGuide: widget.live && currentGuideContext != null ? openGuide : null,
       enabled: !showOptions && !failed && nextCountdown == null,
       focusNode: keysFocus,
@@ -1431,6 +1446,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onDoubleTap: onTouchDoubleTap,
               onSwipe: onTouchSwipe,
               onLongPress: showOptions ? null : openOptions,
+              onSecondaryClick: showOptions ? closeOptions : openOptions,
               child: Center(
                 child: Video(
                   controller: controller,

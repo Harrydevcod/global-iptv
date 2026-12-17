@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 
 /// Direção de um deslize no ecrã do leitor (telemóvel/tablet).
 enum SwipeDirection { up, down, left, right }
@@ -36,7 +37,11 @@ class PlayerGestures extends StatefulWidget {
     this.onDoubleTap,
     this.onSwipe,
     this.onLongPress,
+    this.onSecondaryClick,
   });
+
+  /// Clique direito do rato (PC): abre as opções.
+  final VoidCallback? onSecondaryClick;
 
   final Widget child;
   final VoidCallback? onTap;
@@ -71,20 +76,30 @@ class _PlayerGesturesState extends State<PlayerGestures> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onDoubleTapDown: (details) => doubleTapX = details.localPosition.dx,
-      onDoubleTap: widget.onDoubleTap == null
-          ? null
-          : () => widget.onDoubleTap!(doubleTapX > constraints.maxWidth / 2),
-      onLongPress: widget.onLongPress,
-      // Um só reconhecedor para os dois eixos: o eixo dominante decide.
-      onPanStart: widget.onSwipe == null ? null : start,
-      onPanUpdate: widget.onSwipe == null ? null : update,
-      onPanEnd: widget.onSwipe == null ? null : end,
-      child: widget.child,
+  Widget build(BuildContext context) => Listener(
+    // Listener (e não GestureDetector): os controlos do vídeo no PC não
+    // ficam com o clique direito.
+    onPointerDown: (event) {
+      if (event.kind == PointerDeviceKind.mouse &&
+          event.buttons == kSecondaryMouseButton) {
+        widget.onSecondaryClick?.call();
+      }
+    },
+    child: LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onDoubleTapDown: (details) => doubleTapX = details.localPosition.dx,
+        onDoubleTap: widget.onDoubleTap == null
+            ? null
+            : () => widget.onDoubleTap!(doubleTapX > constraints.maxWidth / 2),
+        onLongPress: widget.onLongPress,
+        // Um só reconhecedor para os dois eixos: o eixo dominante decide.
+        onPanStart: widget.onSwipe == null ? null : start,
+        onPanUpdate: widget.onSwipe == null ? null : update,
+        onPanEnd: widget.onSwipe == null ? null : end,
+        child: widget.child,
+      ),
     ),
   );
 }

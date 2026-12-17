@@ -20,7 +20,12 @@ class TvPlayerKeys extends StatelessWidget {
     this.enabled = true,
     this.focusNode,
     this.onGuide,
+    this.onSeek,
   });
+
+  /// PC, filmes e séries: setas esquerda/direita recuam/avançam 10 s (-1/+1);
+  /// as opções abrem com o clique direito ou a tecla Menu.
+  final ValueChanged<int>? onSeek;
 
   /// Tecla Guia: abre a grelha EPG no canal atual.
   final VoidCallback? onGuide;
@@ -68,8 +73,23 @@ class TvPlayerKeys extends StatelessWidget {
   };
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (!enabled || event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!enabled) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    // Manter a seta carregada continua a avançar (PC).
+    if (event is KeyRepeatEvent &&
+        onSeek != null &&
+        (key == LogicalKeyboardKey.arrowRight ||
+            key == LogicalKeyboardKey.arrowLeft)) {
+      onSeek!(key == LogicalKeyboardKey.arrowRight ? 1 : -1);
+      return KeyEventResult.handled;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (onSeek != null &&
+        (key == LogicalKeyboardKey.arrowRight ||
+            key == LogicalKeyboardKey.arrowLeft)) {
+      onSeek!(key == LogicalKeyboardKey.arrowRight ? 1 : -1);
+      return KeyEventResult.handled;
+    }
     if ((key == LogicalKeyboardKey.arrowRight ||
             key == LogicalKeyboardKey.contextMenu) &&
         onOptions != null) {
