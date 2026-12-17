@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/channel_library.dart';
 import '../core/epg.dart';
 import '../core/m3u.dart';
+import '../core/reminders.dart';
 import '../core/xmltv.dart';
 
 /// O programa [program] de [channel] pode ser visto de novo (arquivo)?
@@ -70,6 +71,7 @@ class EpgGridScreen extends StatefulWidget {
     this.initialIndex = 0,
     this.canReplay,
     this.onReplay,
+    this.reminders,
   });
 
   final List<GuideChannel> channels;
@@ -83,6 +85,9 @@ class EpgGridScreen extends StatefulWidget {
   /// "Ver de novo" (catch-up), quando o servidor tem arquivo do canal.
   final ReplayCheck? canReplay;
   final ReplayOpener? onReplay;
+
+  /// Lembretes (por defeito, os partilhados da app).
+  final ReminderStore? reminders;
 
   /// Linha que abre com o foco (o canal que se está a ver).
   final int initialIndex;
@@ -163,6 +168,11 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         !onAir &&
         widget.onReplay != null &&
         (widget.canReplay?.call(channel, program) ?? false);
+    final future = program.start.isAfter(_now().toUtc());
+    final store = widget.reminders ?? reminders;
+    if (future) await store.load();
+    if (!mounted) return;
+    final reminded = future && store.has(channel.entry, program);
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xff10172a),
@@ -210,8 +220,21 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                       icon: const Icon(Icons.replay),
                       label: const Text('Ver de novo'),
                     ),
+                  if (future)
+                    FilledButton.icon(
+                      autofocus: true,
+                      onPressed: () => Navigator.pop(context, 'remind'),
+                      icon: Icon(
+                        reminded
+                            ? Icons.notifications_off
+                            : Icons.notifications_active,
+                      ),
+                      label: Text(
+                        reminded ? 'Cancelar lembrete' : 'Lembrar-me',
+                      ),
+                    ),
                   OutlinedButton(
-                    autofocus: !onAir && !replay,
+                    autofocus: !onAir && !replay && !future,
                     onPressed: () => Navigator.pop(context, 'earlier'),
                     child: const Text('Guia −1 h'),
                   ),
@@ -236,6 +259,19 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
     if (!mounted || action == null) return;
     if (action == 'play') {
       widget.onPlay(context, index);
+    } else if (action == 'remind') {
+      final on = await store.toggle(channel.entry, program);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? 'Aviso quando começar (com a app aberta).'
+                : 'Lembrete cancelado.',
+          ),
+        ),
+      );
+      setState(() {});
     } else if (action == 'replay') {
       widget.onReplay?.call(context, channel, program);
     } else {

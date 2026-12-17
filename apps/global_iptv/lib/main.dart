@@ -11,6 +11,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/reminders.dart';
 import 'core/watch_progress.dart';
 import 'core/xtream.dart';
 import 'tv/epg_grid.dart';
@@ -19,6 +20,7 @@ import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
+import 'tv/reminder_watcher.dart';
 import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
@@ -30,6 +32,9 @@ void main() {
   MediaKit.ensureInitialized();
   runApp(const GlobalIptv());
 }
+
+/// Navegador da app, para abrir um canal a partir de um lembrete.
+final appNavigator = GlobalKey<NavigatorState>();
 
 class GlobalIptv extends StatelessWidget {
   const GlobalIptv({super.key});
@@ -46,8 +51,26 @@ class GlobalIptv extends StatelessWidget {
         ),
       ),
     ),
-    builder: (context, child) => TvNavigation(child: child!),
+    navigatorKey: appNavigator,
+    builder: (context, child) => TvNavigation(
+      child: ReminderWatcher(onWatch: openReminder, child: child!),
+    ),
     home: const HomeScreen(),
+  );
+}
+
+/// "Ver agora" num lembrete: abre o canal em direto, com o mini-guia.
+void openReminder(Reminder reminder) {
+  unawaited(
+    appNavigator.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen.live(
+          channels: [reminder.channel],
+          index: 0,
+          epg: epgFromUrl,
+        ),
+      ),
+    ),
   );
 }
 
