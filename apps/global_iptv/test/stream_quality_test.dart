@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/m3u.dart';
 import 'package:global_iptv/core/player_factory.dart';
@@ -76,6 +77,40 @@ void main() {
         hlsBitrate: 'min',
       )['hls-bitrate'],
       'min',
+    );
+  });
+
+  test('selo mostra a versão que vai tocar', () {
+    final names = list.map((e) => e.title);
+    final best = bestTiers(names);
+    expect(
+      playbackTier('PT| Sport TV 1 HD', best, QualityMode.auto),
+      VideoTier.uhd,
+    );
+    expect(
+      playbackTier('PT| Sport TV 1 HD', best, QualityMode.chosen),
+      VideoTier.hd,
+    );
+    expect(
+      playbackTier('PT| Sport TV 1 4K', best, QualityMode.saver),
+      VideoTier.hd,
+    );
+    expect(
+      playbackTier('PT| Sport TV 2 HD', best, QualityMode.auto),
+      VideoTier.hd,
+    );
+    expect(playbackTier('RTC', best, QualityMode.auto), isNull);
+  });
+
+  test('PC melhora a imagem; Android não', () {
+    expect(sharpenImage(platform: TargetPlatform.windows), isTrue);
+    expect(sharpenImage(platform: TargetPlatform.android), isFalse);
+    final tuned = mpvTuning(vod: true, bufferBytes: 1 << 25, sharpen: true);
+    expect(tuned['scale'], 'spline36');
+    expect(tuned['deband'], 'yes');
+    expect(
+      mpvTuning(vod: true, bufferBytes: 1 << 25).containsKey('scale'),
+      isFalse,
     );
   });
 }

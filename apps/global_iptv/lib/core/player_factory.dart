@@ -21,6 +21,7 @@ Map<String, String> mpvTuning({
   required bool vod,
   required int bufferBytes,
   String hlsBitrate = 'max',
+  bool sharpen = false,
 }) {
   final mib = bufferBytes ~/ (1024 * 1024);
   return {
@@ -37,6 +38,12 @@ Map<String, String> mpvTuning({
     // HLS com várias qualidades: pedir sempre a melhor (ou a mais leve em
     // Poupar dados). O mpv escolhe pelo BANDWIDTH de cada variante.
     'hls-bitrate': hlsBitrate,
+    // PC: ampliar 720p/1080p para ecrãs grandes com mais nitidez e tirar
+    // os "degraus" de cor dos canais com pouco débito (custo baixo na GPU).
+    if (sharpen) 'scale': 'spline36',
+    if (sharpen) 'cscale': 'spline36',
+    if (sharpen) 'dscale': 'mitchell',
+    if (sharpen) 'deband': 'yes',
     // Direto: analisar menos do fluxo antes de mostrar a 1.ª imagem
     // (o ffmpeg lê até 5 s/5 MB por defeito; medido 2,5 s de arranque).
     if (!vod) 'demuxer-lavf-analyzeduration': '1',
@@ -47,6 +54,17 @@ Map<String, String> mpvTuning({
         'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,'
         'reconnect_delay_max=5',
   };
+}
+
+/// Melhorar a imagem no PC (não em Poupar dados nem em Android/TV, onde
+/// a GPU é fraca e o ecrã já faz o seu próprio redimensionamento).
+bool sharpenImage({TargetPlatform? platform}) {
+  final p = platform ?? defaultTargetPlatform;
+  final desktop =
+      p == TargetPlatform.windows ||
+      p == TargetPlatform.linux ||
+      p == TargetPlatform.macOS;
+  return desktop && qualityPrefs.mode != QualityMode.saver;
 }
 
 /// Cria um leitor já afinado para direto ou para filmes/séries.
@@ -68,6 +86,7 @@ Future<void> tunePlayer(
     vod: vod,
     bufferBytes: bufferBytes,
     hlsBitrate: qualityPrefs.hlsBitrate,
+    sharpen: sharpenImage(),
   );
   for (final entry in tuning.entries) {
     try {

@@ -46,6 +46,7 @@ import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'tv/player_stats.dart';
+import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 
@@ -726,6 +727,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget homeScaffold(List<PlaylistEntry> visible) {
+    final best = bestTiers(visible.map((e) => e.title));
     return Scaffold(
       floatingActionButton: ListenableBuilder(
         listenable: homeScroll,
@@ -821,7 +823,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               final entry = visible[index];
                               return ListTile(
                                 leading: ChannelLogo(url: entry.logo),
-                                title: Text(entry.title),
+                                title: ChannelTitle(
+                                  name: entry.title,
+                                  best: best,
+                                ),
                                 trailing: const Icon(Icons.play_arrow),
                                 onTap: () => Navigator.push(
                                   context,
@@ -1190,6 +1195,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Escolhe a versão do canal conforme Definições > Qualidade.
   void chooseVersion() {
     steppedDown = false;
+    weakNetwork = false;
     bufferHits.clear();
     if (!widget.live) return;
     final best = pickVersion(current, widget.channels, qualityPrefs.mode);
@@ -1220,8 +1226,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     bufferHits
       ..add(now)
       ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
-    if (bufferHits.length >= 3) stepDown();
+    if (bufferHits.length >= 3 && !stepDown()) {
+      // Já na versão mais leve: avisa que a rede não chega para o canal.
+      if (!weakNetwork && mounted) setState(() => weakNetwork = true);
+    }
   }
+
+  /// Paragens seguidas sem versão mais leve para onde descer.
+  bool weakNetwork = false;
 
   /// Mede pedido de canal → imagem a correr (diagnóstico de zapping).
   Stopwatch? zapWatch;
@@ -1964,6 +1976,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     size: 18,
                   ),
                   label: Text(versionLabel),
+                ),
+              ),
+            ),
+          if (widget.live && weakNetwork && !failed)
+            Positioned(
+              left: 24,
+              right: 24,
+              top: 24,
+              child: IgnorePointer(
+                child: Center(
+                  child: Card(
+                    key: const ValueKey('aviso-rede'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Text(
+                        tierOf(playing.title) == null
+                            ? 'A rede não está a chegar para este canal. '
+                                  'Liga por cabo ou Wi-Fi de 5 GHz.'
+                            : 'A rede não está a chegar para '
+                                  '${tierOf(playing.title)!.label}. '
+                                  'Liga por cabo, Wi-Fi de 5 GHz ou escolhe '
+                                  'Poupar dados em Definições.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

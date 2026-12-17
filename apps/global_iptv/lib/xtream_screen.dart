@@ -33,6 +33,8 @@ import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/year_filter.dart';
+import 'core/stream_quality.dart';
+import 'tv/quality_badge.dart';
 import 'tv/trailer_screen.dart';
 import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
@@ -1432,6 +1434,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
       );
     }
 
+    // Selo de qualidade: a versão que vai tocar (melhor do mesmo canal).
+    final liveBest = currentTab == 0
+        ? bestTiers(visible.map((v) => v.name))
+        : const <String, VideoTier>{};
     final main = Column(
       children: [
         Row(
@@ -1647,7 +1653,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       final liveEntry = currentTab == 0 ? entryOf(item) : null;
                       final rows = epgRows;
                       return ListTile(
-                        title: Text(item.name),
+                        title: currentTab == 0
+                            ? ChannelTitle(name: item.name, best: liveBest)
+                            : Text(item.name),
                         subtitle: liveEntry != null && rows != null
                             ? NowNextLine(channel: liveEntry, scheduler: rows)
                             : null,

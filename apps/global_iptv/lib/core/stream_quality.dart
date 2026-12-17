@@ -170,3 +170,36 @@ class QualityPrefs extends ChangeNotifier {
 }
 
 final qualityPrefs = QualityPrefs();
+
+/// Melhor qualidade de cada canal (pelo nome-base) numa lista de nomes.
+/// Usado para o selo da lista: mostra a versão que a Automática vai tocar.
+Map<String, VideoTier> bestTiers(Iterable<String> titles) {
+  final best = <String, VideoTier>{};
+  for (final title in titles) {
+    final tier = tierOf(title);
+    if (tier == null) continue;
+    final base = channelBaseName(title);
+    final known = best[base];
+    if (known == null || tier.rank > known.rank) best[base] = tier;
+  }
+  return best;
+}
+
+/// Qualidade que vai tocar ao escolher [title] numa lista com [best].
+VideoTier? playbackTier(
+  String title,
+  Map<String, VideoTier> best,
+  QualityMode mode,
+) {
+  final own = tierOf(title);
+  if (mode == QualityMode.chosen) return own;
+  final top = best[channelBaseName(title)];
+  if (mode == QualityMode.saver) {
+    // Poupar dados fica em HD (ou no que o canal tiver abaixo disso).
+    final tier = own ?? top;
+    if (tier == null) return null;
+    return tier.rank > VideoTier.hd.rank ? VideoTier.hd : tier;
+  }
+  if (own == null) return top;
+  return top != null && top.rank > own.rank ? top : own;
+}
