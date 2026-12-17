@@ -46,6 +46,8 @@ import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'tv/player_stats.dart';
+import 'cast/cast_dialog.dart';
+import 'cast/cast_target.dart';
 import 'tv/desktop_fullscreen.dart';
 import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
@@ -1460,6 +1462,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
+      onCast: () => unawaited(startCast()),
+      castingTo: casting?.name,
+      onStopCast: casting != null ? () => unawaited(stopCast()) : null,
       onStats: () => setState(() {
         showStats = !showStats;
         showOptions = false;
@@ -1616,7 +1621,160 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (hasChannels || widget.epg != null) flashBanner();
   }
 
+  // --- Enviar para a TV (DLNA / Chromecast) ---
+
+  /// TV para onde o vídeo foi enviado (null = toca aqui).
+  CastTarget? casting;
+  bool castBusy = false;
+  String? castError;
+
+  Future<void> startCast() async {
+    closeOptions();
+    final target = await pickCastTarget(context);
+    if (target == null || !mounted) return;
+    final previous = casting;
+    if (previous != null && previous.id != target.id) {
+      unawaited(previous.stop().catchError((Object _) {}));
+    }
+    casting = target;
+    await sendToTv();
+  }
+
+  /// Manda o canal/filme atual para a TV e liberta o leitor daqui (muitas
+  /// contas só aceitam uma ligação de cada vez).
+  Future<void> sendToTv() async {
+    final target = casting;
+    if (target == null) return;
+    generation++; // Erros/fim do leitor local deixam de contar.
+    retryTimer?.cancel();
+    stallTimer?.cancel();
+    setState(() {
+      castBusy = true;
+      castError = null;
+      failed = false;
+      reconnecting = false;
+      showOptions = false;
+    });
+    unawaited(player.stop().catchError((Object _) {}));
+    String? error;
+    try {
+      await target.play(playingUrl, title: current.title, live: widget.live);
+    } on CastException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Não foi possível enviar para a TV.';
+    }
+    if (!mounted || !identical(casting, target)) return;
+    setState(() {
+      castBusy = false;
+      castError = error;
+    });
+    refocusPlayer();
+  }
+
+  /// Volta a ver aqui; [stopTv] também pára a TV.
+  Future<void> stopCast({bool stopTv = true}) async {
+    final target = casting;
+    setState(() {
+      casting = null;
+      castBusy = false;
+      castError = null;
+      showOptions = false;
+    });
+    if (stopTv && target != null) {
+      unawaited(target.stop().catchError((Object _) {}));
+    }
+    refocusPlayer();
+    startZap();
+    openCurrent();
+  }
+
+  Widget castOverlay() {
+    final target = casting!;
+    final theme = Theme.of(context);
+    return Positioned.fill(
+      child: ColoredBox(
+        key: const ValueKey('a-ver-na-tv'),
+        color: const Color(0xF2080B12),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  castError != null ? Icons.cast_connected : Icons.cast,
+                  size: 64,
+                  color: castError != null
+                      ? theme.colorScheme.error
+                      : const Color(0xFFFF8A00),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  castBusy
+                      ? 'A enviar para ${target.name}…'
+                      : castError ?? 'A ver na TV: ${target.name}',
+                  style: theme.textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  castError == null
+                      ? current.title
+                      : 'Confirma que a TV está ligada e na mesma rede.',
+                  style: theme.textTheme.bodyLarge,
+                  textAlign: TextAlign.center,
+                ),
+                if (widget.live && hasChannels && castError == null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Cima/baixo troca o canal na TV.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 24),
+                if (castBusy)
+                  const CircularProgressIndicator()
+                else
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (castError != null)
+                        FilledButton.icon(
+                          key: const ValueKey('tv-tentar'),
+                          onPressed: () => unawaited(sendToTv()),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Tentar outra vez'),
+                        ),
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('tv-ver-aqui'),
+                        onPressed: () => unawaited(stopCast()),
+                        icon: const Icon(Icons.devices),
+                        label: const Text('Ver aqui'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const ValueKey('tv-outra'),
+                        onPressed: () => unawaited(startCast()),
+                        icon: const Icon(Icons.cast),
+                        label: const Text('Outra TV'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void openCurrent({Duration? at}) {
+    if (casting != null) {
+      unawaited(sendToTv());
+      return;
+    }
     final mine = ++generation;
     stallTimer?.cancel();
     final resume = widget.live ? null : at ?? watchProgress.resumeAt(current);
@@ -1639,6 +1797,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Vídeo parado a carregar demasiado tempo sem erro: volta a ligar.
   void watchStall(bool buffering) {
     stallTimer?.cancel();
+    if (casting != null) return;
     if (!buffering || failed) return;
     final mine = generation;
     stallTimer = Timer(stallLimit(live: widget.live), () {
@@ -1648,7 +1807,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void onDrop() {
-    if (!mounted) return;
+    if (!mounted || casting != null) return;
     zapWatch = null; // Falhou: não conta como troca de canal.
     if (retryTimer?.isActive ?? false) return;
     stallTimer?.cancel();
@@ -1787,7 +1946,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     // Veio da pré-visualização: devolve o leitor à lista, que continua a
     // tocar o mesmo vídeo (ou o canal/episódio para onde se mudou).
-    if (adopted != null && !failed && !onBackup && version == null && !inMini) {
+    if (adopted != null &&
+        !failed &&
+        !onBackup &&
+        version == null &&
+        casting == null &&
+        !inMini) {
       previewReturn.offer(current.url, (player, controller));
     } else {
       player.dispose();
@@ -1821,7 +1985,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget fullPlayer() => Scaffold(
     appBar: AppBar(title: Text(current.title)),
     body: TvPlayerKeys(
-      onToggle: widget.live ? onOk : () => unawaited(player.playOrPause()),
+      onToggle: casting != null
+          ? () {}
+          : widget.live
+          ? onOk
+          : () => unawaited(player.playOrPause()),
       onFullScreen: desktopFullScreen.enabled
           ? () => unawaited(desktopFullScreen.toggle())
           : null,
@@ -2023,6 +2191,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+          if (casting != null) castOverlay(),
           if (resumedAt != null && !failed)
             Positioned(
               left: 24,

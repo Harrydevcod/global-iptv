@@ -1,0 +1,204 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:global_iptv/cast/cast_dialog.dart';
+import 'package:global_iptv/cast/cast_target.dart';
+import 'package:global_iptv/cast/chromecast.dart';
+import 'package:global_iptv/cast/dlna.dart';
+
+const description = '''<?xml version="1.0"?>
+<root xmlns="urn:schemas-upnp-org:device-1-0">
+  <device>
+    <deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType>
+    <friendlyName>[TV] Samsung Sala</friendlyName>
+    <serviceList>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType>
+        <controlURL>/rc</controlURL>
+      </service>
+      <service>
+        <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+        <controlURL>/upnp/control/AVTransport1</controlURL>
+      </service>
+    </serviceList>
+  </device>
+</root>''';
+
+class FakeTarget extends CastTarget {
+  FakeTarget(String name) : super(name: name);
+  @override
+  String get kind => 'DLNA';
+  @override
+  String get id => name;
+  @override
+  Future<void> play(Uri media, {String title = '', bool live = false}) async {}
+  @override
+  Future<void> stop() async {}
+}
+
+void main() {
+  test('resposta SSDP dá o endereço da descrição', () {
+    const reply =
+        'HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\n'
+        'Location: http://192.168.1.40:9197/dmr\r\nST: x\r\n\r\n';
+    expect(ssdpLocation(reply), Uri.parse('http://192.168.1.40:9197/dmr'));
+    expect(ssdpLocation('HTTP/1.1 200 OK\r\n\r\n'), isNull);
+    expect(ssdpSearch(), contains('MediaRenderer:1'));
+  });
+
+  test('descrição da TV: nome e endereço de controlo', () {
+    final tv = parseRendererDescription(
+      description,
+      Uri.parse('http://192.168.1.40:9197/dmr'),
+    )!;
+    expect(tv.name, '[TV] Samsung Sala');
+    expect(
+      tv.control,
+      Uri.parse('http://192.168.1.40:9197/upnp/control/AVTransport1'),
+    );
+    expect(parseRendererDescription('<lixo', Uri.parse('http://x/')), isNull);
+  });
+
+  test('metadados e tipo do vídeo', () {
+    final media = Uri.parse('http://srv:8080/live/u/p/12.ts');
+    expect(mimeFor(media), 'video/mp2t');
+    expect(mimeFor(Uri.parse('http://s/movie/u/p/1.mp4')), 'video/mp4');
+    final didl = didlFor(media, 'Sport & TV');
+    expect(didl, contains('Sport &amp; TV'));
+    expect(didl, contains('http-get:*:video/mp2t:*'));
+    final soap = soapEnvelope(
+      'urn:schemas-upnp-org:service:AVTransport:1',
+      'SetAVTransportURI',
+      {'CurrentURIMetaData': didl},
+    );
+    // O DIDL vai escapado dentro do SOAP.
+    expect(soap, contains('&lt;DIDL-Lite'));
+  });
+
+  test('envia para a TV DLNA: Stop, SetAVTransportURI e Play', () async {
+    HttpOverrides.global = null;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final actions = <String>[];
+    String? sentUri;
+    server.listen((request) async {
+      final body = await utf8.decoder.bind(request).join();
+      actions.add(request.headers.value('SOAPACTION')!.split('#').last);
+      if (body.contains('<CurrentURI>')) {
+        sentUri = RegExp(
+          r'<CurrentURI>(.*?)</CurrentURI>',
+        ).firstMatch(body)![1];
+      }
+      request.response.statusCode = 200;
+      await request.response.close();
+    });
+    final tv = DlnaRenderer(
+      name: 'TV',
+      control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
+    );
+    await tv.play(Uri.parse('http://srv/live/u/p/1.ts'), title: 'RTC');
+    expect(actions, ['Stop"', 'SetAVTransportURI"', 'Play"']);
+    expect(sentUri, 'http://srv/live/u/p/1.ts');
+    await server.close(force: true);
+  });
+
+  test('erro da TV não mostra o endereço (tem credenciais)', () async {
+    HttpOverrides.global = null;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((r) async {
+      await r.drain<void>();
+      r.response.statusCode = 500;
+      await r.response.close();
+    });
+    final tv = DlnaRenderer(
+      name: 'TV',
+      control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
+    );
+    await expectLater(
+      tv.play(Uri.parse('http://srv/live/utilizador/segredo/1.ts')),
+      throwsA(
+        isA<CastException>().having(
+          (e) => e.message,
+          'message',
+          isNot(contains('segredo')),
+        ),
+      ),
+    );
+    await server.close(force: true);
+  });
+
+  test('Chromecast: direto .ts passa a .m3u8; mensagem Cast ida e volta', () {
+    expect(
+      castableUrl(Uri.parse('http://s:8080/live/u/p/7.ts')).toString(),
+      'http://s:8080/live/u/p/7.m3u8',
+    );
+    expect(
+      castableUrl(Uri.parse('http://s/movie/u/p/7.mp4')).path,
+      '/movie/u/p/7.mp4',
+    );
+    final bytes = encodeCastMessage(
+      source: 'sender-0',
+      destination: 'receiver-0',
+      namespace: 'urn:x-cast:com.google.cast.receiver',
+      payload: '{"type":"LAUNCH","appId":"CC1AD845"}',
+    );
+    final len = ByteData.sublistView(bytes, 0, 4).getUint32(0);
+    expect(len, bytes.length - 4);
+    final msg = decodeCastMessage(Uint8List.sublistView(bytes, 4))!;
+    expect(msg.namespace, 'urn:x-cast:com.google.cast.receiver');
+    expect(jsonDecode(msg.payload)['appId'], 'CC1AD845');
+  });
+
+  testWidgets('lista as TVs encontradas e devolve a escolhida', (tester) async {
+    final found = StreamController<CastTarget>();
+    CastTarget? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => picked = await pickCastTarget(
+              context,
+              discover: () => found.stream,
+            ),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tv-a-procurar')), findsOneWidget);
+    found.add(FakeTarget('Samsung Sala'));
+    await tester.pump();
+    expect(find.text('Samsung Sala'), findsOneWidget);
+    expect(find.byKey(const ValueKey('espelhar-ecra')), findsOneWidget);
+    await found.close();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tv-a-procurar')), findsNothing);
+    await tester.tap(find.text('Samsung Sala'));
+    await tester.pumpAndSettle();
+    expect(picked?.name, 'Samsung Sala');
+  });
+
+  testWidgets('sem TVs: explica o que fazer', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                pickCastTarget(context, discover: () => const Stream.empty()),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tv-nenhuma')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tv-procurar')), findsOneWidget);
+  });
+}

@@ -1,0 +1,248 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:xml/xml.dart';
+
+import 'cast_target.dart';
+
+/// Enviar para a TV por DLNA/UPnP: Samsung, LG, Sony, Philips, Hisense e
+/// muitas boxes. A TV recebe o endereço do vídeo e vai buscá-lo sozinha
+/// (o PC/telemóvel fica livre). Sem bibliotecas nativas: funciona igual
+/// em Windows e Android.
+const _ssdpAddress = '239.255.255.250';
+const _ssdpPort = 1900;
+const _renderer = 'urn:schemas-upnp-org:device:MediaRenderer:1';
+const _avTransport = 'urn:schemas-upnp-org:service:AVTransport:1';
+
+/// Pedido SSDP que pergunta "quem reproduz vídeo nesta rede?".
+String ssdpSearch({int seconds = 2}) =>
+    'M-SEARCH * HTTP/1.1\r\n'
+    'HOST: $_ssdpAddress:$_ssdpPort\r\n'
+    'MAN: "ssdp:discover"\r\n'
+    'MX: $seconds\r\n'
+    'ST: $_renderer\r\n'
+    '\r\n';
+
+/// Endereço da descrição do aparelho na resposta SSDP (cabeçalho LOCATION).
+Uri? ssdpLocation(String response) {
+  for (final line in const LineSplitter().convert(response)) {
+    final at = line.indexOf(':');
+    if (at < 0) continue;
+    if (line.substring(0, at).trim().toLowerCase() != 'location') continue;
+    final uri = Uri.tryParse(line.substring(at + 1).trim());
+    if (uri != null && uri.scheme == 'http' && uri.host.isNotEmpty) return uri;
+  }
+  return null;
+}
+
+/// Lê a descrição XML do aparelho: nome e endereço de controlo AVTransport.
+DlnaRenderer? parseRendererDescription(String body, Uri location) {
+  final XmlDocument doc;
+  try {
+    doc = XmlDocument.parse(body);
+  } catch (_) {
+    return null;
+  }
+  String? text(XmlElement e, String name) =>
+      e.findAllElements(name).firstOrNull?.innerText.trim();
+  final base = Uri.tryParse(text(doc.rootElement, 'URLBase') ?? '');
+  for (final device in doc.findAllElements('device')) {
+    for (final service
+        in device
+            .findElements('serviceList')
+            .expand((l) => l.findElements('service'))) {
+      final type = text(service, 'serviceType') ?? '';
+      if (!type.startsWith('urn:schemas-upnp-org:service:AVTransport:')) {
+        continue;
+      }
+      final control = text(service, 'controlURL');
+      if (control == null || control.isEmpty) continue;
+      final name = text(device, 'friendlyName') ?? location.host;
+      final root = base != null && base.hasScheme ? base : location;
+      return DlnaRenderer(
+        name: name.isEmpty ? location.host : name,
+        control: root.resolve(control),
+        serviceType: type,
+      );
+    }
+  }
+  return null;
+}
+
+/// Tipo do vídeo para a TV (algumas recusam sem isto).
+String mimeFor(Uri media) {
+  final path = media.path.toLowerCase();
+  if (path.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl';
+  if (path.endsWith('.ts')) return 'video/mp2t';
+  if (path.endsWith('.mp4') || path.endsWith('.m4v')) return 'video/mp4';
+  if (path.endsWith('.mkv')) return 'video/x-matroska';
+  if (path.endsWith('.avi')) return 'video/x-msvideo';
+  return 'video/mpeg';
+}
+
+String _escape(String text) => text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+
+/// Metadados DIDL-Lite (título e tipo) enviados com o endereço.
+String didlFor(Uri media, String title) =>
+    '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
+    'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+    'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
+    '<item id="0" parentID="-1" restricted="1">'
+    '<dc:title>${_escape(title)}</dc:title>'
+    '<upnp:class>object.item.videoItem</upnp:class>'
+    '<res protocolInfo="http-get:*:${mimeFor(media)}:*">'
+    '${_escape(media.toString())}</res>'
+    '</item></DIDL-Lite>';
+
+/// Envelope SOAP de uma ação AVTransport.
+String soapEnvelope(
+  String serviceType,
+  String action,
+  Map<String, String> args,
+) {
+  final body = StringBuffer('<u:$action xmlns:u="$serviceType">');
+  args.forEach((k, v) => body.write('<$k>${_escape(v)}</$k>'));
+  body.write('</u:$action>');
+  return '<?xml version="1.0" encoding="utf-8"?>'
+      '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
+      's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">'
+      '<s:Body>$body</s:Body></s:Envelope>';
+}
+
+class DlnaRenderer extends CastTarget {
+  DlnaRenderer({
+    required super.name,
+    required this.control,
+    this.serviceType = _avTransport,
+  });
+
+  final Uri control;
+  final String serviceType;
+
+  @override
+  String get kind => 'DLNA';
+
+  @override
+  String get id => 'dlna|$control';
+
+  Future<void> _call(String action, Map<String, String> args) async {
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final request = await http.postUrl(control);
+      request.headers
+        ..set('Content-Type', 'text/xml; charset="utf-8"')
+        ..set('SOAPACTION', '"$serviceType#$action"');
+      request.add(utf8.encode(soapEnvelope(serviceType, action, args)));
+      final response = await request.close().timeout(
+        const Duration(seconds: 8),
+      );
+      await response.drain<void>();
+      if (response.statusCode >= 300) {
+        // Mensagem fixa: o URL do vídeo tem credenciais, nunca o mostrar.
+        throw CastException('A TV recusou o pedido ($action).');
+      }
+    } on CastException {
+      rethrow;
+    } catch (_) {
+      throw const CastException(
+        'A TV não respondeu. Está ligada e na mesma rede?',
+      );
+    } finally {
+      http.close(force: true);
+    }
+  }
+
+  @override
+  Future<void> play(Uri media, {String title = '', bool live = false}) async {
+    try {
+      await _call('Stop', {'InstanceID': '0'});
+    } catch (_) {
+      // Algumas TVs dão erro se nada estiver a tocar.
+    }
+    await _call('SetAVTransportURI', {
+      'InstanceID': '0',
+      'CurrentURI': media.toString(),
+      'CurrentURIMetaData': didlFor(media, title),
+    });
+    await _call('Play', {'InstanceID': '0', 'Speed': '1'});
+  }
+
+  @override
+  Future<void> stop() => _call('Stop', {'InstanceID': '0'});
+}
+
+/// Procura TVs/aparelhos DLNA na rede durante [timeout].
+Stream<DlnaRenderer> discoverDlna({
+  Duration timeout = const Duration(seconds: 4),
+}) async* {
+  final RawDatagramSocket socket;
+  try {
+    socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+  } catch (_) {
+    return;
+  }
+  final found = StreamController<DlnaRenderer>();
+  final seen = <Uri>{};
+  final http = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+  var pending = 0;
+  var closing = false;
+  void maybeClose() {
+    if (closing && pending == 0 && !found.isClosed) found.close();
+  }
+
+  Future<void> describe(Uri location) async {
+    pending++;
+    try {
+      final request = await http.getUrl(location);
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 3));
+      final renderer = parseRendererDescription(body, location);
+      if (renderer != null && !found.isClosed) found.add(renderer);
+    } catch (_) {
+      // Aparelho que não responde: ignora.
+    } finally {
+      pending--;
+      maybeClose();
+    }
+  }
+
+  socket.listen((event) {
+    if (event != RawSocketEvent.read) return;
+    final packet = socket.receive();
+    if (packet == null) return;
+    final location = ssdpLocation(
+      utf8.decode(packet.data, allowMalformed: true),
+    );
+    if (location != null && seen.add(location)) unawaited(describe(location));
+  });
+  final search = utf8.encode(ssdpSearch());
+  final target = InternetAddress(_ssdpAddress);
+  // Duas vezes: o UDP pode perder-se.
+  socket.send(search, target, _ssdpPort);
+  Timer(const Duration(milliseconds: 600), () {
+    try {
+      socket.send(search, target, _ssdpPort);
+    } catch (_) {}
+  });
+  Timer(timeout, () {
+    socket.close();
+    closing = true;
+    maybeClose();
+  });
+  try {
+    yield* found.stream;
+  } finally {
+    socket.close();
+    http.close(force: true);
+  }
+}

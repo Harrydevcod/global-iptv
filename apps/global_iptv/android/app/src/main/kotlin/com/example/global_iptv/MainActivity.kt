@@ -1,6 +1,10 @@
 package com.example.global_iptv
 
 import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -38,6 +42,47 @@ class MainActivity : FlutterActivity() {
             }
         }
         channel = pip
+        // Enviar para a TV: autorização de multicast (procurar Chromecasts)
+        // e atalho para "Transmitir ecrã" do sistema.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/cast")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "lock" -> { lockMulticast(true); result.success(null) }
+                    "unlock" -> { lockMulticast(false); result.success(null) }
+                    "castSettings" -> result.success(openCastSettings())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private var multicast: WifiManager.MulticastLock? = null
+
+    private fun lockMulticast(on: Boolean) {
+        try {
+            if (on) {
+                if (multicast == null) {
+                    val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                    multicast = wifi.createMulticastLock("global_iptv_cast").apply {
+                        setReferenceCounted(false)
+                    }
+                }
+                multicast?.acquire()
+            } else {
+                multicast?.release()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun openCastSettings(): Boolean {
+        for (action in listOf(Settings.ACTION_CAST_SETTINGS, "android.settings.WIFI_DISPLAY_SETTINGS")) {
+            try {
+                startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: Exception) {
+            }
+        }
+        return false
     }
 
     private fun supported(): Boolean =

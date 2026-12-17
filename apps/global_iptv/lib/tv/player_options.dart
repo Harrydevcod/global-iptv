@@ -46,9 +46,19 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onMultiView,
     this.onOtherMonitor,
     this.onStats,
+    this.onCast,
+    this.castingTo,
+    this.onStopCast,
     this.pipTitle = 'Imagem sobre imagem',
     this.pipHint = 'Também entra sozinho ao sair da app',
   });
+
+  /// "Enviar para a TV" (DLNA/Chromecast; null esconde).
+  final VoidCallback? onCast;
+
+  /// Nome da TV que está a tocar (null = toca aqui) e "Ver aqui".
+  final String? castingTo;
+  final VoidCallback? onStopCast;
 
   /// Mostra/esconde as estatísticas do vídeo (null esconde).
   final VoidCallback? onStats;
@@ -204,6 +214,31 @@ class PlayerOptionsPanel extends StatelessWidget {
           ),
           onTap: onFavorite,
         ),
+      ],
+      if (onCast != null) ...[
+        header('TV'),
+        ListTile(
+          key: const ValueKey('opcao-enviar-tv'),
+          dense: true,
+          leading: const Icon(Icons.cast, size: 20),
+          title: Text(
+            castingTo == null ? 'Enviar para a TV' : 'Enviar para outra TV',
+          ),
+          subtitle: Text(
+            castingTo == null
+                ? 'Smart TV, Chromecast ou espelhar o ecrã'
+                : 'A tocar em $castingTo',
+          ),
+          onTap: onCast,
+        ),
+        if (onStopCast != null)
+          ListTile(
+            key: const ValueKey('opcao-ver-aqui'),
+            dense: true,
+            leading: const Icon(Icons.devices, size: 20),
+            title: const Text('Voltar a ver aqui'),
+            onTap: onStopCast,
+          ),
       ],
       if (onMultiView != null) ...[
         header('Vários canais'),
