@@ -5,6 +5,7 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/source_store.dart';
+import 'tv/epg_rows.dart';
 
 class XtreamScreen extends StatefulWidget {
   const XtreamScreen({
@@ -76,6 +77,25 @@ class _XtreamScreenState extends State<XtreamScreen> {
     } on XtreamException {
       return null;
     }
+  }
+
+  EpgRowScheduler? _epgRows;
+  XtreamClient? _epgClient;
+
+  /// "Agora / a seguir" das linhas visíveis, um agendador por servidor.
+  EpgRowScheduler? get epgRows {
+    final active = client;
+    if (active == null) return null;
+    if (!identical(active, _epgClient)) {
+      _epgRows?.dispose();
+      _epgClient = active;
+      _epgRows = EpgRowScheduler(
+        (entry) => entry.epgId == null
+            ? Future.value(const <EpgProgram>[])
+            : active.shortEpg(entry.epgId!, limit: 2),
+      );
+    }
+    return _epgRows;
   }
 
   Widget favoriteButton(PlaylistEntry entry) {
@@ -293,6 +313,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   @override
   void dispose() {
+    _epgRows?.dispose();
     client?.close();
     sourceName.dispose();
     server.dispose();
@@ -661,8 +682,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     itemCount: visible.length,
                     itemBuilder: (context, index) {
                       final item = visible[index];
+                      final liveEntry = currentTab == 0 ? entryOf(item) : null;
+                      final rows = epgRows;
                       return ListTile(
                         title: Text(item.name),
+                        subtitle: liveEntry != null && rows != null
+                            ? NowNextLine(channel: liveEntry, scheduler: rows)
+                            : null,
                         leading: Icon(
                           currentTab == 0
                               ? Icons.live_tv

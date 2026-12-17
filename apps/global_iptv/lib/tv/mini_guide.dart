@@ -25,6 +25,10 @@ class EpgCache {
     return hit.$2;
   }
 
+  /// Guarda um resultado (ex.: lista vazia após falha, para não insistir).
+  void put(PlaylistEntry channel, List<EpgProgram> programs, DateTime now) =>
+      _entries[keyOf(channel)] = (now, programs);
+
   Future<List<EpgProgram>> get(
     PlaylistEntry channel,
     EpgLoader loader,
