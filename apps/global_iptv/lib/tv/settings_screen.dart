@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/channel_library.dart';
+import '../core/my_list.dart';
 import '../core/parental.dart';
 import '../core/profile_scope.dart';
 import '../core/watch_progress.dart';
@@ -158,6 +159,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await library.clearRecents();
     widget.onPrivacyChanged?.call();
     notify('Vistos recentemente apagados.');
+  }
+
+  Future<void> clearMyList() async {
+    if (!await confirm(
+      'Apagar "A minha lista"?',
+      'Os títulos guardados deixam de aparecer neste perfil.',
+    )) {
+      return;
+    }
+    await myList.load();
+    await myList.clear();
+    widget.onPrivacyChanged?.call();
+    notify('"A minha lista" apagada.');
   }
 
   Future<void> clearProgress() async {
@@ -383,6 +397,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           'a meio',
                         ),
                         onTap: clearProgress,
+                      ),
+                      ListTile(
+                        key: const ValueKey('apagar-minha-lista'),
+                        leading: const Icon(Icons.playlist_remove),
+                        title: const Text('Apagar "A minha lista"'),
+                        subtitle: const Text(
+                          'Filmes e séries guardados para ver depois',
+                        ),
+                        onTap: clearMyList,
                       ),
                       const ListTile(
                         leading: Icon(Icons.shield_outlined),

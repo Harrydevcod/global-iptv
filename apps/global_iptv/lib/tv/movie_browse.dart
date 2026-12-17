@@ -31,7 +31,15 @@ class MovieBrowse extends StatefulWidget {
     this.playLabel = 'Ver',
     this.openTrailer,
     this.rotate = const Duration(seconds: 9),
+    this.actionsFor,
+    this.inMyList,
   });
+
+  /// Ações rápidas em cada capa das filas.
+  final PosterActions? Function(XtreamItem item)? actionsFor;
+
+  /// Títulos guardados em "A minha lista" (mostra a fila se houver).
+  final bool Function(XtreamItem item)? inMyList;
 
   /// Textos que mudam entre filmes e séries.
   final String emptyText, errorText, playLabel;
@@ -237,6 +245,14 @@ class _MovieBrowseState extends State<MovieBrowse> {
       ];
       if (started.isNotEmpty) out.add(_Row('Continuar a ver', started));
     }
+    final mine = widget.inMyList;
+    if (mine != null) {
+      final saved = [
+        for (final i in all)
+          if (mine(i)) i,
+      ];
+      if (saved.isNotEmpty) out.add(_Row('A minha lista', saved));
+    }
     if (all.any((i) => i.added > 0)) {
       final recent = [...all]..sort((a, b) => b.added.compareTo(a.added));
       out.add(_Row('Novidades', recent.take(20).toList()));
@@ -318,6 +334,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
             title: list[i].title,
             items: list[i].items,
             progressOf: widget.progressOf,
+            actionsFor: widget.actionsFor,
             onOpen: widget.onDetails,
             onMore: list[i].categoryId == null
                 ? null
@@ -524,12 +541,16 @@ class PosterRow extends StatelessWidget {
     required this.onOpen,
     this.onMore,
     this.progressOf,
+    this.actionsFor,
   });
   final String title;
   final List<XtreamItem> items;
   final ValueChanged<XtreamItem> onOpen;
   final VoidCallback? onMore;
   final double? Function(XtreamItem item)? progressOf;
+
+  /// Ações rápidas de cada capa (Ver, Minha lista, Trailer, Informações).
+  final PosterActions? Function(XtreamItem item)? actionsFor;
 
   @override
   Widget build(BuildContext context) => ScrollRow(
@@ -554,6 +575,7 @@ class PosterRow extends StatelessWidget {
                 image: item.cover,
                 rating: item.rating,
                 onTap: () => onOpen(item),
+                actions: actionsFor?.call(item),
               ),
             ),
             if (done != null && done > 0)

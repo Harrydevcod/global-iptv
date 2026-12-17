@@ -7,6 +7,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/my_list.dart';
 import 'core/player_factory.dart';
 import 'core/xtream.dart';
 import 'core/catalog_cache.dart';
@@ -204,6 +205,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   Future<void> loadLibrary() async {
     await library.load();
+    await myList.load();
     if (!mounted) return;
     setState(() {
       // A biblioteca chegou depois de abrir TV em direto: aplica já a vista.
@@ -1533,6 +1535,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                         : play(item),
                     onDetails: openDetails,
                     onCategory: chooseCategory,
+                    actionsFor: (item) => posterActions(item, const []),
+                    inMyList: inMyList,
                   )
                 : catalog[currentTab] == null && groups.isNotEmpty
                 ? const Center(
@@ -1558,6 +1562,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     imageOf: (i) => visible[i].cover,
                     ratingOf: (i) => visible[i].rating,
                     onOpen: (i) => tapItem(visible[i], visible, wide),
+                    actionsOf: (i) => posterActions(visible[i], visible),
                     selected: wide && previewItem != null
                         ? visible.indexWhere((v) => v.id == previewItem!.id)
                         : -1,
@@ -1677,6 +1682,72 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final future = allowedCatalog(active, kind);
     _browse = (active, activeProfileId, kind, future);
     return future;
+  }
+
+  bool inMyList(XtreamItem item) {
+    final active = client;
+    return active != null &&
+        myList.contains(active.accountKey, item.kind.name, item.id);
+  }
+
+  /// Ações comuns de cada capa de filme/série (rato por cima, foco do
+  /// comando, toque longo, clique direito ou tecla Menu).
+  PosterActions? posterActions(XtreamItem item, List<XtreamItem> visible) {
+    final active = client;
+    if (active == null || item.kind == XtreamKind.live) return null;
+    final series = item.kind == XtreamKind.series;
+    return PosterActions(
+      playLabel: series ? 'Episódios' : 'Ver',
+      onPlay: () => series ? openItem(item, const []) : play(item, visible),
+      onDetails: () => unawaited(openDetails(item)),
+      onTrailer: () => unawaited(openTrailerOf(item)),
+      inList: inMyList(item),
+      onToggleList: () => unawaited(toggleMyList(item)),
+    );
+  }
+
+  Future<void> toggleMyList(XtreamItem item) async {
+    final active = client;
+    if (active == null) return;
+    final added = await myList.toggle(
+      active.accountKey,
+      item.kind.name,
+      item.id,
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            added
+                ? '«${item.name}» está na sua lista.'
+                : '«${item.name}» saiu da sua lista.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> openTrailerOf(XtreamItem item) async {
+    final active = client;
+    if (active == null) return;
+    Uri? url;
+    try {
+      url = (await active.vodInfo(item)).trailerUrl;
+    } catch (_) {
+      url = null;
+    }
+    if (!mounted) return;
+    if (url == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Este título não tem trailer.')),
+        );
+      return;
+    }
+    await launchTrailer(context, url);
   }
 
   /// Botões da pré-visualização de um filme: Trailer (se o fornecedor o

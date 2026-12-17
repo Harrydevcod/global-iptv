@@ -1,5 +1,8 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'focus_visuals.dart';
@@ -24,6 +27,74 @@ String posterInitials(String title) {
   return words.take(2).map((w) => w.characters.first.toUpperCase()).join();
 }
 
+/// Ações rápidas de um filme/série: aparecem ao passar o rato ou com o
+/// foco do comando; "segurar OK", clique direito ou a tecla Menu abrem a
+/// lista completa.
+class PosterActions {
+  const PosterActions({
+    required this.onPlay,
+    required this.onDetails,
+    this.onTrailer,
+    this.onToggleList,
+    this.inList = false,
+    this.playLabel = 'Ver',
+  });
+  final VoidCallback onPlay, onDetails;
+  final VoidCallback? onTrailer, onToggleList;
+  final bool inList;
+  final String playLabel;
+}
+
+/// Lista de ações (comando, toque longo, clique direito).
+Future<void> showPosterActions(
+  BuildContext context,
+  String title,
+  PosterActions actions,
+) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) {
+    void run(VoidCallback action) {
+      Navigator.pop(dialogContext);
+      action();
+    }
+
+    return SimpleDialog(
+      title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      children: [
+        ListTile(
+          key: const ValueKey('acao-ver'),
+          autofocus: true,
+          leading: const Icon(Icons.play_arrow),
+          title: Text(actions.playLabel),
+          onTap: () => run(actions.onPlay),
+        ),
+        if (actions.onToggleList != null)
+          ListTile(
+            key: const ValueKey('acao-lista'),
+            leading: Icon(actions.inList ? Icons.check : Icons.add),
+            title: Text(
+              actions.inList ? 'Tirar da minha lista' : 'Pôr na minha lista',
+            ),
+            onTap: () => run(actions.onToggleList!),
+          ),
+        if (actions.onTrailer != null)
+          ListTile(
+            key: const ValueKey('acao-trailer'),
+            leading: const Icon(Icons.smart_display_outlined),
+            title: const Text('Trailer'),
+            onTap: () => run(actions.onTrailer!),
+          ),
+        ListTile(
+          key: const ValueKey('acao-info'),
+          leading: const Icon(Icons.info_outline),
+          title: const Text('Mais informações'),
+          onTap: () => run(actions.onDetails),
+        ),
+      ],
+    );
+  },
+);
+
 /// Capa focável de um filme ou série (proporção de cartaz, 2:3).
 class PosterCard extends StatefulWidget {
   const PosterCard({
@@ -34,7 +105,11 @@ class PosterCard extends StatefulWidget {
     this.rating = '',
     this.autofocus = false,
     this.selected = false,
+    this.actions,
   });
+
+  /// Ações rápidas (rato por cima / foco do comando).
+  final PosterActions? actions;
 
   final String title;
   final String image;
@@ -51,6 +126,101 @@ class PosterCard extends StatefulWidget {
 
 class _PosterCardState extends State<PosterCard> {
   bool focused = false;
+  bool hovered = false;
+
+  void openMenu() {
+    final actions = widget.actions;
+    if (actions != null) {
+      unawaited(showPosterActions(context, widget.title, actions));
+    }
+  }
+
+  Widget quickButton(
+    String key,
+    IconData icon,
+    String tooltip,
+    VoidCallback onPressed, {
+    bool primary = false,
+  }) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: primary ? Colors.white : const Color(0xcc151b2d),
+      shape: CircleBorder(
+        side: BorderSide(
+          color: primary ? Colors.white : const Color(0xaaffffff),
+        ),
+      ),
+      child: InkWell(
+        key: ValueKey(key),
+        customBorder: const CircleBorder(),
+        canRequestFocus: false,
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(
+            icon,
+            size: 18,
+            color: primary ? const Color(0xff0b1020) : Colors.white,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Barra de ações por cima da capa (rato ou foco).
+  Widget quickBar(PosterActions a) => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 0,
+    child: Container(
+      key: const ValueKey('acoes-rapidas'),
+      padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x000b1020), Color(0xee0b1020)],
+        ),
+      ),
+      // Só rato e toque: com o comando, OK abre e "segurar OK" dá a lista.
+      child: ExcludeFocus(
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            quickButton(
+              'rapido-ver',
+              Icons.play_arrow,
+              a.playLabel,
+              a.onPlay,
+              primary: true,
+            ),
+            if (a.onToggleList != null)
+              quickButton(
+                'rapido-lista',
+                a.inList ? Icons.check : Icons.add,
+                a.inList ? 'Tirar da minha lista' : 'Pôr na minha lista',
+                a.onToggleList!,
+              ),
+            if (a.onTrailer != null)
+              quickButton(
+                'rapido-trailer',
+                Icons.smart_display_outlined,
+                'Trailer',
+                a.onTrailer!,
+              ),
+            quickButton(
+              'rapido-info',
+              Icons.info_outline,
+              'Mais informações',
+              a.onDetails,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget fallback() => Container(
     decoration: const BoxDecoration(
@@ -75,8 +245,10 @@ class _PosterCardState extends State<PosterCard> {
   Widget build(BuildContext context) {
     final url = posterUrl(widget.image);
     final rating = double.tryParse(widget.rating.replaceAll(',', '.'));
-    return AnimatedScale(
-      scale: focused ? 1.07 : 1,
+    final actions = widget.actions;
+    final active = focused || hovered;
+    final card = AnimatedScale(
+      scale: active ? 1.07 : 1,
       duration: const Duration(milliseconds: 120),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
@@ -102,6 +274,8 @@ class _PosterCardState extends State<PosterCard> {
             autofocus: widget.autofocus,
             onFocusChange: (value) => setState(() => focused = value),
             onTap: widget.onTap,
+            onLongPress: actions == null ? null : openMenu,
+            onSecondaryTap: actions == null ? null : openMenu,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -146,6 +320,7 @@ class _PosterCardState extends State<PosterCard> {
                             ),
                           ),
                         ),
+                      if (actions != null && active) quickBar(actions),
                     ],
                   ),
                 ),
@@ -168,6 +343,67 @@ class _PosterCardState extends State<PosterCard> {
         ),
       ),
     );
+    if (actions == null) return card;
+    return MouseRegion(
+      onEnter: (_) => setState(() => hovered = true),
+      onExit: (_) => setState(() => hovered = false),
+      child: CallbackShortcuts(
+        bindings: {
+          // Tecla Menu/Opções do comando e do teclado.
+          const SingleActivator(LogicalKeyboardKey.contextMenu): openMenu,
+          const SingleActivator(LogicalKeyboardKey.info): actions.onDetails,
+          const SingleActivator(LogicalKeyboardKey.mediaPlay): actions.onPlay,
+          const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
+              actions.onPlay,
+        },
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: onKey,
+          child: card,
+        ),
+      ),
+    );
+  }
+
+  /// OK curto abre; OK seguro (mais de meio segundo) mostra as ações.
+  Timer? holdTimer;
+  bool holdFired = false;
+
+  static final _okKeys = {
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  KeyEventResult onKey(FocusNode node, KeyEvent event) {
+    if (!_okKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) {
+      holdFired = false;
+      holdTimer?.cancel();
+      holdTimer = Timer(const Duration(milliseconds: 550), () {
+        holdFired = true;
+        if (mounted) openMenu();
+      });
+      return KeyEventResult.handled;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    if (event is KeyUpEvent) {
+      final timer = holdTimer;
+      if (timer == null) return KeyEventResult.ignored;
+      timer.cancel();
+      holdTimer = null;
+      if (!holdFired) widget.onTap();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  void dispose() {
+    holdTimer?.cancel();
+    super.dispose();
   }
 }
 
@@ -183,7 +419,11 @@ class PosterGrid extends StatelessWidget {
     this.ratingOf,
     this.maxWidth = 170,
     this.selected = -1,
+    this.actionsOf,
   });
+
+  /// Ações rápidas de cada capa (rato por cima / foco).
+  final PosterActions? Function(int index)? actionsOf;
 
   /// Índice da capa em pré-visualização (-1: nenhuma).
   final int selected;
@@ -209,6 +449,7 @@ class PosterGrid extends StatelessWidget {
       image: imageOf(index),
       rating: ratingOf?.call(index) ?? '',
       selected: index == selected,
+      actions: actionsOf?.call(index),
       // Ao abrir, o foco entra no mosaico (o escolhido ou o 1.º).
       autofocus: index == (selected >= 0 ? selected : 0),
       onTap: () => onOpen(index),
