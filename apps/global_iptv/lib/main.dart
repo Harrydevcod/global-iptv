@@ -6,30 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'account/account_gate.dart';
+import 'account/app_config.dart';
 import 'core/m3u.dart';
-import 'operator/activation_api.dart';
-import 'operator/operator_config.dart';
-import 'operator/operator_gate.dart';
-import 'operator/session_store.dart';
+import 'core/source_store.dart';
 import 'xtream_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  runApp(GlobalIptv(config: OperatorConfig.fromEnvironment()));
-}
-
-/// Cria o cliente do portal; devolve `null` se a configuração for inválida.
-ActivationApi? _portalApi(OperatorConfig config) {
-  if (!config.hasPortal) return null;
-  try {
-    return HttpActivationApi(
-      portalUrl: config.portalUrl,
-      allowInsecure: config.devTools,
-    );
-  } on ActivationException {
-    return null;
-  }
+  runApp(GlobalIptv(config: AppConfig.fromEnvironment()));
 }
 
 void _play(BuildContext context, String title, Uri url) => Navigator.push(
@@ -42,16 +28,21 @@ void _play(BuildContext context, String title, Uri url) => Navigator.push(
 );
 
 class GlobalIptv extends StatelessWidget {
-  const GlobalIptv({super.key, required this.config, this.api, this.store});
-  final OperatorConfig config;
+  const GlobalIptv({
+    super.key,
+    required this.config,
+    this.store,
+    this.clientFactory,
+  });
+  final AppConfig config;
 
   /// Substituíveis nos testes.
-  final ActivationApi? api;
-  final SessionStore? store;
+  final SourceStore? store;
+  final ClientFactory? clientFactory;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'GLOBAL IPTV',
+    title: config.appName,
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(useMaterial3: true).copyWith(
       scaffoldBackgroundColor: const Color(0xff090e1c),
@@ -60,14 +51,15 @@ class GlobalIptv extends StatelessWidget {
         surface: Color(0xff151b2d),
       ),
     ),
-    home: OperatorGate(
+    home: AccountGate(
       config: config,
-      api: api ?? _portalApi(config),
-      store: store ?? SessionStore(),
+      store: store,
+      clientFactory: clientFactory,
       devToolsBuilder: (_) => const HomeScreen(),
-      homeBuilder: (context, session, accountMenu) => XtreamScreen(
-        key: ValueKey('${session.service.server}|${session.service.username}'),
-        fixedSource: session.service.toSource(config.operatorName),
+      homeBuilder: (context, source, accountMenu) => XtreamScreen(
+        key: ValueKey('${source.server}|${source.username}'),
+        fixedSource: source,
+        clientFactory: clientFactory,
         actions: [accountMenu],
         onPlay: _play,
       ),

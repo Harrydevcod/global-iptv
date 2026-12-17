@@ -68,6 +68,51 @@ class XtreamException implements Exception {
   final String message;
 }
 
+/// Utilizador ou palavra-passe recusados pelo servidor.
+class XtreamAuthException extends XtreamException {
+  const XtreamAuthException()
+    : super('Utilizador ou palavra-passe incorretos.');
+}
+
+enum XtreamAccountStatus { active, expired, suspended }
+
+/// Dados da conta devolvidos em `user_info`.
+class XtreamAccount {
+  const XtreamAccount({
+    required this.status,
+    this.expiresAt,
+    this.maxConnections,
+  });
+  final XtreamAccountStatus status;
+
+  /// `null` quando a conta não expira.
+  final DateTime? expiresAt;
+  final int? maxConnections;
+
+  static XtreamAccount fromUserInfo(Map<dynamic, dynamic> info, DateTime now) {
+    final seconds = int.tryParse(info['exp_date']?.toString() ?? '');
+    final expires = seconds == null || seconds <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+    final raw = info['status']?.toString().trim().toLowerCase() ?? 'active';
+    var status = switch (raw) {
+      'active' || '' => XtreamAccountStatus.active,
+      'expired' => XtreamAccountStatus.expired,
+      _ => XtreamAccountStatus.suspended,
+    };
+    if (status == XtreamAccountStatus.active &&
+        expires != null &&
+        expires.isBefore(now.toUtc())) {
+      status = XtreamAccountStatus.expired;
+    }
+    return XtreamAccount(
+      status: status,
+      expiresAt: expires,
+      maxConnections: int.tryParse(info['max_connections']?.toString() ?? ''),
+    );
+  }
+}
+
 class XtreamClient {
   XtreamClient({
     required String server,
@@ -152,6 +197,18 @@ class XtreamClient {
             info['status'].toString().toLowerCase() != 'active')) {
       throw const XtreamException('A conta não foi aceite ou não está ativa.');
     }
+  }
+
+  /// Lê o estado da conta. Lança [XtreamAuthException] se o servidor recusar
+  /// as credenciais; contas expiradas ou suspensas são devolvidas, não lançadas.
+  Future<XtreamAccount> accountInfo({DateTime? now}) async {
+    final data = await _get();
+    final info = data is Map ? data['user_info'] : null;
+    if (info is! Map) {
+      throw const XtreamException('O servidor não respondeu como IPTV Xtream.');
+    }
+    if (info['auth']?.toString() != '1') throw const XtreamAuthException();
+    return XtreamAccount.fromUserInfo(info, now ?? DateTime.now());
   }
 
   Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) async {

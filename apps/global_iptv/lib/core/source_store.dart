@@ -24,10 +24,15 @@ class SavedSource {
 }
 
 class SourceStore {
-  SourceStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  SourceStore({FlutterSecureStorage? storage, String? key})
+    : _storage = storage ?? const FlutterSecureStorage(),
+      _key = key ?? 'global_iptv_xtream_sources_v1';
   final FlutterSecureStorage _storage;
-  static const _key = 'global_iptv_xtream_sources_v1';
+  final String _key;
+
+  /// Conta principal da app (separada das fontes das ferramentas de teste).
+  static SourceStore account({FlutterSecureStorage? storage}) =>
+      SourceStore(storage: storage, key: 'global_iptv_account_v1');
   Future<List<SavedSource>> read() async {
     final value = await _storage.read(key: _key);
     if (value == null) return [];

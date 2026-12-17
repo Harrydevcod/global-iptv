@@ -1,10 +1,10 @@
 # GLOBAL IPTV
 
-App do operador para o serviço Global IPTV (Android TV primeiro). Só abre em dispositivos ativados com código ligado à conta do cliente no ISPM. Ver `docs/product.md` (fases) e `docs/operator-activation.md` (contrato com o ISPM).
+App gratuita e independente para os clientes IPTV verem o serviço (Android TV primeiro). Ver `docs/product.md` (fases e configuração).
 
-## Modo operador
+## Entrada
 
-Ao arrancar, a app pede o código de ativação, confirma a conta no portal do ISPM e abre diretamente o catálogo do operador. Conta suspensa ou cancelada bloqueia o catálogo. Compile com `--dart-define=GLOBAL_PORTAL_URL=https://…`; sem esse valor a app mostra "Serviço por configurar".
+O cliente entra com o utilizador e a palavra-passe IPTV. O servidor vem pré-definido (`--dart-define=GLOBAL_DEFAULT_SERVER=https://…`) e pode ser alterado em "Opções avançadas". A app confirma a conta no servidor a cada arranque: conta expirada ou suspensa bloqueia o catálogo e avisa quando faltam 7 dias ou menos para o fim da subscrição.
 
 ## Ferramentas de teste (protótipo genérico)
 
