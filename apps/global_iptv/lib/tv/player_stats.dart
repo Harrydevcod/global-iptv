@@ -33,6 +33,7 @@ String _mbps(double bitsPerSecond) =>
 List<(String, String)> statsLines(
   Map<String, String> p, {
   Duration? firstFrame,
+  bool fromPreview = false,
 }) {
   final lines = <(String, String)>[];
   final w = _num(p['width']), h = _num(p['height']);
@@ -57,7 +58,10 @@ List<(String, String)> statsLines(
     hw.isEmpty || hw == 'no' ? 'por software (CPU)' : 'por hardware ($hw)',
   ));
   final vbr = _num(p['video-bitrate']);
-  if (vbr != null && vbr > 0) lines.add(('Débito do vídeo', _mbps(vbr)));
+  // Abaixo disto é estimativa errada do mpv (comum em .mp4): não mostra.
+  if (vbr != null && vbr >= 200000) {
+    lines.add(('Débito do vídeo', _mbps(vbr)));
+  }
   final audio = p['audio-codec-name'] ?? '';
   if (audio.isNotEmpty) lines.add(('Áudio', audio));
   final speed = _num(p['cache-speed']);
@@ -66,11 +70,11 @@ List<(String, String)> statsLines(
   if (cache != null) {
     lines.add(('Reserva', '${cache.toStringAsFixed(1)} s de vídeo'));
   }
-  final drops =
-      (_num(p['frame-drop-count']) ?? 0) +
-      (_num(p['decoder-frame-drop-count']) ?? 0);
-  lines.add(('Imagens perdidas', '${drops.toInt()}'));
+  lines.add(('Imagens perdidas', '${totalDrops(p)}'));
   if (p['paused-for-cache'] == 'yes') lines.add(('Estado', 'a carregar…'));
+  if (firstFrame == null && fromPreview) {
+    lines.add(('1.ª imagem', 'já vinha a tocar da pré-visualização'));
+  }
   if (firstFrame != null) {
     final ms = firstFrame.inMilliseconds;
     lines.add((
@@ -79,6 +83,24 @@ List<(String, String)> statsLines(
     ));
   }
   return lines;
+}
+
+int totalDrops(Map<String, String> p) =>
+    ((_num(p['frame-drop-count']) ?? 0) +
+            (_num(p['decoder-frame-drop-count']) ?? 0))
+        .toInt();
+
+/// Imagens perdidas por minuto desde que a caixa abriu (null antes de
+/// 20 s, para não assustar com números de arranque).
+String? dropRateText(int drops, Duration window) {
+  if (window < const Duration(seconds: 20)) return null;
+  final perMinute = drops / (window.inMilliseconds / 60000);
+  final verdict = perMinute < 1
+      ? 'bom'
+      : perMinute < 10
+      ? 'aceitável'
+      : 'a perder imagens';
+  return '${perMinute.toStringAsFixed(1)} por minuto ($verdict)';
 }
 
 /// Lê as propriedades do leitor (mpv). Vazio noutros leitores.
@@ -102,8 +124,12 @@ class PlayerStatsOverlay extends StatefulWidget {
     this.player,
     this.read,
     this.firstFrame,
+    this.fromPreview = false,
   });
   final Player? player;
+
+  /// O leitor veio da pré-visualização (já estava a tocar).
+  final bool fromPreview;
   final VoidCallback onClose;
   final Duration? firstFrame;
 
@@ -117,6 +143,8 @@ class PlayerStatsOverlay extends StatefulWidget {
 class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
   Map<String, String> props = const {};
   Timer? timer;
+  final opened = Stopwatch()..start();
+  int? baseDrops;
 
   @override
   void initState() {
@@ -133,7 +161,11 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
         : player != null
         ? await readStats(player)
         : const <String, String>{};
-    if (mounted) setState(() => props = value);
+    if (!mounted) return;
+    setState(() {
+      props = value;
+      if (value.isNotEmpty) baseDrops ??= totalDrops(value);
+    });
   }
 
   @override
@@ -144,7 +176,16 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final lines = statsLines(props, firstFrame: widget.firstFrame);
+    final lines = statsLines(
+      props,
+      firstFrame: widget.firstFrame,
+      fromPreview: widget.fromPreview,
+    );
+    final base = baseDrops;
+    final rate = base == null
+        ? null
+        : dropRateText(totalDrops(props) - base, opened.elapsed);
+    if (rate != null) lines.add(('Perdidas agora', rate));
     const style = TextStyle(fontSize: 13, color: Colors.white, height: 1.4);
     return Container(
       key: const ValueKey('estatisticas-video'),

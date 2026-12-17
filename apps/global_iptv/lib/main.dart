@@ -1485,7 +1485,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       unawaited(loadBackupSources());
     }
-    startZap();
+    // Do leitor adotado não há 1.ª imagem a medir (já estava a tocar).
+    if (adopted == null) startZap();
     if (adopted != null) {
       // Já está a tocar (veio da pré-visualização): não volta a abrir.
       generation++;
@@ -1848,6 +1849,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: PlayerStatsOverlay(
                 player: player,
                 firstFrame: firstFrame,
+                fromPreview: adopted != null,
                 onClose: () => setState(() => showStats = false),
               ),
             ),

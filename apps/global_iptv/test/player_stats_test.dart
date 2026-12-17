@@ -87,4 +87,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('opcao-estatisticas')));
     expect(opened, isTrue);
   });
+
+  test('imagens perdidas por minuto só depois de 20 s', () {
+    expect(dropRateText(3, const Duration(seconds: 10)), isNull);
+    expect(dropRateText(0, const Duration(minutes: 1)), '0.0 por minuto (bom)');
+    expect(
+      dropRateText(30, const Duration(minutes: 2)),
+      '15.0 por minuto (a perder imagens)',
+    );
+  });
+
+  test('débito irreal e leitor vindo da pré-visualização', () {
+    final lines = Map.fromEntries(
+      statsLines(const {
+        'video-bitrate': '100000',
+      }, fromPreview: true).map((l) => MapEntry(l.$1, l.$2)),
+    );
+    expect(lines.containsKey('Débito do vídeo'), isFalse);
+    expect(lines['1.ª imagem'], 'já vinha a tocar da pré-visualização');
+  });
 }
