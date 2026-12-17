@@ -1148,9 +1148,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   ];
 
   /// Toque simples: em direto mostra o mini-guia; em VOD pausa/retoma.
+  /// Clique/toque no canal: mostra o programa atual e o seguinte (e
+  /// esconde-os num segundo clique).
   void onTouchTap() {
     if (widget.live) {
-      setState(() => flashBanner(const Duration(seconds: 5)));
+      if (showBanner) {
+        bannerTimer?.cancel();
+        setState(() => showBanner = false);
+        return;
+      }
+      setState(() => flashBanner(const Duration(seconds: 6)));
     } else {
       unawaited(player.playOrPause());
     }
@@ -1627,6 +1634,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   controller: controller,
                   fit: aspect.boxFit,
                   aspectRatio: aspect.ratio,
+                  // Em direto, o clique é da app (mostra agora/a seguir);
+                  // os controlos do media_kit pausavam o canal no PC.
+                  controls: widget.live
+                      ? NoVideoControls
+                      : AdaptiveVideoControls,
                 ),
               ),
             ),
