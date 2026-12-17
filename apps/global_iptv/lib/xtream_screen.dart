@@ -5,10 +5,20 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/source_store.dart';
+import 'core/watch_progress.dart';
+import 'tv/next_episode.dart';
 import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
 import 'tv/guide_repository.dart';
 import 'tv/search_screen.dart';
+
+/// Abre um episódio dentro da lista da série (para o "próximo episódio").
+typedef EpisodesPlayer =
+    void Function(
+      BuildContext context,
+      List<PlaylistEntry> episodes,
+      int index,
+    );
 
 class XtreamScreen extends StatefulWidget {
   const XtreamScreen({
@@ -17,7 +27,15 @@ class XtreamScreen extends StatefulWidget {
     this.clientFactory,
     this.onPlayLive,
     this.library,
+    this.onPlayEpisodes,
+    this.progress,
   });
+
+  /// "Continuar a ver" (por defeito, o registo partilhado da app).
+  final WatchProgress? progress;
+
+  /// Opcional: abre um episódio com a lista da série (próximo episódio).
+  final EpisodesPlayer? onPlayEpisodes;
 
   /// Favoritos e recentes (por defeito, a biblioteca partilhada da app).
   final ChannelLibrary? library;
@@ -130,6 +148,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     super.initState();
     restoreSources();
     loadLibrary();
+    loadProgress();
   }
 
   Future<void> restoreSources() async {
@@ -483,6 +502,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => openSection(entry.$1),
         ),
+      ...continueWatchingTiles(),
       const SizedBox(height: 20),
       TextButton(
         onPressed: () {
@@ -727,6 +747,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                                   client: client!,
                                   series: item,
                                   onPlay: widget.onPlay,
+                                  onPlayEpisodes: widget.onPlayEpisodes,
                                 ),
                               ),
                             );
@@ -744,6 +765,46 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   final guides = GuideRepository();
+
+  WatchProgress get progress => widget.progress ?? watchProgress;
+
+  /// "Continuar a ver": filmes e episódios desta conta por acabar.
+  List<Widget> continueWatchingTiles() {
+    final active = client;
+    if (active == null) return const [];
+    final account =
+        '|${active.base.host}:${active.base.port}|${active.username}|';
+    final items = [
+      for (final w in progress.inProgress)
+        if (vodKey(w.entry).contains(account)) w,
+    ].take(5).toList();
+    if (items.isEmpty) return const [];
+    return [
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 24, 16, 4),
+        child: Text(
+          'Continuar a ver',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: Color(0xffff9800),
+          ),
+        ),
+      ),
+      for (final w in items)
+        ListTile(
+          leading: const Icon(Icons.play_circle_outline),
+          title: Text(w.entry.title),
+          subtitle: LinearProgressIndicator(value: w.fraction),
+          trailing: Text(formatPosition(w.position)),
+          onTap: () => widget.onPlay(context, w.entry.title, w.entry.url),
+        ),
+    ];
+  }
+
+  Future<void> loadProgress() async {
+    await progress.load();
+    if (mounted) setState(() {});
+  }
 
   /// Catálogo completo por tipo, pedido uma vez por servidor (pesquisa).
   final _fullCatalog = <XtreamKind, Future<List<XtreamItem>>>{};
@@ -777,6 +838,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     client: active,
                     series: item,
                     onPlay: widget.onPlay,
+                    onPlayEpisodes: widget.onPlayEpisodes,
                   ),
                 ),
               );
@@ -879,10 +941,45 @@ class EpisodesScreen extends StatelessWidget {
     required this.client,
     required this.series,
     required this.onPlay,
+    this.onPlayEpisodes,
   });
   final XtreamClient client;
   final XtreamItem series;
   final void Function(BuildContext, String, Uri) onPlay;
+  final EpisodesPlayer? onPlayEpisodes;
+
+  /// Abre o episódio com a lista da série por ordem (temporada, episódio).
+  void open(BuildContext context, List<XtreamItem> ordered, XtreamItem item) {
+    try {
+      final playEpisodes = onPlayEpisodes;
+      if (playEpisodes == null) {
+        onPlay(context, item.name, client.stream(item));
+        return;
+      }
+      final entries = <PlaylistEntry>[];
+      var index = 0;
+      for (final episode in ordered) {
+        try {
+          if (identical(episode, item)) index = entries.length;
+          entries.add(
+            PlaylistEntry(title: episode.name, url: client.stream(episode)),
+          );
+        } on XtreamException {
+          continue;
+        }
+      }
+      if (entries.isEmpty) {
+        onPlay(context, item.name, client.stream(item));
+      } else {
+        playEpisodes(context, entries, index);
+      }
+    } on XtreamException catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(series.name)),
@@ -905,6 +1002,7 @@ class EpisodesScreen extends StatelessWidget {
           ..sort(
             (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
           );
+        final ordered = [for (final season in seasons) ...groups[season]!];
         return ListView(
           children: [
             for (final season in seasons)
@@ -915,15 +1013,7 @@ class EpisodesScreen extends StatelessWidget {
                     ListTile(
                       title: Text(item.name),
                       trailing: const Icon(Icons.play_arrow),
-                      onTap: () {
-                        try {
-                          onPlay(context, item.name, client.stream(item));
-                        } on XtreamException catch (e) {
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text(e.message)));
-                        }
-                      },
+                      onTap: () => open(context, ordered, item),
                     ),
                 ],
               ),

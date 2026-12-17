@@ -9,10 +9,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/watch_progress.dart';
 import 'core/xtream.dart';
 import 'tv/error_card.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
+import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
@@ -230,6 +232,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+                            onPlayEpisodes: (context, episodes, index) =>
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => PlayerScreen.episodes(
+                                      episodes: episodes,
+                                      episodeIndex: index,
+                                    ),
+                                  ),
+                                ),
                             onPlayLive: (context, channels, index, epg) =>
                                 Navigator.push(
                                   context,
@@ -382,7 +394,23 @@ class PlayerScreen extends StatefulWidget {
     : channels = const [],
       index = 0,
       live = false,
-      epg = null;
+      epg = null,
+      episodes = const [],
+      episodeIndex = 0;
+
+  /// Episódio de uma série: no fim, propõe o seguinte da lista.
+  PlayerScreen.episodes({
+    super.key,
+    required this.episodes,
+    required this.episodeIndex,
+  }) : entry = episodes[episodeIndex],
+       channels = const [],
+       index = 0,
+       live = false,
+       epg = null;
+
+  final List<PlaylistEntry> episodes;
+  final int episodeIndex;
 
   /// Canal em direto com lista de canais: cima/baixo trocam de canal e o
   /// leitor religa sozinho quando a emissão cai.
@@ -392,7 +420,9 @@ class PlayerScreen extends StatefulWidget {
     required this.index,
     this.epg,
   }) : entry = channels[index],
-       live = true;
+       live = true,
+       episodes = const [],
+       episodeIndex = 0;
 
   final PlaylistEntry entry;
   final List<PlaylistEntry> channels;
@@ -424,6 +454,63 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String typedNumber = '';
   Timer? numberTimer;
   bool showOptions = false;
+
+  // --- Filmes e séries: continuar a ver e próximo episódio ---
+  late int episode = widget.episodeIndex;
+  DateTime lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+  Duration? resumedAt;
+  Timer? resumedTimer, nextTimer;
+  int? nextCountdown;
+
+  bool get hasNextEpisode =>
+      widget.episodes.isNotEmpty && episode + 1 < widget.episodes.length;
+
+  void saveProgress({bool force = false}) {
+    if (widget.live) return;
+    final now = DateTime.now();
+    if (!force && now.difference(lastSave) < const Duration(seconds: 10)) {
+      return;
+    }
+    final duration = player.state.duration;
+    if (duration <= Duration.zero) return;
+    lastSave = now;
+    unawaited(watchProgress.record(current, player.state.position, duration));
+  }
+
+  void onVodFinished() {
+    final duration = player.state.duration;
+    unawaited(watchProgress.record(current, duration, duration));
+    if (!hasNextEpisode || nextCountdown != null) return;
+    setState(() => nextCountdown = 10);
+    nextTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      final left = (nextCountdown ?? 0) - 1;
+      if (left <= 0) {
+        playNextEpisode();
+      } else {
+        setState(() => nextCountdown = left);
+      }
+    });
+  }
+
+  void cancelNext() {
+    nextTimer?.cancel();
+    setState(() => nextCountdown = null);
+    refocusPlayer();
+  }
+
+  void playNextEpisode() {
+    nextTimer?.cancel();
+    if (!hasNextEpisode) return;
+    setState(() {
+      nextCountdown = null;
+      episode++;
+      current = widget.episodes[episode];
+      failed = false;
+    });
+    refocusPlayer();
+    openCurrent();
+  }
 
   /// Mede pedido de canal → imagem a correr (diagnóstico de zapping).
   Stopwatch? zapWatch;
@@ -614,6 +701,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         player.stream.completed.listen((done) {
           // Num canal em direto, "terminou" significa que a emissão caiu.
           if (done && widget.live) onDrop();
+          if (done && !widget.live) onVodFinished();
         }),
       )
       ..add(
@@ -629,8 +717,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
           }
         }),
       );
+    if (!widget.live) {
+      subscriptions.add(player.stream.position.listen((_) => saveProgress()));
+    }
     startZap();
-    openCurrent();
+    if (widget.live) {
+      openCurrent();
+    } else {
+      // Lê primeiro onde ficou, para abrir já na posição certa.
+      watchProgress.load().whenComplete(() {
+        if (mounted) openCurrent();
+      });
+    }
     remember();
     loadAspect();
     if (hasChannels || widget.epg != null) flashBanner();
@@ -638,8 +736,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void openCurrent() {
     final mine = ++generation;
+    final resume = widget.live ? null : watchProgress.resumeAt(current);
+    if (resume != null) {
+      resumedAt = resume;
+      resumedTimer?.cancel();
+      resumedTimer = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => resumedAt = null);
+      });
+    }
     unawaited(
-      player.open(Media(current.url.toString())).catchError((Object _) {
+      player.open(Media(current.url.toString(), start: resume)).catchError((
+        Object _,
+      ) {
         if (mine == generation) onDrop();
       }),
     );
@@ -726,6 +834,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     retryTimer?.cancel();
     bannerTimer?.cancel();
     numberTimer?.cancel();
+    resumedTimer?.cancel();
+    nextTimer?.cancel();
+    saveProgress(force: true);
     keysFocus.dispose();
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
@@ -749,7 +860,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : null,
       onDigit: hasChannels ? onDigit : null,
       onOptions: openOptions,
-      enabled: !showOptions && !failed,
+      enabled: !showOptions && !failed && nextCountdown == null,
       focusNode: keysFocus,
       child: Stack(
         alignment: Alignment.center,
@@ -837,6 +948,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   programs: programs,
                   now: DateTime.now(),
                 ),
+              ),
+            ),
+          if (resumedAt != null && !failed)
+            Positioned(
+              left: 24,
+              bottom: 32,
+              child: IgnorePointer(
+                child: Chip(
+                  avatar: const Icon(Icons.history, size: 18),
+                  label: Text('A continuar de ${formatPosition(resumedAt!)}'),
+                ),
+              ),
+            ),
+          if (nextCountdown != null && hasNextEpisode)
+            Positioned(
+              right: 32,
+              bottom: 32,
+              child: NextEpisodeCard(
+                title: widget.episodes[episode + 1].title,
+                seconds: nextCountdown!,
+                onPlay: playNextEpisode,
+                onCancel: cancelNext,
               ),
             ),
           if (showOptions) Positioned.fill(child: optionsPanel()),
