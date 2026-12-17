@@ -11,3 +11,5 @@ build/
 .reversa/rea-iptvs/
 .idea/
 *.iml
+
+capturas-*/
