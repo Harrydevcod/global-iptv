@@ -90,4 +90,43 @@ void main() {
     expect(find.text('FC'), findsNothing);
     expect(find.widgetWithText(ListTile, 'Filme cómico'), findsOneWidget);
   });
+
+  testWidgets('barra lateral: países abrem as categorias e pesquisa', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final client = _TwoCountries();
+    await _login(tester, client);
+    await tester.tap(find.text('Filmes'));
+    await tester.pumpAndSettle();
+
+    // Países fechados: as categorias só aparecem ao abrir.
+    expect(find.text('Brasil (1)'), findsOneWidget);
+    expect(find.text('Portugal (2)'), findsOneWidget);
+    expect(find.text('|BR| Novelas'), findsNothing);
+    await tester.tap(find.text('Brasil (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('|BR| Novelas'));
+    await tester.pumpAndSettle();
+    expect(client.requested.last, '9');
+    expect(find.text('1 filme'), findsOneWidget);
+
+    // Pesquisa no topo da barra lateral.
+    expect(find.text('Pesquisar filmes'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'nada');
+    await tester.pumpAndSettle();
+    expect(find.text('0 filmes com "nada"'), findsOneWidget);
+  });
+}
+
+class _TwoCountries extends _Client {
+  @override
+  Future<List<XtreamCategory>> categories(XtreamKind kind) async => const [
+    XtreamCategory('7', '|PT| Ação'),
+    XtreamCategory('8', '|PT| Comédia'),
+    XtreamCategory('9', '|BR| Novelas'),
+  ];
 }

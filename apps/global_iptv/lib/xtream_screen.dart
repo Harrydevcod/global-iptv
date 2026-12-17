@@ -650,66 +650,242 @@ class _XtreamScreenState extends State<XtreamScreen> {
       onTap: onTap,
     );
 
+    Future<void> organizeGroups() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => OrganizeGroupsScreen(
+            groups: groups,
+            keyOf: groupKey,
+            library: library,
+            parental: parental,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        // A categoria escolhida pode ter ficado oculta.
+        if (categoryId != null &&
+            library.isGroupHidden(groupKey(categoryId!))) {
+          categoryId = null;
+        }
+      });
+    }
+
+    Widget viewToggle() => SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(
+          value: true,
+          icon: Icon(Icons.grid_view),
+          label: Text('Mosaico'),
+        ),
+        ButtonSegment(
+          value: false,
+          icon: Icon(Icons.view_list),
+          label: Text('Lista'),
+        ),
+      ],
+      selected: {catalogViewPrefs.mosaic},
+      onSelectionChanged: (value) async {
+        await catalogViewPrefs.setMosaic(value.first);
+        if (mounted) setState(() {});
+      },
+    );
+
+    Widget searchField({bool dense = false}) => TextField(
+      key: ValueKey('search-$currentTab'),
+      onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
+      decoration: InputDecoration(
+        isDense: dense,
+        prefixIcon: const Icon(Icons.search),
+        hintText: currentTab == 0
+            ? 'Pesquisar canais'
+            : currentTab == 1
+            ? 'Pesquisar filmes'
+            : 'Pesquisar séries',
+        border: const OutlineInputBorder(),
+      ),
+    );
+
+    String groupLabel(XtreamCategory group) =>
+        parental.isLocked(groupKey(group.id), group.name)
+        ? '🔒 ${group.name}'
+        : group.name;
+
+    Widget groupItem(XtreamCategory group) => sideItem(
+      label: groupLabel(group),
+      selected: categoryId == group.id,
+      onTap: () {
+        if (currentTab == 0) setState(() => liveView = 0);
+        unawaited(chooseCategory(group.id));
+      },
+    );
+
+    // Categorias agrupadas por país; cada país abre e fecha.
+    final byCountry = <String, List<XtreamCategory>>{};
+    for (final group in filteredGroups) {
+      byCountry
+          .putIfAbsent(countryForCategory(group.name), () => [])
+          .add(group);
+    }
+    final countryNames = byCountry.keys.toList()..sort();
+
     Widget sidebar() => FocusTraversalGroup(
-      child: ListView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (currentTab == 0)
-            for (final (value, label, icon) in const [
-              (0, 'Todos os canais', Icons.live_tv),
-              (1, 'Favoritos', Icons.star),
-              (2, 'Recentes', Icons.history),
-            ])
-              sideItem(
-                label: label,
-                icon: icon,
-                selected:
-                    liveView == value && (value != 0 || categoryId == null),
-                onTap: () {
-                  setState(() => liveView = value);
-                  if (value == 0) unawaited(chooseCategory(null));
-                },
-              ),
-          if (currentTab == 0) const Divider(),
-          if (currentTab != 0)
-            sideItem(
-              label: 'Todas as categorias',
-              icon: Icons.apps,
-              selected: categoryId == null,
-              onTap: () => unawaited(chooseCategory(null)),
+          searchField(dense: true),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView(
+              children: [
+                if (currentTab == 0)
+                  for (final (value, label, icon) in const [
+                    (0, 'Todos os canais', Icons.live_tv),
+                    (1, 'Favoritos', Icons.star),
+                    (2, 'Recentes', Icons.history),
+                  ])
+                    sideItem(
+                      label: label,
+                      icon: icon,
+                      selected:
+                          liveView == value &&
+                          (value != 0 || categoryId == null),
+                      onTap: () {
+                        setState(() => liveView = value);
+                        if (value == 0) unawaited(chooseCategory(null));
+                      },
+                    ),
+                if (currentTab == 0) const Divider(),
+                if (currentTab != 0)
+                  sideItem(
+                    label: 'Todas as categorias',
+                    icon: Icons.apps,
+                    selected: categoryId == null,
+                    onTap: () => unawaited(chooseCategory(null)),
+                  ),
+                if (countryNames.length <= 1)
+                  for (final group in filteredGroups) groupItem(group)
+                else
+                  for (final name in countryNames)
+                    ExpansionTile(
+                      key: PageStorageKey('country-$currentTab-$name'),
+                      dense: true,
+                      shape: const Border(),
+                      collapsedShape: const Border(),
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      childrenPadding: const EdgeInsets.only(left: 12),
+                      leading: const Icon(Icons.public, size: 20),
+                      initiallyExpanded: byCountry[name]!.any(
+                        (g) => g.id == categoryId,
+                      ),
+                      title: Text(
+                        '$name (${byCountry[name]!.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      children: [
+                        for (final group in byCountry[name]!) groupItem(group),
+                      ],
+                    ),
+              ],
             ),
-          for (final group in filteredGroups)
-            sideItem(
-              label: parental.isLocked(groupKey(group.id), group.name)
-                  ? '🔒 ${group.name}'
-                  : group.name,
-              selected: categoryId == group.id,
-              onTap: () {
-                if (currentTab == 0) setState(() => liveView = 0);
-                unawaited(chooseCategory(group.id));
-              },
-            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: organizeGroups,
+            icon: const Icon(Icons.tune),
+            label: const Text('Organizar grupos'),
+          ),
         ],
       ),
     );
 
     final wide = MediaQuery.sizeOf(context).width >= 900 && groups.isNotEmpty;
+    final selectedGroup = byId[categoryId];
+    final kindWord = currentTab == 0
+        ? 'canais'
+        : currentTab == 1
+        ? 'filmes'
+        : 'séries';
+    final kindOne = currentTab == 0
+        ? 'canal'
+        : currentTab == 1
+        ? 'filme'
+        : 'série';
+    // Cabeçalho da área de conteúdo (ecrãs largos).
+    Widget contentHeader() => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currentTab == 0 && liveView == 1
+                      ? 'Favoritos'
+                      : currentTab == 0 && liveView == 2
+                      ? 'Recentes'
+                      : selectedGroup?.name ??
+                            (currentTab == 0
+                                ? 'Todos os canais'
+                                : currentTab == 1
+                                ? 'Todos os filmes'
+                                : 'Todas as séries'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (catalog[currentTab] != null)
+                  Text(
+                    query.isEmpty
+                        ? '${visible.length} ${visible.length == 1 ? kindOne : kindWord}'
+                        : '${visible.length} ${visible.length == 1 ? kindOne : kindWord} com "$query"',
+                    style: const TextStyle(color: Color(0xffb6bfd3)),
+                  ),
+              ],
+            ),
+          ),
+          if (currentTab == 0 && visible.isNotEmpty)
+            FilledButton.tonalIcon(
+              onPressed: () => openGuide(visible),
+              icon: const Icon(Icons.grid_view),
+              label: const Text('Guia de TV'),
+            ),
+          if (currentTab != 0) viewToggle(),
+        ],
+      ),
+    );
+
     final main = Column(
       children: [
-        SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 0, label: Text('TV em direto')),
-            ButtonSegment(value: 1, label: Text('Filmes')),
-            ButtonSegment(value: 2, label: Text('Séries')),
+        Row(
+          children: [
+            Flexible(
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('TV em direto')),
+                  ButtonSegment(value: 1, label: Text('Filmes')),
+                  ButtonSegment(value: 2, label: Text('Séries')),
+                ],
+                selected: {currentTab},
+                onSelectionChanged: (value) => openSection(value.first),
+              ),
+            ),
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed: () => setState(() => tab = null),
+              child: const Text('Escolher conteúdo'),
+            ),
           ],
-          selected: {currentTab},
-          onSelectionChanged: (value) => openSection(value.first),
-        ),
-        TextButton(
-          onPressed: () => setState(() => tab = null),
-          child: const Text('Escolher conteúdo'),
         ),
         const SizedBox(height: 16),
-        if (groups.isNotEmpty) ...[
+        if (wide) contentHeader(),
+        if (groups.isNotEmpty && !wide) ...[
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -742,81 +918,38 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   }),
                 ),
               ),
-              if (!wide)
-                SizedBox(
-                  width: 300,
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey(
-                      '$currentTab/$country/$dropdownEpoch/${filteredGroups.map((g) => g.id).join(',')}',
-                    ),
-                    initialValue: categoryId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Categoria',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      const DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('Todas as categorias'),
-                      ),
-                      for (final group in filteredGroups)
-                        DropdownMenuItem(
-                          value: group.id,
-                          child: Text(
-                            parental.isLocked(groupKey(group.id), group.name)
-                                ? '🔒 ${group.name}'
-                                : group.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: chooseCategory,
+              SizedBox(
+                width: 300,
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey(
+                    '$currentTab/$country/$dropdownEpoch/${filteredGroups.map((g) => g.id).join(',')}',
                   ),
-                ),
-              if (currentTab != 0)
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: true,
-                      icon: Icon(Icons.grid_view),
-                      label: Text('Mosaico'),
+                  initialValue: categoryId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Categoria',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('Todas as categorias'),
                     ),
-                    ButtonSegment(
-                      value: false,
-                      icon: Icon(Icons.view_list),
-                      label: Text('Lista'),
-                    ),
-                  ],
-                  selected: {catalogViewPrefs.mosaic},
-                  onSelectionChanged: (value) async {
-                    await catalogViewPrefs.setMosaic(value.first);
-                    if (mounted) setState(() {});
-                  },
-                ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => OrganizeGroupsScreen(
-                        groups: groups,
-                        keyOf: groupKey,
-                        library: library,
-                        parental: parental,
+                    for (final group in filteredGroups)
+                      DropdownMenuItem(
+                        value: group.id,
+                        child: Text(
+                          groupLabel(group),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  );
-                  if (!mounted) return;
-                  setState(() {
-                    // A categoria escolhida pode ter ficado oculta.
-                    if (categoryId != null &&
-                        library.isGroupHidden(groupKey(categoryId!))) {
-                      categoryId = null;
-                    }
-                  });
-                },
+                  ],
+                  onChanged: chooseCategory,
+                ),
+              ),
+              if (currentTab != 0) viewToggle(),
+              OutlinedButton.icon(
+                onPressed: organizeGroups,
                 icon: const Icon(Icons.tune),
                 label: const Text('Organizar grupos'),
               ),
@@ -824,32 +957,22 @@ class _XtreamScreenState extends State<XtreamScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        TextField(
-          key: ValueKey('search-$currentTab'),
-          onChanged: (value) =>
-              setState(() => query = value.trim().toLowerCase()),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'Pesquisar no catálogo',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        if (currentTab == 0) ...[
+        if (!wide) searchField(),
+        if (currentTab == 0 && !wide) ...[
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
             children: [
-              if (!wide)
-                for (final (value, label) in const [
-                  (0, 'Todos os canais'),
-                  (1, '★ Favoritos'),
-                  (2, 'Recentes'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: liveView == value,
-                    onSelected: (_) => setState(() => liveView = value),
-                  ),
+              for (final (value, label) in const [
+                (0, 'Todos os canais'),
+                (1, '★ Favoritos'),
+                (2, 'Recentes'),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: liveView == value,
+                  onSelected: (_) => setState(() => liveView = value),
+                ),
               if (visible.isNotEmpty)
                 ActionChip(
                   avatar: const Icon(Icons.grid_view, size: 18),
