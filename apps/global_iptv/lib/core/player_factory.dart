@@ -28,6 +28,10 @@ Map<String, String> mpvTuning({required bool vod, required int bufferBytes}) {
     // de andar aos solavancos.
     'cache-pause-wait': vod ? '3' : '1',
     'network-timeout': '30',
+    // Direto: analisar menos do fluxo antes de mostrar a 1.ª imagem
+    // (o ffmpeg lê até 5 s/5 MB por defeito; medido 2,5 s de arranque).
+    if (!vod) 'demuxer-lavf-analyzeduration': '1',
+    if (!vod) 'demuxer-lavf-probesize': '1000000',
     // Servidores Xtream cortam muitas vezes a ligação a meio do ficheiro:
     // o ffmpeg volta a ligar e continua no mesmo ponto.
     'stream-lavf-o':
