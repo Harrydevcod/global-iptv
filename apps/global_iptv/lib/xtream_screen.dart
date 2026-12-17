@@ -15,6 +15,7 @@ import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
 import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
+import 'tv/home_widgets.dart';
 import 'tv/pin_dialog.dart';
 import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
@@ -521,18 +522,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
       const SizedBox(height: 12),
       const Text('Escolha o conteúdo que pretende carregar.'),
       const SizedBox(height: 20),
-      for (final entry in [
-        (Icons.live_tv, 'TV em direto'),
-        (Icons.movie_outlined, 'Filmes'),
-        (Icons.video_library_outlined, 'Séries'),
-      ].indexed)
-        ListTile(
-          autofocus: entry.$1 == 0,
-          leading: Icon(entry.$2.$1),
-          title: Text(entry.$2.$2),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => openSection(entry.$1),
-        ),
+      Wrap(
+        children: [
+          for (final (i, (icon, label, hint)) in const [
+            (Icons.live_tv, 'TV em direto', 'Canais e guia'),
+            (Icons.movie_outlined, 'Filmes', 'Capas por categoria'),
+            (Icons.video_library_outlined, 'Séries', 'Temporadas e episódios'),
+          ].indexed)
+            HomeTile(
+              autofocus: i == 0,
+              width: 240,
+              height: 130,
+              icon: icon,
+              title: label,
+              subtitle: hint,
+              onPressed: () => openSection(i),
+            ),
+        ],
+      ),
       ...continueWatchingTiles(),
       const SizedBox(height: 20),
       TextButton(
@@ -602,57 +609,139 @@ class _XtreamScreenState extends State<XtreamScreen> {
       visible = visible.where((item) => rank(item) >= 0).toList()
         ..sort((a, b) => rank(a).compareTo(rank(b)));
     }
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
+    Future<void> chooseCategory(String? value) async {
+      final name = byId[value]?.name ?? '';
+      if (value != null && parental.hides(groupKey(value), name)) {
+        final pin = await askPin(
+          context,
+          message: 'Este grupo está bloqueado.',
+        );
+        if (!mounted) return;
+        if (pin == null || !parental.unlock(pin)) {
+          if (pin != null) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(const SnackBar(content: Text('PIN errado.')));
+          }
+          // Repõe a escolha anterior no menu.
+          setState(() => dropdownEpoch++);
+          return;
+        }
+      }
+      setState(() => categoryId = value);
+      if (currentTab != 0) loadItems(currentTab, value);
+    }
+
+    // Barra lateral (ecrãs largos: TV e PC): listas e categorias sempre à
+    // vista, como nas apps de IPTV de referência.
+    Widget sideItem({
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+      IconData? icon,
+    }) => ListTile(
+      dense: true,
+      selected: selected,
+      selectedTileColor: const Color(0x33a77cff),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      leading: icon == null ? null : Icon(icon, size: 20),
+      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: onTap,
+    );
+
+    Widget sidebar() => FocusTraversalGroup(
+      child: ListView(
         children: [
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 0, label: Text('TV em direto')),
-              ButtonSegment(value: 1, label: Text('Filmes')),
-              ButtonSegment(value: 2, label: Text('Séries')),
-            ],
-            selected: {currentTab},
-            onSelectionChanged: (value) => openSection(value.first),
-          ),
-          TextButton(
-            onPressed: () => setState(() => tab = null),
-            child: const Text('Escolher conteúdo'),
-          ),
-          const SizedBox(height: 16),
-          if (groups.isNotEmpty) ...[
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                SizedBox(
-                  width: 220,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: country,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'País',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      const DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('Todos os países'),
-                      ),
-                      for (final value in countries)
-                        DropdownMenuItem(value: value, child: Text(value)),
-                    ],
-                    onChanged: (value) => setState(() {
-                      country = value;
-                      categoryId = null;
-                      if (currentTab != 0) {
-                        catalog[currentTab] = null;
-                        requestVersion[currentTab]++;
-                        sectionLoading[currentTab] = false;
-                      }
-                    }),
+          if (currentTab == 0)
+            for (final (value, label, icon) in const [
+              (0, 'Todos os canais', Icons.live_tv),
+              (1, 'Favoritos', Icons.star),
+              (2, 'Recentes', Icons.history),
+            ])
+              sideItem(
+                label: label,
+                icon: icon,
+                selected:
+                    liveView == value && (value != 0 || categoryId == null),
+                onTap: () {
+                  setState(() => liveView = value);
+                  if (value == 0) unawaited(chooseCategory(null));
+                },
+              ),
+          if (currentTab == 0) const Divider(),
+          if (currentTab != 0)
+            sideItem(
+              label: 'Todas as categorias',
+              icon: Icons.apps,
+              selected: categoryId == null,
+              onTap: () => unawaited(chooseCategory(null)),
+            ),
+          for (final group in filteredGroups)
+            sideItem(
+              label: parental.isLocked(groupKey(group.id), group.name)
+                  ? '🔒 ${group.name}'
+                  : group.name,
+              selected: categoryId == group.id,
+              onTap: () {
+                if (currentTab == 0) setState(() => liveView = 0);
+                unawaited(chooseCategory(group.id));
+              },
+            ),
+        ],
+      ),
+    );
+
+    final wide = MediaQuery.sizeOf(context).width >= 900 && groups.isNotEmpty;
+    final main = Column(
+      children: [
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 0, label: Text('TV em direto')),
+            ButtonSegment(value: 1, label: Text('Filmes')),
+            ButtonSegment(value: 2, label: Text('Séries')),
+          ],
+          selected: {currentTab},
+          onSelectionChanged: (value) => openSection(value.first),
+        ),
+        TextButton(
+          onPressed: () => setState(() => tab = null),
+          child: const Text('Escolher conteúdo'),
+        ),
+        const SizedBox(height: 16),
+        if (groups.isNotEmpty) ...[
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              SizedBox(
+                width: 220,
+                child: DropdownButtonFormField<String>(
+                  initialValue: country,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'País',
+                    border: OutlineInputBorder(),
                   ),
+                  items: [
+                    const DropdownMenuItem<String>(
+                      value: null,
+                      child: Text('Todos os países'),
+                    ),
+                    for (final value in countries)
+                      DropdownMenuItem(value: value, child: Text(value)),
+                  ],
+                  onChanged: (value) => setState(() {
+                    country = value;
+                    categoryId = null;
+                    if (currentTab != 0) {
+                      catalog[currentTab] = null;
+                      requestVersion[currentTab]++;
+                      sectionLoading[currentTab] = false;
+                    }
+                  }),
                 ),
+              ),
+              if (!wide)
                 SizedBox(
                   width: 300,
                   child: DropdownButtonFormField<String>(
@@ -681,96 +770,75 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           ),
                         ),
                     ],
-                    onChanged: (value) async {
-                      final name = byId[value]?.name ?? '';
-                      if (value != null &&
-                          parental.hides(groupKey(value), name)) {
-                        final pin = await askPin(
-                          context,
-                          message: 'Este grupo está bloqueado.',
-                        );
-                        if (!mounted) return;
-                        if (pin == null || !parental.unlock(pin)) {
-                          if (pin != null) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('PIN errado.')),
-                            );
-                          }
-                          // Repõe a escolha anterior no menu.
-                          setState(() => dropdownEpoch++);
-                          return;
-                        }
-                      }
-                      setState(() => categoryId = value);
-                      if (currentTab != 0) loadItems(currentTab, value);
-                    },
+                    onChanged: chooseCategory,
                   ),
                 ),
-                if (currentTab != 0)
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: true,
-                        icon: Icon(Icons.grid_view),
-                        label: Text('Mosaico'),
-                      ),
-                      ButtonSegment(
-                        value: false,
-                        icon: Icon(Icons.view_list),
-                        label: Text('Lista'),
-                      ),
-                    ],
-                    selected: {catalogViewPrefs.mosaic},
-                    onSelectionChanged: (value) async {
-                      await catalogViewPrefs.setMosaic(value.first);
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => OrganizeGroupsScreen(
-                          groups: groups,
-                          keyOf: groupKey,
-                          library: library,
-                          parental: parental,
-                        ),
-                      ),
-                    );
-                    if (!mounted) return;
-                    setState(() {
-                      // A categoria escolhida pode ter ficado oculta.
-                      if (categoryId != null &&
-                          library.isGroupHidden(groupKey(categoryId!))) {
-                        categoryId = null;
-                      }
-                    });
+              if (currentTab != 0)
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.grid_view),
+                      label: Text('Mosaico'),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.view_list),
+                      label: Text('Lista'),
+                    ),
+                  ],
+                  selected: {catalogViewPrefs.mosaic},
+                  onSelectionChanged: (value) async {
+                    await catalogViewPrefs.setMosaic(value.first);
+                    if (mounted) setState(() {});
                   },
-                  icon: const Icon(Icons.tune),
-                  label: const Text('Organizar grupos'),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-          TextField(
-            key: ValueKey('search-$currentTab'),
-            onChanged: (value) =>
-                setState(() => query = value.trim().toLowerCase()),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Pesquisar no catálogo',
-              border: OutlineInputBorder(),
-            ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => OrganizeGroupsScreen(
+                        groups: groups,
+                        keyOf: groupKey,
+                        library: library,
+                        parental: parental,
+                      ),
+                    ),
+                  );
+                  if (!mounted) return;
+                  setState(() {
+                    // A categoria escolhida pode ter ficado oculta.
+                    if (categoryId != null &&
+                        library.isGroupHidden(groupKey(categoryId!))) {
+                      categoryId = null;
+                    }
+                  });
+                },
+                icon: const Icon(Icons.tune),
+                label: const Text('Organizar grupos'),
+              ),
+            ],
           ),
-          if (currentTab == 0) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              children: [
+          const SizedBox(height: 16),
+        ],
+        TextField(
+          key: ValueKey('search-$currentTab'),
+          onChanged: (value) =>
+              setState(() => query = value.trim().toLowerCase()),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Pesquisar no catálogo',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        if (currentTab == 0) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            children: [
+              if (!wide)
                 for (final (value, label) in const [
                   (0, 'Todos os canais'),
                   (1, '★ Favoritos'),
@@ -781,92 +849,104 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     selected: liveView == value,
                     onSelected: (_) => setState(() => liveView = value),
                   ),
-                if (visible.isNotEmpty)
-                  ActionChip(
-                    avatar: const Icon(Icons.grid_view, size: 18),
-                    label: const Text('Guia de TV'),
-                    onPressed: () => openGuide(visible),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Expanded(
-            child: sectionLoading[currentTab]
-                ? const Center(child: CircularProgressIndicator())
-                : sectionErrors[currentTab] != null
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(sectionErrors[currentTab]!),
-                        TextButton(
-                          onPressed: () {
-                            if (categoriesLoaded[currentTab]) {
-                              loadItems(currentTab, categoryId);
-                            } else {
-                              setState(() => tab = null);
-                              openSection(currentTab);
-                            }
-                          },
-                          child: const Text('Tentar novamente'),
-                        ),
-                      ],
-                    ),
-                  )
-                : catalog[currentTab] == null && groups.isNotEmpty
-                ? const Center(
-                    child: Text(
-                      'Escolha uma categoria para carregar os conteúdos.',
-                    ),
-                  )
-                : visible.isEmpty
-                ? Center(
-                    child: Text(
-                      currentTab == 0 && liveView == 1
-                          ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
-                          : currentTab == 0 && liveView == 2
-                          ? 'Ainda não viu nenhum canal.'
-                          : 'Não há conteúdos para mostrar.',
-                    ),
-                  )
-                : currentTab != 0 && catalogViewPrefs.mosaic
-                ? PosterGrid(
-                    key: ValueKey('mosaic-$currentTab'),
-                    count: visible.length,
-                    titleOf: (i) => visible[i].name,
-                    imageOf: (i) => visible[i].cover,
-                    ratingOf: (i) => visible[i].rating,
-                    onOpen: (i) => openItem(visible[i], visible),
-                  )
-                : ListView.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (context, index) {
-                      final item = visible[index];
-                      final liveEntry = currentTab == 0 ? entryOf(item) : null;
-                      final rows = epgRows;
-                      return ListTile(
-                        title: Text(item.name),
-                        subtitle: liveEntry != null && rows != null
-                            ? NowNextLine(channel: liveEntry, scheduler: rows)
-                            : null,
-                        leading: Icon(
-                          currentTab == 0
-                              ? Icons.live_tv
-                              : currentTab == 1
-                              ? Icons.movie_outlined
-                              : Icons.video_library_outlined,
-                        ),
-                        trailing: currentTab == 0 && entryOf(item) != null
-                            ? favoriteButton(entryOf(item)!)
-                            : const Icon(Icons.chevron_right),
-                        onTap: () => openItem(item, visible),
-                      );
-                    },
-                  ),
+              if (visible.isNotEmpty)
+                ActionChip(
+                  avatar: const Icon(Icons.grid_view, size: 18),
+                  label: const Text('Guia de TV'),
+                  onPressed: () => openGuide(visible),
+                ),
+            ],
           ),
         ],
-      ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: sectionLoading[currentTab]
+              ? const Center(child: CircularProgressIndicator())
+              : sectionErrors[currentTab] != null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(sectionErrors[currentTab]!),
+                      TextButton(
+                        onPressed: () {
+                          if (categoriesLoaded[currentTab]) {
+                            loadItems(currentTab, categoryId);
+                          } else {
+                            setState(() => tab = null);
+                            openSection(currentTab);
+                          }
+                        },
+                        child: const Text('Tentar novamente'),
+                      ),
+                    ],
+                  ),
+                )
+              : catalog[currentTab] == null && groups.isNotEmpty
+              ? const Center(
+                  child: Text(
+                    'Escolha uma categoria para carregar os conteúdos.',
+                  ),
+                )
+              : visible.isEmpty
+              ? Center(
+                  child: Text(
+                    currentTab == 0 && liveView == 1
+                        ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
+                        : currentTab == 0 && liveView == 2
+                        ? 'Ainda não viu nenhum canal.'
+                        : 'Não há conteúdos para mostrar.',
+                  ),
+                )
+              : currentTab != 0 && catalogViewPrefs.mosaic
+              ? PosterGrid(
+                  key: ValueKey('mosaic-$currentTab'),
+                  count: visible.length,
+                  titleOf: (i) => visible[i].name,
+                  imageOf: (i) => visible[i].cover,
+                  ratingOf: (i) => visible[i].rating,
+                  onOpen: (i) => openItem(visible[i], visible),
+                )
+              : ListView.builder(
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) {
+                    final item = visible[index];
+                    final liveEntry = currentTab == 0 ? entryOf(item) : null;
+                    final rows = epgRows;
+                    return ListTile(
+                      title: Text(item.name),
+                      subtitle: liveEntry != null && rows != null
+                          ? NowNextLine(channel: liveEntry, scheduler: rows)
+                          : null,
+                      leading: Icon(
+                        currentTab == 0
+                            ? Icons.live_tv
+                            : currentTab == 1
+                            ? Icons.movie_outlined
+                            : Icons.video_library_outlined,
+                      ),
+                      trailing: currentTab == 0 && entryOf(item) != null
+                          ? favoriteButton(entryOf(item)!)
+                          : const Icon(Icons.chevron_right),
+                      onTap: () => openItem(item, visible),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: 280, child: sidebar()),
+                const VerticalDivider(width: 32),
+                Expanded(child: main),
+              ],
+            )
+          : main,
     );
   }
 
@@ -1211,28 +1291,109 @@ class EpisodesScreen extends StatelessWidget {
         if (groups.isEmpty) {
           return const Center(child: Text('Não há episódios disponíveis.'));
         }
-        final seasons = groups.keys.toList()
-          ..sort(
-            (a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0),
-          );
-        final ordered = [for (final season in seasons) ...groups[season]!];
-        return ListView(
-          children: [
-            for (final season in seasons)
-              ExpansionTile(
-                title: Text('Temporada $season'),
-                children: [
-                  for (final item in groups[season]!)
-                    ListTile(
-                      title: Text(item.name),
-                      trailing: const Icon(Icons.play_arrow),
-                      onTap: () => open(context, ordered, item),
-                    ),
-                ],
-              ),
-          ],
-        );
+        return _SeasonsView(screen: this, groups: groups);
       },
     ),
   );
+}
+
+/// Capa e dados da série à esquerda (ecrãs largos) ou em cima (telemóvel);
+/// temporadas em botões e a lista de episódios da temporada escolhida.
+class _SeasonsView extends StatefulWidget {
+  const _SeasonsView({required this.screen, required this.groups});
+  final EpisodesScreen screen;
+  final Map<String, List<XtreamItem>> groups;
+  @override
+  State<_SeasonsView> createState() => _SeasonsViewState();
+}
+
+class _SeasonsViewState extends State<_SeasonsView> {
+  late final seasons = widget.groups.keys.toList()
+    ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
+  late String season = seasons.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final series = widget.screen.series;
+    final ordered = [for (final s in seasons) ...widget.groups[s]!];
+    final episodes = widget.groups[season]!;
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: wide ? 220 : 120,
+          height: wide ? 330 : 180,
+          child: PosterCard(
+            title: series.name,
+            image: series.cover,
+            rating: series.rating,
+            onTap: () => widget.screen.open(context, ordered, episodes.first),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '${seasons.length} '
+          '${seasons.length == 1 ? 'temporada' : 'temporadas'} · '
+          '${ordered.length} episódios',
+          style: const TextStyle(color: Color(0xffb6bfd3)),
+        ),
+      ],
+    );
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final s in seasons)
+              ChoiceChip(
+                label: Text('Temporada $s'),
+                selected: s == season,
+                onSelected: (_) => setState(() => season = s),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: ListView.builder(
+            itemCount: episodes.length,
+            itemBuilder: (context, i) {
+              final item = episodes[i];
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xff222b45),
+                  child: Text('${i + 1}'),
+                ),
+                title: Text(item.name),
+                trailing: const Icon(Icons.play_arrow),
+                onTap: () => widget.screen.open(context, ordered, item),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                info,
+                const SizedBox(width: 32),
+                Expanded(child: list),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                info,
+                const SizedBox(height: 16),
+                Expanded(child: list),
+              ],
+            ),
+    );
+  }
 }
