@@ -80,7 +80,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Categoria'), findsOneWidget);
-    await tester.tap(find.text('Categoria'));
+    // Toca na caixa, não no rótulo (o rótulo não recebe toques).
+    await tester.tap(
+      find.ancestor(
+        of: find.text('Categoria'),
+        matching: find.byType(DropdownButtonFormField<String>),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('|PT| Filmes').last);
     await tester.pump();
