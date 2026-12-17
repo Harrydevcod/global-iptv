@@ -58,6 +58,30 @@ class XtreamException implements Exception {
   final String message;
 }
 
+/// Tempos de um pedido ao servidor, separados por fase.
+class RequestTiming {
+  const RequestTiming({
+    required this.action,
+    required this.server,
+    required this.transfer,
+    required this.decode,
+    required this.bytes,
+  });
+
+  /// Nome da ação Xtream (ex.: `get_live_streams`); nunca o URL.
+  final String action;
+
+  /// Desde o pedido até chegarem os cabeçalhos da resposta.
+  final Duration server;
+
+  /// Receção do corpo da resposta.
+  final Duration transfer;
+
+  /// Leitura do JSON.
+  final Duration decode;
+  final int bytes;
+}
+
 class XtreamClient {
   XtreamClient({
     required String server,
@@ -105,9 +129,24 @@ class XtreamClient {
       ['player_api.php'],
       {'username': username, 'password': password, 'action': ?action, ...extra},
     );
+    final watch = Stopwatch()..start();
     final bytes = await _download(uri);
+    final received = watch.elapsed;
     try {
-      return jsonDecode(utf8.decode(bytes));
+      final decoded = jsonDecode(utf8.decode(bytes));
+      final listener = onTiming;
+      if (listener != null) {
+        listener(
+          RequestTiming(
+            action: action ?? 'conta',
+            server: _lastServer,
+            transfer: received - _lastServer,
+            decode: watch.elapsed - received,
+            bytes: bytes.length,
+          ),
+        );
+      }
+      return decoded;
     } catch (_) {
       throw const XtreamException(
         'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
@@ -115,11 +154,18 @@ class XtreamClient {
     }
   }
 
+  /// Recebe a medição de cada pedido ao `player_api.php` (diagnóstico).
+  /// Nunca inclui o endereço nem as credenciais.
+  void Function(RequestTiming timing)? onTiming;
+  Duration _lastServer = Duration.zero;
+
   Future<Uint8List> _download(Uri uri) async {
     try {
+      final watch = Stopwatch()..start();
       final request = await _http.getUrl(uri).timeout(_timeout);
       request.followRedirects = false;
       final response = await request.close().timeout(_timeout);
+      _lastServer = watch.elapsed;
       if (response.statusCode != 200) {
         throw const XtreamException('O servidor não aceitou o pedido.');
       }

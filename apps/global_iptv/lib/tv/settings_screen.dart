@@ -12,6 +12,7 @@ import '../subtitles/subtitle_translate.dart';
 import 'home_widgets.dart';
 import 'pin_dialog.dart';
 import 'poster_grid.dart';
+import 'source_test_screen.dart';
 
 const appVersion = '0.1.0';
 
@@ -250,6 +251,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'Contas Xtream',
                         'Trocar, adicionar ou remover contas',
                         widget.onAccounts,
+                      ),
+                      link(
+                        Icons.speed,
+                        'Testar a fonte',
+                        'Mede conta, catálogos e arranque do vídeo',
+                        () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SourceTestScreen(),
+                          ),
+                        ),
                       ),
                       link(
                         Icons.playlist_add,
