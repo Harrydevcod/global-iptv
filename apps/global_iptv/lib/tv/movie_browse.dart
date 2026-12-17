@@ -21,7 +21,11 @@ class MovieBrowse extends StatefulWidget {
     this.loadInfo,
     this.progressOf,
     this.maxRows = 24,
+    this.loading,
   });
+
+  /// Indicador enquanto o catálogo chega (ex.: MB recebidos).
+  final Widget? loading;
 
   /// Catálogo completo de filmes (já sem grupos bloqueados/ocultos).
   final Future<List<XtreamItem>> items;
@@ -131,7 +135,9 @@ class _MovieBrowseState extends State<MovieBrowse> {
     if (error != null) {
       return const Center(child: Text('Não foi possível carregar os filmes.'));
     }
-    if (all == null) return const Center(child: CircularProgressIndicator());
+    if (all == null) {
+      return widget.loading ?? const Center(child: CircularProgressIndicator());
+    }
     if (all.isEmpty) return const Center(child: Text('Sem filmes.'));
     final list = rows(all);
     final hero = featured;

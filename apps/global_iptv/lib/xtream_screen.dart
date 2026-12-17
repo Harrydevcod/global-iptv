@@ -22,6 +22,7 @@ import 'tv/guide_repository.dart';
 import 'tv/home_widgets.dart';
 import 'tv/pin_dialog.dart';
 import 'tv/focus_visuals.dart';
+import 'tv/catalog_loading.dart';
 import 'tv/movie_browse.dart';
 import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
@@ -1205,7 +1206,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         Expanded(
           child: withPreview(
             sectionLoading[currentTab]
-                ? const Center(child: CircularProgressIndicator())
+                ? CatalogLoading(client: client)
                 : sectionErrors[currentTab] != null
                 ? Center(
                     child: Column(
@@ -1228,6 +1229,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   )
                 : browsing
                 ? MovieBrowse(
+                    loading: CatalogLoading(client: client),
                     key: ValueKey(
                       'browse-${client!.accountKey}-$activeProfileId',
                     ),

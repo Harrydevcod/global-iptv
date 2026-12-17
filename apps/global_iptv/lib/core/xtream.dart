@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import 'catalog_cache.dart';
 import 'catchup.dart';
 import 'epg.dart';
@@ -142,6 +144,9 @@ class XtreamClient {
   final _savedAt = <String, DateTime>{};
   bool _closed = false;
 
+  /// Bytes a chegar agora em pedidos em primeiro plano (indicador).
+  final received = ValueNotifier<int>(0);
+
   /// Ação (ex.: `get_vod_streams`) cuja cópia local mudou depois de uma
   /// atualização em segundo plano: o ecrã deve pedir os dados de novo.
   Stream<String> get refreshed => _refreshed.stream;
@@ -190,15 +195,18 @@ class XtreamClient {
       }
     }
     final watch = Stopwatch()..start();
-    final (bytes, server) = await _downloadTimed(_apiUri(action, extra));
-    final received = watch.elapsed;
+    final (bytes, server) = await _downloadTimed(
+      _apiUri(action, extra),
+      progress: true,
+    );
+    final arrived = watch.elapsed;
     final value = await _parse(bytes, parse);
     onTiming?.call(
       RequestTiming(
         action: action ?? 'conta',
         server: server,
-        transfer: received - server,
-        decode: watch.elapsed - received,
+        transfer: arrived - server,
+        decode: watch.elapsed - arrived,
         bytes: bytes.length,
       ),
     );
@@ -260,7 +268,11 @@ class XtreamClient {
   Future<Uint8List> _download(Uri uri) async => (await _downloadTimed(uri)).$1;
 
   /// Corpo da resposta e o tempo até chegarem os cabeçalhos.
-  Future<(Uint8List, Duration)> _downloadTimed(Uri uri) async {
+  Future<(Uint8List, Duration)> _downloadTimed(
+    Uri uri, {
+    bool progress = false,
+  }) async {
+    var byteCount = 0;
     try {
       final watch = Stopwatch()..start();
       final request = await _http.getUrl(uri).timeout(_timeout);
@@ -271,7 +283,6 @@ class XtreamClient {
         throw const XtreamException('O servidor não aceitou o pedido.');
       }
       final bytes = BytesBuilder(copy: false);
-      var byteCount = 0;
       await for (final chunk in response.timeout(_timeout)) {
         byteCount += chunk.length;
         if (byteCount > _maxBytes) {
@@ -280,6 +291,7 @@ class XtreamClient {
           );
         }
         bytes.add(chunk);
+        if (progress) received.value += chunk.length;
       }
       return (bytes.takeBytes(), server);
     } on XtreamException {
@@ -288,6 +300,8 @@ class XtreamClient {
       throw const XtreamException(
         'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
       );
+    } finally {
+      if (progress && !_closed) received.value -= byteCount;
     }
   }
 

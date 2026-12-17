@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/catalog_cache.dart';
 import 'package:global_iptv/core/xtream.dart';
+import 'package:global_iptv/tv/catalog_loading.dart';
 
 void main() {
   late HttpServer server;
@@ -91,5 +94,19 @@ void main() {
     await client.load(XtreamKind.live);
     await client.load(XtreamKind.live);
     expect(requests, 2);
+  });
+
+  testWidgets('indicador mostra os MB recebidos', (tester) async {
+    final client = XtreamClient(
+      server: 'http://exemplo.invalid',
+      username: 'u',
+      password: 'p',
+    );
+    addTearDown(client.close);
+    await tester.pumpWidget(MaterialApp(home: CatalogLoading(client: client)));
+    expect(find.byKey(const ValueKey('catalogo-recebido')), findsNothing);
+    client.received.value = 3 * 1024 * 1024;
+    await tester.pump();
+    expect(find.textContaining('3.0 MB'), findsOneWidget);
   });
 }
