@@ -42,7 +42,11 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onTranslateSubtitle,
     this.subtitleDelay = 0,
     this.onSubtitleDelay,
+    this.onPictureInPicture,
   });
+
+  /// "Imagem sobre imagem" (só Android com PiP; null esconde).
+  final VoidCallback? onPictureInPicture;
 
   /// "Importar ficheiro…" (.srt/.vtt) e "Procurar online…".
   final VoidCallback? onImportSubtitle;
@@ -182,6 +186,16 @@ class PlayerOptionsPanel extends StatelessWidget {
             isFavorite! ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
           ),
           onTap: onFavorite,
+        ),
+      ],
+      if (onPictureInPicture != null) ...[
+        header('Janela'),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.picture_in_picture_alt, size: 20),
+          title: const Text('Imagem sobre imagem'),
+          subtitle: const Text('Também entra sozinho ao sair da app'),
+          onTap: onPictureInPicture,
         ),
       ],
       const SizedBox(height: 16),

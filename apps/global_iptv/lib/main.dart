@@ -12,6 +12,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/pip.dart';
 import 'core/profile_scope.dart';
 import 'core/profiles.dart';
 import 'core/reminders.dart';
@@ -821,6 +822,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? numberTimer;
   bool showOptions = false;
 
+  // --- Imagem sobre imagem (Android) ---
+  bool inPip = false, pipSupported = false;
+
+  void onPipChanged() {
+    if (!mounted) return;
+    setState(() {
+      inPip = pictureInPicture.inPip.value;
+      if (inPip) {
+        showOptions = false;
+        showBanner = false;
+      }
+    });
+    if (!inPip) refocusPlayer();
+  }
+
+  /// Liga a entrada automática com a proporção do vídeo atual.
+  void updatePip() {
+    if (!pipSupported) return;
+    unawaited(
+      pictureInPicture.setAutoEnter(
+        true,
+        width: player.state.width ?? 16,
+        height: player.state.height ?? 9,
+      ),
+    );
+  }
+
+  Future<void> setupPip() async {
+    final ok = await pictureInPicture.isSupported();
+    if (!mounted) return;
+    setState(() => pipSupported = ok);
+    updatePip();
+  }
+
+  void enterPip() {
+    closeOptions();
+    unawaited(pictureInPicture.enter());
+  }
+
   /// Atraso da legenda em segundos (mpv `sub-delay`).
   double subDelay = 0;
 
@@ -1116,6 +1156,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onTranslateSubtitle: lastSubtitle == null ? null : translateSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
+      onPictureInPicture: pipSupported ? enterPip : null,
       onSubtitle: (i) async {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
@@ -1204,8 +1245,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    pictureInPicture.inPip.addListener(onPipChanged);
+    unawaited(setupPip());
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
+      ..add(player.stream.width.listen((_) => updatePip()))
       ..add(
         player.stream.playing.listen((playing) {
           if (playing && !player.state.buffering) maybeRecordZap();
@@ -1370,6 +1414,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     nextTimer?.cancel();
     seekHintTimer?.cancel();
     saveProgress(force: true);
+    pictureInPicture.inPip.removeListener(onPipChanged);
+    if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
@@ -1379,7 +1425,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => inPip
+      // Na janela pequena só o vídeo, sem barra nem avisos.
+      ? ColoredBox(
+          color: Colors.black,
+          child: Center(
+            child: Video(
+              controller: controller,
+              fit: aspect.boxFit,
+              aspectRatio: aspect.ratio,
+              controls: NoVideoControls,
+            ),
+          ),
+        )
+      : fullPlayer();
+
+  Widget fullPlayer() => Scaffold(
     appBar: AppBar(title: Text(current.title)),
     body: TvPlayerKeys(
       onToggle: widget.live ? onOk : () => unawaited(player.playOrPause()),

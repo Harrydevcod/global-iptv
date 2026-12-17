@@ -1,5 +1,102 @@
 package com.example.global_iptv
 
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
+import android.util.Rational
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+/**
+ * Imagem sobre imagem (PiP): o Flutter liga a entrada automática só
+ * enquanto um vídeo está a tocar (canal "global_iptv/pip").
+ */
+class MainActivity : FlutterActivity() {
+    private var channel: MethodChannel? = null
+    private var autoEnter = false
+    private var ratio = Rational(16, 9)
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val pip = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/pip")
+        pip.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isSupported" -> result.success(supported())
+                "setAutoEnter" -> {
+                    autoEnter = call.argument<Boolean>("enabled") == true
+                    ratio = clampRatio(
+                        call.argument<Int>("width") ?: 16,
+                        call.argument<Int>("height") ?: 9,
+                    )
+                    updateParams()
+                    result.success(null)
+                }
+                "enter" -> result.success(enter())
+                else -> result.notImplemented()
+            }
+        }
+        channel = pip
+    }
+
+    private fun supported(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** O Android só aceita proporções entre 1:2,39 e 2,39:1. */
+    private fun clampRatio(width: Int, height: Int): Rational {
+        if (width <= 0 || height <= 0) return Rational(16, 9)
+        val r = width.toDouble() / height
+        return when {
+            r > 2.39 -> Rational(239, 100)
+            r < 1 / 2.39 -> Rational(100, 239)
+            else -> Rational(width, height)
+        }
+    }
+
+    private fun params(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnter)
+        }
+        return builder.build()
+    }
+
+    private fun updateParams() {
+        if (!supported()) return
+        val p = params() ?: return
+        try {
+            setPictureInPictureParams(p)
+        } catch (e: IllegalStateException) {
+        } catch (e: IllegalArgumentException) {
+        }
+    }
+
+    private fun enter(): Boolean {
+        if (!supported()) return false
+        val p = params() ?: return false
+        return try {
+            enterPictureInPictureMode(p)
+        } catch (e: IllegalStateException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false
+        }
+    }
+
+    /** Android 8 a 11: entra ao carregar em Início durante a reprodução. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (autoEnter && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enter()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        channel?.invokeMethod("changed", isInPictureInPictureMode)
+    }
+}
