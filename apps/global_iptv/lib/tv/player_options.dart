@@ -45,9 +45,13 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onPictureInPicture,
     this.onMultiView,
     this.onOtherMonitor,
+    this.onStats,
     this.pipTitle = 'Imagem sobre imagem',
     this.pipHint = 'Também entra sozinho ao sair da app',
   });
+
+  /// Mostra/esconde as estatísticas do vídeo (null esconde).
+  final VoidCallback? onStats;
 
   /// PC: abre este canal numa janela noutro monitor (null esconde).
   final VoidCallback? onOtherMonitor;
@@ -227,6 +231,17 @@ class PlayerOptionsPanel extends StatelessWidget {
           title: Text(pipTitle),
           subtitle: Text(pipHint),
           onTap: onPictureInPicture,
+        ),
+      ],
+      if (onStats != null) ...[
+        header('Diagnóstico'),
+        ListTile(
+          key: const ValueKey('opcao-estatisticas'),
+          dense: true,
+          leading: const Icon(Icons.query_stats, size: 20),
+          title: const Text('Estatísticas do vídeo'),
+          subtitle: const Text('Resolução, débito, reserva, imagens perdidas'),
+          onTap: onStats,
         ),
       ],
       const SizedBox(height: 16),

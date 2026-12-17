@@ -1,0 +1,188 @@
+import 'dart:async';
+
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
+
+/// Propriedades do mpv lidas para as estatísticas.
+const statsProperties = [
+  'video-codec',
+  'width',
+  'height',
+  'container-fps',
+  'estimated-vf-fps',
+  'video-bitrate',
+  'audio-codec-name',
+  'audio-bitrate',
+  'hwdec-current',
+  'frame-drop-count',
+  'decoder-frame-drop-count',
+  'demuxer-cache-duration',
+  'cache-speed',
+  'paused-for-cache',
+];
+
+double? _num(String? value) =>
+    value == null || value.isEmpty ? null : double.tryParse(value);
+
+String _mbps(double bitsPerSecond) =>
+    '${(bitsPerSecond / 1e6).toStringAsFixed(1)} Mbit/s';
+
+/// Linhas legíveis a partir das propriedades do mpv (as que faltarem não
+/// aparecem). [firstFrame]: tempo desde o pedido até à primeira imagem.
+List<(String, String)> statsLines(
+  Map<String, String> p, {
+  Duration? firstFrame,
+}) {
+  final lines = <(String, String)>[];
+  final w = _num(p['width']), h = _num(p['height']);
+  if (w != null && h != null && w > 0) {
+    lines.add(('Resolução', '${w.toInt()}×${h.toInt()}'));
+  }
+  final fps = _num(p['estimated-vf-fps']) ?? _num(p['container-fps']);
+  final codec = p['video-codec'] ?? '';
+  if (codec.isNotEmpty || fps != null) {
+    lines.add((
+      'Vídeo',
+      [
+        if (codec.isNotEmpty) codec.split(' ').first,
+        if (fps != null && fps > 0)
+          '${fps.toStringAsFixed(fps % 1 == 0 ? 0 : 2)} fps',
+      ].join(' · '),
+    ));
+  }
+  final hw = p['hwdec-current'] ?? '';
+  lines.add((
+    'Descodificação',
+    hw.isEmpty || hw == 'no' ? 'por software (CPU)' : 'por hardware ($hw)',
+  ));
+  final vbr = _num(p['video-bitrate']);
+  if (vbr != null && vbr > 0) lines.add(('Débito do vídeo', _mbps(vbr)));
+  final audio = p['audio-codec-name'] ?? '';
+  if (audio.isNotEmpty) lines.add(('Áudio', audio));
+  final speed = _num(p['cache-speed']);
+  if (speed != null) lines.add(('A receber', _mbps(speed * 8)));
+  final cache = _num(p['demuxer-cache-duration']);
+  if (cache != null) {
+    lines.add(('Reserva', '${cache.toStringAsFixed(1)} s de vídeo'));
+  }
+  final drops =
+      (_num(p['frame-drop-count']) ?? 0) +
+      (_num(p['decoder-frame-drop-count']) ?? 0);
+  lines.add(('Imagens perdidas', '${drops.toInt()}'));
+  if (p['paused-for-cache'] == 'yes') lines.add(('Estado', 'a carregar…'));
+  if (firstFrame != null) {
+    final ms = firstFrame.inMilliseconds;
+    lines.add((
+      '1.ª imagem',
+      ms < 1000 ? '$ms ms' : '${(ms / 1000).toStringAsFixed(1)} s',
+    ));
+  }
+  return lines;
+}
+
+/// Lê as propriedades do leitor (mpv). Vazio noutros leitores.
+Future<Map<String, String>> readStats(Player player) async {
+  final native = player.platform;
+  if (native is! NativePlayer) return const {};
+  final result = <String, String>{};
+  for (final name in statsProperties) {
+    try {
+      result[name] = await native.getProperty(name);
+    } catch (_) {}
+  }
+  return result;
+}
+
+/// Caixa de estatísticas por cima do vídeo, atualizada a cada segundo.
+class PlayerStatsOverlay extends StatefulWidget {
+  const PlayerStatsOverlay({
+    super.key,
+    required this.onClose,
+    this.player,
+    this.read,
+    this.firstFrame,
+  });
+  final Player? player;
+  final VoidCallback onClose;
+  final Duration? firstFrame;
+
+  /// Para testes: devolve as propriedades em vez de as ler do leitor.
+  final Future<Map<String, String>> Function()? read;
+
+  @override
+  State<PlayerStatsOverlay> createState() => _PlayerStatsOverlayState();
+}
+
+class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
+  Map<String, String> props = const {};
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(refresh());
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
+  }
+
+  Future<void> refresh() async {
+    final reader = widget.read;
+    final player = widget.player;
+    final value = reader != null
+        ? await reader()
+        : player != null
+        ? await readStats(player)
+        : const <String, String>{};
+    if (mounted) setState(() => props = value);
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = statsLines(props, firstFrame: widget.firstFrame);
+    const style = TextStyle(fontSize: 13, color: Colors.white, height: 1.4);
+    return Container(
+      key: const ValueKey('estatisticas-video'),
+      constraints: const BoxConstraints(maxWidth: 360),
+      padding: const EdgeInsets.fromLTRB(14, 8, 4, 10),
+      decoration: BoxDecoration(
+        color: const Color(0xcc000000),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x55ff9800)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Estatísticas do vídeo',
+                  style: TextStyle(
+                    color: Color(0xffff9800),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Fechar estatísticas',
+                iconSize: 18,
+                color: Colors.white70,
+                onPressed: widget.onClose,
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          for (final (label, value) in lines)
+            Text('$label: $value', style: style),
+        ],
+      ),
+    );
+  }
+}

@@ -44,6 +44,7 @@ import 'tv/settings_screen.dart';
 import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
+import 'tv/player_stats.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 
@@ -1159,14 +1160,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Stopwatch? zapWatch;
 
   void startZap() {
-    if (widget.live) zapWatch = Stopwatch()..start();
+    zapWatch = Stopwatch()..start();
   }
+
+  /// Pedido → primeira imagem do vídeo atual (estatísticas).
+  Duration? firstFrame;
+  bool showStats = false;
 
   void maybeRecordZap() {
     final watch = zapWatch;
     if (watch == null) return;
     zapWatch = null;
-    zapStats.record(current.title, watch.elapsed);
+    firstFrame = watch.elapsed;
+    if (widget.live) zapStats.record(current.title, watch.elapsed);
+    if (showStats && mounted) setState(() {});
   }
 
   /// Resultado da verificação de internet quando a reprodução desiste.
@@ -1346,6 +1353,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
+      onStats: () => setState(() {
+        showStats = !showStats;
+        showOptions = false;
+      }),
       pipTitle: pipSupported ? 'Imagem sobre imagem' : 'Mini-leitor',
       pipHint: pipSupported
           ? 'Também entra sozinho ao sair da app'
@@ -1828,6 +1839,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 seconds: nextCountdown!,
                 onPlay: playNextEpisode,
                 onCancel: cancelNext,
+              ),
+            ),
+          if (showStats)
+            Positioned(
+              top: 16,
+              left: 16,
+              child: PlayerStatsOverlay(
+                player: player,
+                firstFrame: firstFrame,
+                onClose: () => setState(() => showStats = false),
               ),
             ),
           if (showOptions) Positioned.fill(child: optionsPanel()),
