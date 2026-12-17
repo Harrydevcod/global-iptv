@@ -260,6 +260,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         requestVersion[i]++;
       }
     });
+    watchRefresh(client!);
     final section = pendingSection;
     pendingSection = null;
     if (section == searchSection) {
@@ -270,6 +271,42 @@ class _XtreamScreenState extends State<XtreamScreen> {
     } else if (section != null && section >= 0 && section < 3) {
       unawaited(openSection(section));
     }
+  }
+
+  StreamSubscription<String>? _refreshSub;
+
+  /// A cópia local de um catálogo foi atualizada em segundo plano: mostra
+  /// os dados novos sem apagar o ecrã.
+  void watchRefresh(XtreamClient active) {
+    unawaited(_refreshSub?.cancel());
+    _refreshSub = active.refreshed.listen((action) {
+      if (!mounted || client != active) return;
+      const lists = ['get_live_streams', 'get_vod_streams', 'get_series'];
+      const groups = [
+        'get_live_categories',
+        'get_vod_categories',
+        'get_series_categories',
+      ];
+      final list = lists.indexOf(action);
+      final group = groups.indexOf(action);
+      if (list >= 0) {
+        _fullCatalog.remove(XtreamKind.values[list]);
+        if (list == 1) _browse = null;
+        if (tab == list && catalog[list] != null) {
+          unawaited(loadItems(list, categoryId, quiet: true));
+        } else if (tab == list) {
+          setState(() {});
+        }
+      } else if (group >= 0 && categoriesLoaded[group]) {
+        unawaited(
+          active.categories(XtreamKind.values[group]).then((value) {
+            if (mounted && client == active) {
+              setState(() => categories[group] = value);
+            }
+          }, onError: (_) {}),
+        );
+      }
+    });
   }
 
   Future<void> openSection(int index) async {
@@ -321,14 +358,20 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
-  Future<void> loadItems(int index, String? selectedCategory) async {
+  Future<void> loadItems(
+    int index,
+    String? selectedCategory, {
+    bool quiet = false,
+  }) async {
     final active = client!;
     final version = ++requestVersion[index];
-    setState(() {
-      sectionLoading[index] = true;
-      sectionErrors[index] = null;
-      catalog[index] = null;
-    });
+    if (!quiet) {
+      setState(() {
+        sectionLoading[index] = true;
+        sectionErrors[index] = null;
+        catalog[index] = null;
+      });
+    }
     try {
       final items = await active.load(
         XtreamKind.values[index],
@@ -420,6 +463,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       previewReturn.onOffered = null;
     }
     _epgRows?.dispose();
+    unawaited(_refreshSub?.cancel());
     client?.close();
     sourceName.dispose();
     server.dispose();

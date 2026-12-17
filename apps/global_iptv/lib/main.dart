@@ -19,6 +19,7 @@ import 'core/profile_scope.dart';
 import 'core/profiles.dart';
 import 'core/reminders.dart';
 import 'core/watch_progress.dart';
+import 'core/catalog_cache.dart';
 import 'core/xtream.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
@@ -50,6 +51,8 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await initMiniWindow();
+  // Cópia local dos catálogos: as secções abrem logo e atualizam depois.
+  defaultCatalogCache = CatalogDiskCache();
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)

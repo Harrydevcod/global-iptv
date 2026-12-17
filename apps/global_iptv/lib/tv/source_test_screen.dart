@@ -81,6 +81,8 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
       setState(() => loadError = e.message);
       return;
     }
+    // Mede sempre o servidor, nunca a cópia local.
+    active.cache = null;
     final run = SourceDiagnostics(active, probe: widget.probe);
     setState(() {
       client = active;

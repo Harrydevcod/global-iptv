@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'catalog_cache.dart';
 import 'catchup.dart';
 import 'epg.dart';
 import 'vod_info.dart';
@@ -124,29 +126,130 @@ class XtreamClient {
   Future<dynamic> _get({
     String? action,
     Map<String, String> extra = const {},
+  }) => _api(action, extra, _identity);
+
+  static dynamic _identity(dynamic data) => data;
+
+  /// Cópia local dos catálogos (null = sempre ao servidor).
+  CatalogDiskCache? cache = defaultCatalogCache;
+
+  /// Recebe a medição de cada pedido ao `player_api.php` (diagnóstico).
+  /// Nunca inclui o endereço nem as credenciais.
+  void Function(RequestTiming timing)? onTiming;
+
+  final _refreshed = StreamController<String>.broadcast();
+  final _refreshing = <String>{};
+  final _savedAt = <String, DateTime>{};
+  bool _closed = false;
+
+  /// Ação (ex.: `get_vod_streams`) cuja cópia local mudou depois de uma
+  /// atualização em segundo plano: o ecrã deve pedir os dados de novo.
+  Stream<String> get refreshed => _refreshed.stream;
+
+  /// Quando a cópia usada por último para [kind] veio do servidor.
+  DateTime? updatedAt(XtreamKind kind) => _savedAt[_listAction(kind)];
+
+  static String _listAction(XtreamKind kind) => switch (kind) {
+    XtreamKind.live => 'get_live_streams',
+    XtreamKind.movie => 'get_vod_streams',
+    XtreamKind.series => 'get_series',
+  };
+
+  Uri _apiUri(String? action, Map<String, String> extra) => _uri(
+    ['player_api.php'],
+    {'username': username, 'password': password, 'action': ?action, ...extra},
+  );
+
+  /// Pede uma ação ao servidor, ou à cópia local se [cached] e existir
+  /// (atualizada em segundo plano quando tem mais de 15 minutos).
+  Future<T> _api<T>(
+    String? action,
+    Map<String, String> extra,
+    T Function(dynamic data) parse, {
+    bool cached = false,
+    bool refresh = false,
   }) async {
-    final uri = _uri(
-      ['player_api.php'],
-      {'username': username, 'password': password, 'action': ?action, ...extra},
-    );
-    final watch = Stopwatch()..start();
-    final bytes = await _download(uri);
-    final received = watch.elapsed;
-    try {
-      final decoded = jsonDecode(utf8.decode(bytes));
-      final listener = onTiming;
-      if (listener != null) {
-        listener(
-          RequestTiming(
-            action: action ?? 'conta',
-            server: _lastServer,
-            transfer: received - _lastServer,
-            decode: watch.elapsed - received,
-            bytes: bytes.length,
-          ),
-        );
+    final store = cached && action != null ? cache : null;
+    final key = store == null
+        ? null
+        : CatalogDiskCache.keyFor(accountKey, action!, extra);
+    if (store != null && key != null && !refresh) {
+      final copy = await store.read(key);
+      if (copy != null) {
+        try {
+          final value = await _parse(copy.bytes, parse);
+          _savedAt[action!] = copy.savedAt;
+          final age = DateTime.now().difference(copy.savedAt);
+          if (age > CatalogDiskCache.fresh) {
+            unawaited(_refresh(store, key, action, extra, copy.bytes));
+          }
+          return value;
+        } on XtreamException {
+          // Cópia estragada: segue para o servidor.
+        }
       }
-      return decoded;
+    }
+    final watch = Stopwatch()..start();
+    final (bytes, server) = await _downloadTimed(_apiUri(action, extra));
+    final received = watch.elapsed;
+    final value = await _parse(bytes, parse);
+    onTiming?.call(
+      RequestTiming(
+        action: action ?? 'conta',
+        server: server,
+        transfer: received - server,
+        decode: watch.elapsed - received,
+        bytes: bytes.length,
+      ),
+    );
+    if (store != null && key != null) {
+      await store.write(key, bytes);
+      _savedAt[action!] = DateTime.now();
+    }
+    return value;
+  }
+
+  Future<void> _refresh(
+    CatalogDiskCache store,
+    String key,
+    String action,
+    Map<String, String> extra,
+    Uint8List old,
+  ) async {
+    if (!_refreshing.add(key)) return;
+    try {
+      final (bytes, _) = await _downloadTimed(_apiUri(action, extra));
+      jsonDecode(utf8.decode(bytes)); // Só guarda respostas válidas.
+      if (_closed) return;
+      await store.write(key, bytes);
+      _savedAt[action] = DateTime.now();
+      if (!_sameBytes(old, bytes) && !_closed) _refreshed.add(action);
+    } catch (_) {
+      // Sem rede: fica a cópia que já havia.
+    } finally {
+      _refreshing.remove(key);
+    }
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Lê o JSON (e monta as listas) fora do ecrã principal quando é grande.
+  static Future<T> _parse<T>(
+    Uint8List bytes,
+    T Function(dynamic data) parse,
+  ) async {
+    T work() => parse(jsonDecode(utf8.decode(bytes)));
+    try {
+      if (bytes.length > 256 * 1024) return await Isolate.run(work);
+      return work();
+    } on XtreamException {
+      rethrow;
     } catch (_) {
       throw const XtreamException(
         'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
@@ -154,18 +257,16 @@ class XtreamClient {
     }
   }
 
-  /// Recebe a medição de cada pedido ao `player_api.php` (diagnóstico).
-  /// Nunca inclui o endereço nem as credenciais.
-  void Function(RequestTiming timing)? onTiming;
-  Duration _lastServer = Duration.zero;
+  Future<Uint8List> _download(Uri uri) async => (await _downloadTimed(uri)).$1;
 
-  Future<Uint8List> _download(Uri uri) async {
+  /// Corpo da resposta e o tempo até chegarem os cabeçalhos.
+  Future<(Uint8List, Duration)> _downloadTimed(Uri uri) async {
     try {
       final watch = Stopwatch()..start();
       final request = await _http.getUrl(uri).timeout(_timeout);
       request.followRedirects = false;
       final response = await request.close().timeout(_timeout);
-      _lastServer = watch.elapsed;
+      final server = watch.elapsed;
       if (response.statusCode != 200) {
         throw const XtreamException('O servidor não aceitou o pedido.');
       }
@@ -180,7 +281,7 @@ class XtreamClient {
         }
         bytes.add(chunk);
       }
-      return bytes.takeBytes();
+      return (bytes.takeBytes(), server);
     } on XtreamException {
       rethrow;
     } catch (_) {
@@ -252,16 +353,20 @@ class XtreamClient {
   /// Identifica o servidor e a conta sem a palavra-passe (chave de cache).
   String get accountKey => '${base.host}:${base.port}|$username';
 
-  Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) async {
-    final action = switch (kind) {
-      XtreamKind.live => 'get_live_streams',
-      XtreamKind.movie => 'get_vod_streams',
-      XtreamKind.series => 'get_series',
-    };
-    final data = await _get(
-      action: action,
-      extra: {'category_id': ?categoryId},
-    );
+  /// Lista de uma categoria (ou o catálogo todo). Usa a cópia local quando
+  /// existe e atualiza-a em segundo plano (ver [refreshed]).
+  Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) => _api(
+    _listAction(kind),
+    {'category_id': ?categoryId},
+    _itemsParser(kind),
+    cached: true,
+  );
+
+  // Criado num contexto estático para poder correr noutro isolate.
+  static List<XtreamItem> Function(dynamic) _itemsParser(XtreamKind kind) =>
+      (data) => _parseItems(data, kind);
+
+  static List<XtreamItem> _parseItems(dynamic data, XtreamKind kind) {
     if (data is! List) {
       throw const XtreamException('O catálogo recebido é inválido.');
     }
@@ -307,7 +412,10 @@ class XtreamClient {
       XtreamKind.movie => 'get_vod_categories',
       XtreamKind.series => 'get_series_categories',
     };
-    final data = await _get(action: action);
+    return _api(action, const {}, _parseCategories, cached: true);
+  }
+
+  static List<XtreamCategory> _parseCategories(dynamic data) {
     if (data is! List) throw const XtreamException('Categorias indisponíveis.');
     final seen = <String>{};
     return List.unmodifiable(
@@ -332,19 +440,25 @@ class XtreamClient {
   Future<VodInfo> vodInfo(XtreamItem item) async {
     if (!_validId(item.id)) throw const XtreamException('Conteúdo inválido.');
     final series = item.kind == XtreamKind.series;
-    final data = await _get(
-      action: series ? 'get_series_info' : 'get_vod_info',
-      extra: {series ? 'series_id' : 'vod_id': item.id},
+    return _api(
+      series ? 'get_series_info' : 'get_vod_info',
+      {series ? 'series_id' : 'vod_id': item.id},
+      VodInfo.fromJson,
+      cached: true,
     );
-    return VodInfo.fromJson(data);
   }
 
   Future<Map<String, List<XtreamItem>>> episodes(String seriesId) async {
     if (!_validId(seriesId)) throw const XtreamException('Série inválida.');
-    final data = await _get(
-      action: 'get_series_info',
-      extra: {'series_id': seriesId},
+    return _api(
+      'get_series_info',
+      {'series_id': seriesId},
+      _parseEpisodes,
+      cached: true,
     );
+  }
+
+  static Map<String, List<XtreamItem>> _parseEpisodes(dynamic data) {
     final groups = data is Map ? data['episodes'] : null;
     if (groups is! Map) {
       throw const XtreamException('Os episódios recebidos são inválidos.');
@@ -386,8 +500,16 @@ class XtreamClient {
     return _uri([directory, username, password, '${item.id}.$ext']);
   }
 
-  void close() => _http.close(force: true);
+  void close() {
+    _closed = true;
+    unawaited(_refreshed.close());
+    _http.close(force: true);
+  }
 }
+
+/// Cópia local usada pelos clientes novos (a app liga-a no arranque; nos
+/// testes fica desligada).
+CatalogDiskCache? defaultCatalogCache;
 
 /// Ligações simultâneas da última conta Xtream que entrou
 /// (user_info.max_connections). Null = desconhecido. Usado no multiview.
