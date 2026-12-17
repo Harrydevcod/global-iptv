@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../subtitles/subtitle_file.dart';
+
 /// Proporção da imagem escolhida pelo cliente (guardada por canal).
 enum AspectMode {
   fit('Ajustar', BoxFit.contain, null),
@@ -35,7 +37,19 @@ class PlayerOptionsPanel extends StatelessWidget {
     required this.onClose,
     this.isFavorite,
     this.onFavorite,
+    this.onImportSubtitle,
+    this.onSearchSubtitle,
+    this.subtitleDelay = 0,
+    this.onSubtitleDelay,
   });
+
+  /// "Importar ficheiro…" (.srt/.vtt) e "Procurar online…".
+  final VoidCallback? onImportSubtitle;
+  final VoidCallback? onSearchSubtitle;
+
+  /// Atraso da legenda em segundos (positivo = aparece mais tarde).
+  final double subtitleDelay;
+  final ValueChanged<double>? onSubtitleDelay;
 
   /// Nomes das faixas de áudio da emissão e a escolhida (-1 = automática).
   final List<String> audio;
@@ -102,6 +116,49 @@ class PlayerOptionsPanel extends StatelessWidget {
       option('Desligadas', subtitleSelected < 0, () => onSubtitle(-1)),
       for (var i = 0; i < subtitles.length; i++)
         option(subtitles[i], i == subtitleSelected, () => onSubtitle(i)),
+      if (onImportSubtitle != null)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.file_open_outlined, size: 20),
+          title: const Text('Importar ficheiro (.srt, .vtt)'),
+          onTap: onImportSubtitle,
+        ),
+      if (onSearchSubtitle != null)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.travel_explore, size: 20),
+          title: const Text('Procurar legendas online'),
+          onTap: onSearchSubtitle,
+        ),
+      if (subtitleSelected >= 0 && onSubtitleDelay != null) ...[
+        header('Sincronizar legenda'),
+        note(formatDelay(subtitleDelay)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (final step in const [-0.5, -0.1, 0.1, 0.5])
+                OutlinedButton(
+                  onPressed: () => onSubtitleDelay!(
+                    ((subtitleDelay + step) * 10).round() / 10,
+                  ),
+                  child: Text(
+                    '${step > 0 ? '+' : '−'}'
+                    '${step.abs().toStringAsFixed(1).replaceAll('.', ',')} s',
+                  ),
+                ),
+              if (subtitleDelay != 0)
+                TextButton(
+                  onPressed: () => onSubtitleDelay!(0),
+                  child: const Text('Repor'),
+                ),
+            ],
+          ),
+        ),
+        note('− se a legenda vem atrasada, + se vem adiantada.'),
+      ],
       header('Proporção'),
       for (final mode in AspectMode.values)
         option(mode.label, mode == aspect, () => onAspect(mode)),

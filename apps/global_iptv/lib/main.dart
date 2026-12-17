@@ -14,6 +14,8 @@ import 'core/m3u.dart';
 import 'core/reminders.dart';
 import 'core/watch_progress.dart';
 import 'core/xtream.dart';
+import 'subtitles/subtitle_file.dart';
+import 'subtitles/subtitle_import.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/home_widgets.dart';
@@ -630,6 +632,46 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? numberTimer;
   bool showOptions = false;
 
+  /// Atraso da legenda em segundos (mpv `sub-delay`).
+  double subDelay = 0;
+
+  void setSubDelay(double seconds) {
+    setState(() => subDelay = seconds);
+    final native = player.platform;
+    if (native is NativePlayer) {
+      unawaited(native.setProperty('sub-delay', seconds.toStringAsFixed(1)));
+    }
+  }
+
+  void notify(String text) => ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(text)));
+
+  /// Carrega uma legenda externa (ficheiro, online ou traduzida) e mostra-a.
+  Future<void> loadSubtitle(SubtitleDocument doc) async {
+    await player.setSubtitleTrack(
+      SubtitleTrack.data(
+        doc.toSrt(),
+        title: doc.label,
+        language: doc.language.isEmpty ? null : doc.language,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    notify('Legenda "${doc.label}" carregada (${doc.cues.length} falas).');
+  }
+
+  Future<void> importSubtitle() async {
+    try {
+      final doc = await pickSubtitleFile();
+      if (doc != null) await loadSubtitle(doc);
+    } on FormatException catch (e) {
+      notify(e.message);
+    } catch (_) {
+      notify('Não foi possível abrir o ficheiro.');
+    }
+  }
+
   // --- Filmes e séries: continuar a ver e próximo episódio ---
   late int episode = widget.episodeIndex;
   DateTime lastSave = DateTime.fromMillisecondsSinceEpoch(0);
@@ -857,7 +899,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         for (var i = 0; i < subtitles.length; i++)
           trackLabel(subtitles[i].title, subtitles[i].language, i),
       ],
-      subtitleSelected: subtitles.indexWhere((t) => t.id == track.subtitle.id),
+      // Legendas externas aparecem na lista do mpv com o seu nome.
+      subtitleSelected: track.subtitle.data || track.subtitle.uri
+          ? subtitles.lastIndexWhere((t) => t.title == track.subtitle.title)
+          : subtitles.indexWhere((t) => t.id == track.subtitle.id),
+      onImportSubtitle: importSubtitle,
+      subtitleDelay: subDelay,
+      onSubtitleDelay: setSubDelay,
       onSubtitle: (i) async {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
