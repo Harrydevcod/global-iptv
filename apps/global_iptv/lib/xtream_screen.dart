@@ -16,6 +16,7 @@ import 'tv/epg_rows.dart';
 import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
 import 'tv/pin_dialog.dart';
+import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
@@ -170,6 +171,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     loadLibrary();
     loadProgress();
     parental.load().then((_) => mounted ? setState(() {}) : null);
+    catalogViewPrefs.load().then((_) => mounted ? setState(() {}) : null);
   }
 
   Future<void> restoreSources() async {
@@ -704,6 +706,27 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     },
                   ),
                 ),
+                if (currentTab != 0)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.grid_view),
+                        label: Text('Mosaico'),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.view_list),
+                        label: Text('Lista'),
+                      ),
+                    ],
+                    selected: {catalogViewPrefs.mosaic},
+                    onSelectionChanged: (value) async {
+                      await catalogViewPrefs.setMosaic(value.first);
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 OutlinedButton.icon(
                   onPressed: () async {
                     await Navigator.push(
@@ -807,6 +830,15 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           : 'Não há conteúdos para mostrar.',
                     ),
                   )
+                : currentTab != 0 && catalogViewPrefs.mosaic
+                ? PosterGrid(
+                    key: ValueKey('mosaic-$currentTab'),
+                    count: visible.length,
+                    titleOf: (i) => visible[i].name,
+                    imageOf: (i) => visible[i].cover,
+                    ratingOf: (i) => visible[i].rating,
+                    onOpen: (i) => openItem(visible[i], visible),
+                  )
                 : ListView.builder(
                     itemCount: visible.length,
                     itemBuilder: (context, index) {
@@ -828,23 +860,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                         trailing: currentTab == 0 && entryOf(item) != null
                             ? favoriteButton(entryOf(item)!)
                             : const Icon(Icons.chevron_right),
-                        onTap: () {
-                          if (item.kind == XtreamKind.series) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => EpisodesScreen(
-                                  client: client!,
-                                  series: item,
-                                  onPlay: widget.onPlay,
-                                  onPlayEpisodes: widget.onPlayEpisodes,
-                                ),
-                              ),
-                            );
-                          } else {
-                            play(item, visible);
-                          }
-                        },
+                        onTap: () => openItem(item, visible),
                       );
                     },
                   ),
@@ -855,6 +871,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   final guides = GuideRepository();
+
+  void openItem(XtreamItem item, List<XtreamItem> visible) {
+    if (item.kind == XtreamKind.series) {
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => EpisodesScreen(
+            client: client!,
+            series: item,
+            onPlay: widget.onPlay,
+            onPlayEpisodes: widget.onPlayEpisodes,
+          ),
+        ),
+      );
+    } else {
+      play(item, visible);
+    }
+  }
 
   WatchProgress get progress => widget.progress ?? watchProgress;
   ParentalControl get parental => widget.parental ?? parentalControl;

@@ -17,6 +17,8 @@ class XtreamItem {
     this.categoryId = '',
     this.epgChannelId = '',
     this.archiveDays = 0,
+    this.cover = '',
+    this.rating = '',
   });
   final String id;
   final String name;
@@ -29,6 +31,12 @@ class XtreamItem {
 
   /// Dias de arquivo para "Ver de novo" (0 = o servidor não guarda).
   final int archiveDays;
+
+  /// Capa (filmes: stream_icon; séries: cover) ou logótipo do canal.
+  final String cover;
+
+  /// Classificação do painel (ex.: "7.4"), vazia se não vier.
+  final String rating;
 }
 
 class XtreamCategory {
@@ -254,6 +262,14 @@ class XtreamClient {
               categoryId: row['category_id']?.toString() ?? '',
               epgChannelId: row['epg_channel_id']?.toString().trim() ?? '',
               archiveDays: kind == XtreamKind.live ? archiveDaysOf(row) : 0,
+              cover:
+                  (kind == XtreamKind.series
+                          ? row['cover']
+                          : row['stream_icon'])
+                      ?.toString()
+                      .trim() ??
+                  '',
+              rating: row['rating']?.toString().trim() ?? '',
             );
           })
           .where((item) => _validId(item.id) && item.name.isNotEmpty),
