@@ -4,6 +4,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -82,6 +83,10 @@ class GlobalIptv extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
     debugShowCheckedModeBanner: false,
+    // PC: arrastar com o rato também desliza listas e filas.
+    scrollBehavior: const MaterialScrollBehavior().copyWith(
+      dragDevices: PointerDeviceKind.values.toSet(),
+    ),
     theme: tvTheme(
       ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: const Color(0xff090e1c),
@@ -1200,6 +1205,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
   }
 
+  void showHint(String text) {
+    seekHintTimer?.cancel();
+    setState(() => seekHint = text);
+    seekHintTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => seekHint = null);
+    });
+  }
+
+  /// Roda do rato: volume; com Ctrl troca de canal (direto) ou salta 10 s
+  /// (filmes e séries).
+  void onWheel(double dy, bool ctrl) {
+    final up = dy < 0;
+    if (ctrl) {
+      if (widget.live) {
+        if (hasChannels) switchChannel(up ? -1 : 1);
+      } else {
+        seekBy(Duration(seconds: up ? 10 : -10));
+      }
+      return;
+    }
+    final volume = (player.state.volume + (up ? 5 : -5)).clamp(0.0, 100.0);
+    unawaited(player.setVolume(volume));
+    showHint(volume == 0 ? 'Sem som' : 'Volume %');
+  }
+
   void openOptions() => setState(() {
     showOptions = true;
     showBanner = false;
@@ -1632,6 +1662,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onSwipe: onTouchSwipe,
               onLongPress: showOptions ? null : openOptions,
               onSecondaryClick: showOptions ? closeOptions : openOptions,
+              onWheel: showOptions ? null : onWheel,
               child: Center(
                 child: Video(
                   controller: controller,

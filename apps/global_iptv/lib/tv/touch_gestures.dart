@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 
 /// Direção de um deslize no ecrã do leitor (telemóvel/tablet).
 enum SwipeDirection { up, down, left, right }
@@ -38,7 +39,11 @@ class PlayerGestures extends StatefulWidget {
     this.onSwipe,
     this.onLongPress,
     this.onSecondaryClick,
+    this.onWheel,
   });
+
+  /// Roda do rato (PC): [dy] < 0 é rodar para cima; [ctrl] com Ctrl.
+  final void Function(double dy, bool ctrl)? onWheel;
 
   /// Clique direito do rato (PC): abre as opções.
   final VoidCallback? onSecondaryClick;
@@ -77,6 +82,15 @@ class _PlayerGesturesState extends State<PlayerGestures> {
 
   @override
   Widget build(BuildContext context) => Listener(
+    onPointerSignal: (event) {
+      final wheel = widget.onWheel;
+      if (wheel == null || event is! PointerScrollEvent) return;
+      // Fica com o evento (não chega a listas por baixo).
+      GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+        final dy = (e as PointerScrollEvent).scrollDelta.dy;
+        if (dy != 0) wheel(dy, HardwareKeyboard.instance.isControlPressed);
+      });
+    },
     // Listener (e não GestureDetector): os controlos do vídeo no PC não
     // ficam com o clique direito.
     onPointerDown: (event) {
