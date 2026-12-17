@@ -18,6 +18,7 @@ import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
+import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'tv/zap_stats.dart';
@@ -461,7 +462,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late int episode = widget.episodeIndex;
   DateTime lastSave = DateTime.fromMillisecondsSinceEpoch(0);
   Duration? resumedAt;
-  Timer? resumedTimer, nextTimer;
+  Timer? resumedTimer, nextTimer, seekHintTimer;
+  String? seekHint;
   int? nextCountdown;
 
   bool get hasNextEpisode =>
@@ -599,6 +601,52 @@ class _PlayerScreenState extends State<PlayerScreen> {
     for (final t in player.state.tracks.subtitle)
       if (_realTrack(t.id)) t,
   ];
+
+  /// Toque simples: em direto mostra o mini-guia; em VOD pausa/retoma.
+  void onTouchTap() {
+    if (widget.live) {
+      setState(() => flashBanner(const Duration(seconds: 5)));
+    } else {
+      unawaited(player.playOrPause());
+    }
+  }
+
+  /// Toque duplo: em VOD salta 10 s (lado direito avança, esquerdo recua);
+  /// em direto pausa/retoma.
+  void onTouchDoubleTap(bool rightSide) {
+    if (widget.live) {
+      unawaited(player.playOrPause());
+      return;
+    }
+    seekBy(Duration(seconds: rightSide ? 10 : -10));
+  }
+
+  /// Deslize: cima/baixo troca de canal; esquerda/direita salta 10 s em VOD.
+  void onTouchSwipe(SwipeDirection direction) {
+    switch (direction) {
+      case SwipeDirection.up:
+        if (hasChannels) switchChannel(1);
+      case SwipeDirection.down:
+        if (hasChannels) switchChannel(-1);
+      case SwipeDirection.left:
+        if (!widget.live) seekBy(const Duration(seconds: -10));
+      case SwipeDirection.right:
+        if (!widget.live) seekBy(const Duration(seconds: 10));
+    }
+  }
+
+  void seekBy(Duration step) {
+    final duration = player.state.duration;
+    var target = player.state.position + step;
+    if (target < Duration.zero) target = Duration.zero;
+    if (duration > Duration.zero && target > duration) target = duration;
+    unawaited(player.seek(target));
+    seekHintTimer?.cancel();
+    setState(() => seekHint = step.isNegative ? '−10 s' : '+10 s');
+    seekHintTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => seekHint = null);
+    });
+  }
 
   void openOptions() => setState(() {
     showOptions = true;
@@ -887,6 +935,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     numberTimer?.cancel();
     resumedTimer?.cancel();
     nextTimer?.cancel();
+    seekHintTimer?.cancel();
     saveProgress(force: true);
     keysFocus.dispose();
     for (final subscription in subscriptions) {
@@ -955,11 +1004,39 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onLeave: () => unawaited(Navigator.of(context).maybePop()),
             )
           else
-            Center(
-              child: Video(
-                controller: controller,
-                fit: aspect.boxFit,
-                aspectRatio: aspect.ratio,
+            PlayerGestures(
+              onTap: onTouchTap,
+              onDoubleTap: onTouchDoubleTap,
+              onSwipe: onTouchSwipe,
+              onLongPress: showOptions ? null : openOptions,
+              child: Center(
+                child: Video(
+                  controller: controller,
+                  fit: aspect.boxFit,
+                  aspectRatio: aspect.ratio,
+                ),
+              ),
+            ),
+          if (seekHint != null && !failed)
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xdd090e1c),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  child: Text(
+                    seekHint!,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ),
           // Indicador de pausa visível de longe quando se usa o comando.
