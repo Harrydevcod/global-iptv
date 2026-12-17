@@ -29,18 +29,34 @@ const _xml = '''<?xml version="1.0" encoding="UTF-8"?>
 </programme>
 </tv>''';
 
+/// Guia à volta da hora atual (o teste da cache usa o relógio real).
+String _xmlAroundNow() {
+  String at(Duration d) {
+    final t = DateTime.now().toUtc().add(d);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${t.year}${two(t.month)}${two(t.day)}${two(t.hour)}'
+        '${two(t.minute)}00 +0000';
+  }
+
+  return '<?xml version="1.0" encoding="UTF-8"?><tv>'
+      '<programme start="${at(Duration.zero)}" stop="${at(const Duration(hours: 1))}" channel="rtc.cv"><title>A</title></programme>'
+      '<programme start="${at(const Duration(hours: 1))}" stop="${at(const Duration(hours: 2))}" channel="rtc.cv"><title>B</title></programme>'
+      '</tv>';
+}
+
 class _Client extends XtreamClient {
-  _Client()
+  _Client({this.aroundNow = false})
     : super(
         server: 'http://tv.example.invalid:8080',
         username: 'u',
         password: 'p',
       );
+  final bool aroundNow;
   int downloads = 0;
   @override
   Future<String> xmltv() async {
     downloads++;
-    return _xml;
+    return aroundNow ? _xmlAroundNow() : _xml;
   }
 }
 
@@ -88,7 +104,7 @@ void main() {
       clock: () => now,
       parse: _syncParse,
     );
-    final client = _Client();
+    final client = _Client(aroundNow: true);
     expect((await repo.load(client, {'rtc.cv'}))['rtc.cv'], hasLength(2));
     await repo.load(client, {'rtc.cv'});
     expect(client.downloads, 1);

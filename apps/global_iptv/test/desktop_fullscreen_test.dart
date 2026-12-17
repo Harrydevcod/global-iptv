@@ -8,9 +8,19 @@ class FakeWindow extends FullScreenBackend {
   Future<bool> isFullScreen() async => full;
   @override
   Future<void> setFullScreen(bool value) async {
+    // Como no Windows: maximizada não fica em ecrã inteiro completo.
+    expect(maximized && value, isFalse, reason: 'tirar o maximizar antes');
     full = value;
     changes++;
   }
+
+  bool maximized = false;
+  @override
+  Future<bool> isMaximized() async => maximized;
+  @override
+  Future<void> unmaximize() async => maximized = false;
+  @override
+  Future<void> maximize() async => maximized = true;
 }
 
 void main() {
@@ -61,4 +71,18 @@ void main() {
     await fs.toggle();
     expect(w.changes, 0);
   });
+
+  test(
+    'janela maximizada: sai do maximizar, ecrã inteiro e volta maximizada',
+    () async {
+      final w = FakeWindow()..maximized = true;
+      final fs = DesktopFullScreen(enabled: true, backend: w);
+      await fs.hold();
+      expect(w.full, isTrue);
+      expect(w.maximized, isFalse);
+      await fs.release();
+      expect(w.full, isFalse);
+      expect(w.maximized, isTrue);
+    },
+  );
 }
