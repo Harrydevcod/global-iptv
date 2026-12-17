@@ -33,8 +33,20 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Versão
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([\d.]+)').Matches[0].Groups[1].Value
+          "name=$v" >> $env:GITHUB_OUTPUT
+
       - name: Build Windows
-        run: flutter build windows --release --build-number=${{ github.run_number }}
+        run: >
+          flutter build windows --release
+          --build-name=${{ steps.ver.outputs.name }}
+          --build-number=${{ github.run_number }}
+          --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }}
+          --dart-define=GLOBAL_BUILD=${{ github.run_number }}
 
       # Runtime do Visual C++ ao lado do exe: a app abre em PCs que não o
       # têm instalado (distribuição "app-local" permitida pela Microsoft).
@@ -58,7 +70,8 @@ jobs:
 
       - name: Criar instalador
         run: |
-          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([\d.]+)').Matches[0].Groups[1].Value
+          # Ex.: 0.9.0.61 (versão + compilação) no instalador e no nome.
+          $version = '${{ steps.ver.outputs.name }}.${{ github.run_number }}'
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
           if (-not $iscc) { $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' }
           & $iscc "/DAppVersion=$version" windows\installer\global_iptv.iss
@@ -67,6 +80,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: global-iptv-windows-setup-${{ github.run_number }}
+          name: global-iptv-windows-setup-${{ steps.ver.outputs.name }}-${{ github.run_number }}
           path: apps/global_iptv/build/installer/*.exe
           retention-days: 30

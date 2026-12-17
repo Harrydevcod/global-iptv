@@ -41,13 +41,22 @@ jobs:
 
       # Um APK por arquitetura: arm64 (telemóveis e boxes recentes) e
       # armeabi-v7a (muitas boxes Android TV baratas são 32 bits).
+      # Versão do pubspec (ex.: 0.9.0) + n.º da compilação: o Android só
+      # instala uma atualização por cima se o versionCode subir.
+      - name: Versão
+        id: ver
+        run: echo "name=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([0-9.]+).*/\1/')" >> "$GITHUB_OUTPUT"
+
       - name: Build APK
         run: >
           flutter build apk --release --split-per-abi
+          --build-name=${{ steps.ver.outputs.name }}
           --build-number=${{ github.run_number }}
+          --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }}
+          --dart-define=GLOBAL_BUILD=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: global-iptv-apk-${{ github.run_number }}
+          name: global-iptv-apk-${{ steps.ver.outputs.name }}-${{ github.run_number }}
           path: apps/global_iptv/build/app/outputs/flutter-apk/*.apk
           retention-days: 30

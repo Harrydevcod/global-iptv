@@ -19,7 +19,17 @@ import 'pin_dialog.dart';
 import 'poster_grid.dart';
 import 'source_test_screen.dart';
 
-const appVersion = '0.1.0';
+/// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
+const appVersion = String.fromEnvironment(
+  'GLOBAL_VERSION',
+  defaultValue: '0.9.0',
+);
+
+/// N.º da compilação no GitHub Actions (vazio em compilações locais).
+const appBuild = String.fromEnvironment('GLOBAL_BUILD');
+
+String get appVersionLabel =>
+    appBuild.isEmpty ? appVersion : '$appVersion (compilação $appBuild)';
 
 /// Definições comuns: perfis, contas, aparência, legendas, controlo
 /// parental e sobre.
@@ -615,11 +625,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ]),
                     section('Sobre', [
-                      const ListTile(
-                        leading: Icon(Icons.info_outline),
-                        title: Text('GLOBAL IPTV'),
+                      ListTile(
+                        leading: const Icon(Icons.info_outline),
+                        title: const Text('GLOBAL IPTV'),
                         subtitle: Text(
-                          'Versão $appVersion · Leitor para Android TV, '
+                          'Versão $appVersionLabel · Leitor para Android TV, '
                           'telemóvel e PC',
                         ),
                       ),
