@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'core/backup_sources.dart';
 import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
@@ -512,6 +513,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     openCurrent();
   }
 
+  /// A tocar a partir da fonte de reserva do operador.
+  bool onBackup = false;
+
+  Uri get playingUrl =>
+      (onBackup ? backupSources.backupFor(current) : null) ?? current.url;
+
   /// Mede pedido de canal → imagem a correr (diagnóstico de zapping).
   Stopwatch? zapWatch;
 
@@ -719,6 +726,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     if (!widget.live) {
       subscriptions.add(player.stream.position.listen((_) => saveProgress()));
+    } else {
+      unawaited(loadBackupSources());
     }
     startZap();
     if (widget.live) {
@@ -745,7 +754,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     }
     unawaited(
-      player.open(Media(current.url.toString(), start: resume)).catchError((
+      player.open(Media(playingUrl.toString(), start: resume)).catchError((
         Object _,
       ) {
         if (mine == generation) onDrop();
@@ -762,6 +771,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     if (retryTimer?.isActive ?? false) return;
+    // Fonte de reserva: após 2 tentativas falhadas na fonte principal, se o
+    // operador publicou um URL alternativo, passa para ele antes do erro.
+    if (!onBackup && attempts >= 2) {
+      final backup = backupSources.backupFor(current);
+      if (backup != null) {
+        setState(() {
+          onBackup = true;
+          attempts = 0;
+          reconnecting = true;
+        });
+        openCurrent();
+        return;
+      }
+    }
     final delay = policy.delayFor(attempts + 1);
     if (delay == null) {
       setState(() {
@@ -783,6 +806,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void retry() {
     retryTimer?.cancel();
     setState(() {
+      onBackup = false; // "Tentar outra vez" volta à fonte principal.
       failed = false;
       reconnecting = false;
       attempts = 0;
@@ -817,6 +841,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       previousIndex = index;
       index = target;
       current = widget.channels[index];
+      onBackup = false;
       failed = false;
       reconnecting = false;
       attempts = 0;
@@ -947,6 +972,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   title: current.title,
                   programs: programs,
                   now: DateTime.now(),
+                ),
+              ),
+            ),
+          if (onBackup && !failed)
+            const Positioned(
+              right: 24,
+              bottom: 32,
+              child: IgnorePointer(
+                child: Chip(
+                  avatar: Icon(Icons.swap_horiz, size: 18),
+                  label: Text('Fonte de reserva'),
                 ),
               ),
             ),
