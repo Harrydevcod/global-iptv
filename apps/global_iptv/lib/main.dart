@@ -1238,9 +1238,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       subtitleSelected: track.subtitle.data || track.subtitle.uri
           ? subtitles.lastIndexWhere((t) => t.title == track.subtitle.title)
           : subtitles.indexWhere((t) => t.id == track.subtitle.id),
-      onImportSubtitle: importSubtitle,
-      onSearchSubtitle: searchSubtitle,
-      onTranslateSubtitle: lastSubtitle == null ? null : translateSubtitle,
+      // Legendas externas só fazem sentido em filmes e séries.
+      onImportSubtitle: widget.live ? null : importSubtitle,
+      onSearchSubtitle: widget.live ? null : searchSubtitle,
+      onTranslateSubtitle: widget.live || lastSubtitle == null
+          ? null
+          : translateSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
       onOtherMonitor: widget.live && hasChannels && MiniWindow.isDesktopWindow
