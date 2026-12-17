@@ -27,6 +27,7 @@ import 'tv/movie_browse.dart';
 import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
+import 'tv/tv_navigation.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -530,13 +531,18 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: client == null ? const {} : searchShortcuts(openSearch),
+    child: scaffold(),
+  );
+
+  Widget scaffold() => Scaffold(
     appBar: AppBar(
       title: Text(client == null ? 'Fontes Xtream' : catalogName),
       actions: [
         if (client != null)
           IconButton(
-            tooltip: 'Pesquisar canais, filmes e séries',
+            tooltip: 'Pesquisar canais, filmes e séries (Ctrl+F)',
             icon: const Icon(Icons.search),
             onPressed: openSearch,
           ),

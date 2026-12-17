@@ -44,6 +44,9 @@ class _SearchScreenState extends State<SearchScreen> {
   String query = '';
   Timer? debounce;
 
+  /// 1.º resultado: OK/Enter no teclado do ecrã salta para ele.
+  final firstResult = FocusNode(debugLabel: 'primeiro-resultado');
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +65,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     debounce?.cancel();
+    firstResult.dispose();
     super.dispose();
   }
 
@@ -70,6 +74,27 @@ class _SearchScreenState extends State<SearchScreen> {
     debounce = Timer(const Duration(milliseconds: 300), () {
       if (mounted) setState(() => query = value);
     });
+  }
+
+  void submit(String value) {
+    debounce?.cancel();
+    setState(() => query = value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && firstResult.context != null) firstResult.requestFocus();
+    });
+  }
+
+  /// "Canais ✓ · Filmes a carregar…" enquanto falta algum catálogo.
+  String? loadingStatus() {
+    if (catalogs.length + failed.length == 3) return null;
+    return [
+      for (final kind in XtreamKind.values)
+        catalogs.containsKey(kind)
+            ? '${labels[kind]} ✓'
+            : failed.contains(kind)
+            ? '${labels[kind]} indisponível'
+            : '${labels[kind]} a carregar…',
+    ].join(' · ');
   }
 
   @override
@@ -113,8 +138,9 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         )
         ..addAll([
-          for (final item in results)
+          for (final (i, item) in results.indexed)
             ListTile(
+              focusNode: total == results.length && i == 0 ? firstResult : null,
               leading: ChannelLogo(url: item.cover, fallback: icons[kind]!),
               title: Text(item.name),
               onTap: () => widget.onOpen(context, item, results),
@@ -131,19 +157,36 @@ class _SearchScreenState extends State<SearchScreen> {
             TextField(
               autofocus: true,
               onChanged: onChanged,
-              onSubmitted: (value) => setState(() => query = value),
+              onSubmitted: submit,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'Canal, filme ou série',
                 border: OutlineInputBorder(),
               ),
             ),
+            if (loadingStatus() case final status?)
+              Padding(
+                key: const ValueKey('pesquisa-a-carregar'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(status)),
+                  ],
+                ),
+              ),
             const SizedBox(height: 12),
             Expanded(
               child: !searching
                   ? const Center(
                       child: Text(
-                        'Escreva parte do nome. Os acentos não contam.',
+                        'Escreva parte do nome. Os acentos não contam.\n'
+                        'Com o comando: OK no teclado salta para os resultados.',
+                        textAlign: TextAlign.center,
                       ),
                     )
                   : total == 0 && everythingLoaded

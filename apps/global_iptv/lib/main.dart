@@ -716,6 +716,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final visible = entries
         .where((entry) => entry.title.toLowerCase().contains(query))
         .toList(growable: false);
+    return CallbackShortcuts(
+      bindings: searchShortcuts(() => onNav(HomeNav.search)),
+      child: homeScaffold(visible),
+    );
+  }
+
+  Widget homeScaffold(List<PlaylistEntry> visible) {
     return Scaffold(
       floatingActionButton: ListenableBuilder(
         listenable: homeScroll,

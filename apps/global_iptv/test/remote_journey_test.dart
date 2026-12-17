@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/m3u.dart';
 import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/core/xtream.dart';
+import 'package:global_iptv/tv/search_screen.dart';
 import 'package:global_iptv/tv/tv_navigation.dart';
 import 'package:global_iptv/xtream_screen.dart';
 
@@ -161,5 +162,47 @@ void main() {
     }
     expect(channels?.map((c) => c.title), contains('TCV'));
     expect(channels![start!].title, 'TCV');
+  });
+
+  testWidgets('Ctrl+F e o botão de pesquisa do comando abrem a pesquisa', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => TvNavigation(child: child!),
+        home: XtreamScreen(
+          onPlay: (_, _, _) {},
+          onPlayLive: (_, _, _, _) {},
+          parental: ParentalControl(),
+          previewVideoBuilder: (_) => const ColoredBox(color: Colors.blue),
+          clientFactory: (_, _, _) => _Client(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'https://x.invalid');
+    await tester.enterText(find.byType(TextField).at(2), 'u');
+    await tester.enterText(find.byType(TextField).at(3), 'p');
+    await tester.tap(find.text('Ligar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TV em direto'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Botão de pesquisa do comando Android (KEYCODE_SEARCH).
+    await tester.sendKeyEvent(LogicalKeyboardKey.browserSearch);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
   });
 }

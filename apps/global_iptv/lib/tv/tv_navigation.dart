@@ -30,6 +30,16 @@ class TvNavigation extends StatelessWidget {
       Shortcuts(shortcuts: shortcuts, child: child);
 }
 
+/// Teclas que abrem a pesquisa em qualquer ecrã de catálogo: botão de
+/// pesquisa do comando (no Android chega como browserSearch), Ctrl+F e F3
+/// no PC.
+Map<ShortcutActivator, VoidCallback> searchShortcuts(VoidCallback open) => {
+  const SingleActivator(LogicalKeyboardKey.find): open,
+  const SingleActivator(LogicalKeyboardKey.browserSearch): open,
+  const SingleActivator(LogicalKeyboardKey.keyF, control: true): open,
+  const SingleActivator(LogicalKeyboardKey.f3): open,
+};
+
 WidgetStateProperty<BorderSide?> _focusSide(BorderSide? normal) =>
     WidgetStateProperty.resolveWith(
       (states) => states.contains(WidgetState.focused)
