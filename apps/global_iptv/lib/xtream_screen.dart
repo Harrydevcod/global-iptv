@@ -19,6 +19,7 @@ import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
 import 'tv/home_widgets.dart';
 import 'tv/pin_dialog.dart';
+import 'tv/focus_visuals.dart';
 import 'tv/movie_browse.dart';
 import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
@@ -678,15 +679,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
       required bool selected,
       required VoidCallback onTap,
       IconData? icon,
-    }) => ListTile(
-      dense: true,
-      selected: selected,
-      selectedTileColor: const Color(0x33a77cff),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      leading: icon == null ? null : Icon(icon, size: 20),
-      title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: onTap,
-    );
+    }) =>
+        SideNavItem(label: label, selected: selected, icon: icon, onTap: onTap);
 
     Future<void> organizeGroups() async {
       await Navigator.push(

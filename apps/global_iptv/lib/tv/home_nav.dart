@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'focus_visuals.dart';
 import 'tv_navigation.dart';
 
 /// Destinos do menu principal.
@@ -93,7 +94,7 @@ class _NavButtonState extends State<_NavButton> {
         onTap: widget.onPressed,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           decoration: BoxDecoration(
             color: widget.selected
                 ? const Color(0x33a77cff)
@@ -104,7 +105,23 @@ class _NavButtonState extends State<_NavButton> {
               width: 2,
             ),
           ),
-          child: child,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              child,
+              const SizedBox(height: 3),
+              // Sublinhado laranja: onde está agora.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: widget.selected ? 22 : 0,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: tvAccent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

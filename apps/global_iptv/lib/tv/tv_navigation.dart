@@ -42,6 +42,11 @@ ThemeData tvTheme(ThemeData base) {
   final outline = BorderSide(color: base.colorScheme.outline);
   return base.copyWith(
     focusColor: base.colorScheme.primary.withValues(alpha: 0.35),
+    // Listas (canais, episódios): escolhido em laranja, como a barra lateral.
+    listTileTheme: base.listTileTheme.copyWith(
+      selectedColor: Colors.white,
+      selectedTileColor: const Color(0x29ff9800),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(side: _focusSide(null)),
     ),

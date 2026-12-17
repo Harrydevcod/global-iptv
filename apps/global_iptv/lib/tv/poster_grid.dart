@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'focus_visuals.dart';
 import 'tv_navigation.dart';
 
 /// Só se carregam capas HTTP/HTTPS (os painéis às vezes mandam lixo).
@@ -77,85 +78,92 @@ class _PosterCardState extends State<PosterCard> {
     return AnimatedScale(
       scale: focused ? 1.07 : 1,
       duration: const Duration(milliseconds: 120),
-      child: Material(
-        color: const Color(0xff151b2d),
-        shape: RoundedRectangleBorder(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: focused
-                ? tvFocusColor
-                : widget.selected
-                ? const Color(0xffff8a3d)
-                : const Color(0x22ffffff),
-            width: focused || widget.selected ? 3 : 1,
-          ),
+          boxShadow: focused ? tvFocusGlow : null,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          autofocus: widget.autofocus,
-          onFocusChange: (value) => setState(() => focused = value),
-          onTap: widget.onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (url == null)
-                      fallback()
-                    else
-                      Image.network(
-                        url.toString(),
-                        fit: BoxFit.cover,
-                        // Limita a memória nas boxes de TV.
-                        cacheWidth: 300,
-                        errorBuilder: (_, _, _) => fallback(),
-                        loadingBuilder: (context, child, progress) =>
-                            progress == null ? child : fallback(),
-                      ),
-                    if (rating != null && rating > 0)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xdd090e1c),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+        child: Material(
+          color: const Color(0xff151b2d),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: focused
+                  ? tvFocusColor
+                  : widget.selected
+                  ? const Color(0xffff8a3d)
+                  : const Color(0x22ffffff),
+              width: focused || widget.selected ? 3 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            autofocus: widget.autofocus,
+            onFocusChange: (value) => setState(() => focused = value),
+            onTap: widget.onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (url == null)
+                        fallback()
+                      else
+                        Image.network(
+                          url.toString(),
+                          fit: BoxFit.cover,
+                          // Limita a memória nas boxes de TV.
+                          cacheWidth: 300,
+                          errorBuilder: (_, _, _) => fallback(),
+                          loadingBuilder: (context, child, progress) =>
+                              progress == null ? child : fallback(),
+                        ),
+                      if (rating != null && rating > 0)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0xdd090e1c),
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text(
-                              '★ ${rating.toStringAsFixed(1)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xffffb74d),
-                                fontWeight: FontWeight.w700,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '★ ${rating.toStringAsFixed(1)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xffffb74d),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                child: Text(
-                  widget.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: focused ? FontWeight.w700 : FontWeight.w500,
+                    ],
                   ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                  child: Text(
+                    widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: focused ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

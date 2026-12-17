@@ -4,8 +4,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/xtream.dart';
+import 'focus_visuals.dart';
 import 'poster_grid.dart';
-import 'tv_navigation.dart';
 
 /// Filmes ao estilo das plataformas de streaming: um destaque grande no
 /// topo e filas horizontais (continuar a ver, novidades, mais bem
@@ -321,68 +321,44 @@ class PosterRow extends StatelessWidget {
   final double? Function(XtreamItem item)? progressOf;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+  Widget build(BuildContext context) => ScrollRow(
+    title: title,
+    titleWeight: FontWeight.w800,
+    height: 246,
+    spacing: 14,
+    itemCount: items.length,
+    trailing: onMore == null
+        ? null
+        : TextButton(onPressed: onMore, child: const Text('Ver tudo ›')),
+    itemBuilder: (context, i) {
+      final item = items[i];
+      final done = progressOf?.call(item);
+      return SizedBox(
+        width: 140,
+        child: Stack(
           children: [
-            Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            Positioned.fill(
+              child: PosterCard(
+                title: item.name,
+                image: item.cover,
+                rating: item.rating,
+                onTap: () => onOpen(item),
               ),
             ),
-            if (onMore != null)
-              TextButton(onPressed: onMore, child: const Text('Ver tudo ›')),
+            if (done != null && done > 0)
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 46,
+                child: LinearProgressIndicator(
+                  value: done,
+                  color: tvAccent,
+                  backgroundColor: const Color(0x55ffffff),
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 262,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (context, i) {
-              final item = items[i];
-              final done = progressOf?.call(item);
-              return SizedBox(
-                width: 140,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: PosterCard(
-                        title: item.name,
-                        image: item.cover,
-                        rating: item.rating,
-                        onTap: () => onOpen(item),
-                      ),
-                    ),
-                    if (done != null && done > 0)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 46,
-                        child: LinearProgressIndicator(
-                          value: done,
-                          color: tvFocusColor,
-                          backgroundColor: const Color(0x55ffffff),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }

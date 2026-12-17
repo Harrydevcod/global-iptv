@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/epg.dart';
+import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'tv_navigation.dart';
 
@@ -62,9 +63,14 @@ class _HomeTileState extends State<HomeTile> {
     child: AnimatedScale(
       scale: focused ? 1.06 : 1,
       duration: const Duration(milliseconds: 120),
-      child: SizedBox(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
         width: widget.width,
         height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: focused ? tvFocusGlow : null,
+        ),
         child: Material(
           color: focused ? const Color(0xff222b45) : const Color(0xff151b2d),
           shape: RoundedRectangleBorder(
@@ -159,35 +165,12 @@ class HomeRow extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 22),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            if (action != null) ...[const SizedBox(width: 12), action!],
-          ],
-        ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: height,
-          child: FocusTraversalGroup(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              children: children,
-            ),
-          ),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => ScrollRow(
+    title: title,
+    action: action,
+    height: height,
+    itemCount: children.length,
+    itemBuilder: (_, i) => children[i],
   );
 }
 

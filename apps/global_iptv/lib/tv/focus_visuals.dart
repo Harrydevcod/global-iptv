@@ -1,0 +1,400 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import 'tv_navigation.dart';
+
+/// Cor de destaque da marca (laranja): item escolhido, fila ativa, brilho.
+const tvAccent = Color(0xffff9800);
+
+/// Brilho à volta do cartão focado (vê-se bem de longe, na TV).
+const tvFocusGlow = [
+  BoxShadow(color: Color(0x88ff9800), blurRadius: 16, spreadRadius: 1),
+];
+
+/// Fila horizontal com indicadores: setas ‹ › e esbatido nas pontas quando
+/// há mais conteúdo, barra de posição por baixo e contador "3 / 20" com
+/// barra laranja no título quando a fila tem o foco. O item focado fica
+/// sempre à vista (desliza suavemente).
+class ScrollRow extends StatefulWidget {
+  const ScrollRow({
+    super.key,
+    required this.title,
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.height,
+    this.action,
+    this.trailing,
+    this.spacing = 0,
+    this.titleWeight = FontWeight.w700,
+  });
+
+  final String title;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  /// Altura dos cartões (a fila acrescenta margem para o brilho do foco).
+  final double height;
+
+  /// Junto ao título (ex.: "Gerir") e no fim da linha (ex.: "Ver tudo").
+  final Widget? action, trailing;
+  final double spacing;
+  final FontWeight titleWeight;
+
+  @override
+  State<ScrollRow> createState() => ScrollRowState();
+}
+
+class ScrollRowState extends State<ScrollRow> {
+  final controller = ScrollController();
+  bool rowFocused = false;
+  int current = -1;
+  bool canLeft = false, canRight = false;
+  double fraction = 0, visible = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    controller.addListener(measure);
+    WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void measure() {
+    if (!mounted || !controller.hasClients) return;
+    final p = controller.position;
+    if (!p.hasContentDimensions || !p.hasViewportDimension) return;
+    final max = p.maxScrollExtent;
+    final left = p.pixels > 4;
+    final right = p.pixels < max - 4;
+    final total = max + p.viewportDimension;
+    final nextVisible = total <= 0 ? 1.0 : p.viewportDimension / total;
+    final nextFraction = max <= 0 ? 0.0 : (p.pixels / max).clamp(0.0, 1.0);
+    if (left == canLeft &&
+        right == canRight &&
+        (nextFraction - fraction).abs() < 0.002 &&
+        (nextVisible - visible).abs() < 0.002) {
+      return;
+    }
+    setState(() {
+      canLeft = left;
+      canRight = right;
+      fraction = nextFraction;
+      visible = nextVisible;
+    });
+  }
+
+  /// Setas (rato/toque): avança ou recua quase um ecrã.
+  void page(int direction) {
+    if (!controller.hasClients) return;
+    final p = controller.position;
+    final target = (p.pixels + direction * p.viewportDimension * 0.8).clamp(
+      0.0,
+      p.maxScrollExtent,
+    );
+    controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Widget arrow(bool show, IconData icon, int direction, Alignment at) => Align(
+    alignment: at,
+    child: IgnorePointer(
+      ignoring: !show,
+      child: AnimatedOpacity(
+        opacity: show ? 1 : 0,
+        duration: const Duration(milliseconds: 150),
+        // Fora da navegação do comando: as setas são para rato e toque.
+        child: ExcludeFocus(
+          child: Material(
+            color: const Color(0xcc0b1020),
+            shape: const CircleBorder(
+              side: BorderSide(color: Color(0x55ffffff)),
+            ),
+            child: InkWell(
+              key: ValueKey('seta-${widget.title}-$direction'),
+              customBorder: const CircleBorder(),
+              onTap: () => page(direction),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Icon(icon, size: 26),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    const fade = 0.06;
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+        return false;
+      },
+      child: FocusTraversalGroup(
+        child: ListView.separated(
+          controller: controller,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          clipBehavior: Clip.none,
+          itemCount: widget.itemCount,
+          separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
+          itemBuilder: (context, i) => Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (focused) {
+              if (!focused) return;
+              setState(() => current = i);
+              Scrollable.ensureVisible(
+                context,
+                alignment: 0.12,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              );
+            },
+            child: widget.itemBuilder(context, i),
+          ),
+        ),
+      ),
+    );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => setState(() => rowFocused = focused),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: rowFocused ? 4 : 0,
+                  height: 22,
+                  margin: EdgeInsets.only(right: rowFocused ? 10 : 0),
+                  decoration: BoxDecoration(
+                    color: tvAccent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Flexible(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: widget.titleWeight,
+                      color: rowFocused
+                          ? Colors.white
+                          : const Color(0xffdfe4ee),
+                    ),
+                  ),
+                ),
+                if (rowFocused && current >= 0 && widget.itemCount > 1) ...[
+                  const SizedBox(width: 12),
+                  Text(
+                    '${current + 1} / ${widget.itemCount}',
+                    key: ValueKey('posicao-${widget.title}'),
+                    style: const TextStyle(
+                      color: Color(0xffb6bfd3),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (widget.action != null) ...[
+                  const SizedBox(width: 12),
+                  widget.action!,
+                ],
+                if (widget.trailing != null) ...[
+                  const Spacer(),
+                  widget.trailing!,
+                ],
+              ],
+            ),
+            SizedBox(
+              height: widget.height + 24,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => LinearGradient(
+                        colors: [
+                          canLeft ? Colors.transparent : Colors.white,
+                          Colors.white,
+                          Colors.white,
+                          canRight ? Colors.transparent : Colors.white,
+                        ],
+                        stops: const [0, fade, 1 - fade, 1],
+                      ).createShader(rect),
+                      child: list,
+                    ),
+                  ),
+                  arrow(canLeft, Icons.chevron_left, -1, Alignment.centerLeft),
+                  arrow(
+                    canRight,
+                    Icons.chevron_right,
+                    1,
+                    Alignment.centerRight,
+                  ),
+                ],
+              ),
+            ),
+            // Barra de posição: onde está a parte visível na fila toda.
+            AnimatedOpacity(
+              opacity: canLeft || canRight ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final width = box.maxWidth;
+                    final thumb = (width * visible).clamp(24.0, width);
+                    return SizedBox(
+                      height: 3,
+                      child: Stack(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0x1fffffff),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          Positioned(
+                            left: (width - thumb) * fraction,
+                            width: thumb,
+                            top: 0,
+                            bottom: 0,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              decoration: BoxDecoration(
+                                color: rowFocused
+                                    ? tvAccent
+                                    : const Color(0x66ffffff),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Item da barra lateral: barra laranja e texto forte no escolhido,
+/// moldura branca e seta no focado (comando da TV).
+class SideNavItem extends StatefulWidget {
+  const SideNavItem({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  State<SideNavItem> createState() => _SideNavItemState();
+}
+
+class _SideNavItemState extends State<SideNavItem> {
+  bool focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final strong = selected || focused;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        focusColor: Colors.transparent,
+        onFocusChange: (value) => setState(() => focused = value),
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.fromLTRB(0, 9, 8, 9),
+          decoration: BoxDecoration(
+            color: focused
+                ? const Color(0x26ffffff)
+                : selected
+                ? const Color(0x24ff9800)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: focused ? tvFocusColor : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: 4,
+                height: 22,
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  color: selected ? tvAccent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              if (widget.icon != null) ...[
+                Icon(
+                  widget.icon,
+                  size: 20,
+                  color: selected
+                      ? tvAccent
+                      : focused
+                      ? Colors.white
+                      : const Color(0xffb6bfd3),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(
+                  widget.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: strong ? Colors.white : const Color(0xffd0d6e4),
+                    fontWeight: selected
+                        ? FontWeight.w800
+                        : focused
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
+                ),
+              ),
+              AnimatedOpacity(
+                opacity: focused ? 1 : 0,
+                duration: const Duration(milliseconds: 120),
+                child: const Icon(Icons.chevron_right, size: 18),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
