@@ -16,6 +16,29 @@ class GuideChannel {
   final String xmltvId;
 }
 
+/// Guia completo disponível para a lista de canais que se está a ver, para o
+/// leitor abrir a grelha no canal atual (tecla Guia). Chave: [channelKey].
+class GuideContext {
+  const GuideContext({required this.xmltvIds, required this.load});
+  final Map<String, String> xmltvIds;
+  final Future<XmltvGuide> Function({bool refresh}) load;
+
+  /// Canais da lista que têm guia, e a posição de cada um na lista original.
+  (List<GuideChannel>, List<int>) channelsFor(List<PlaylistEntry> list) {
+    final channels = <GuideChannel>[], positions = <int>[];
+    for (var i = 0; i < list.length; i++) {
+      final id = xmltvIds[channelKey(list[i])];
+      if (id == null) continue;
+      channels.add(GuideChannel(list[i], id));
+      positions.add(i);
+    }
+    return (channels, positions);
+  }
+}
+
+/// Último contexto de guia aberto a partir de uma lista Xtream.
+GuideContext? currentGuideContext;
+
 /// Grelha do guia: canais nas linhas, 2 horas na horizontal. Direita no
 /// último programa avança 1 h; esquerda no primeiro recua (até 2 h atrás).
 class EpgGridScreen extends StatefulWidget {
@@ -26,6 +49,7 @@ class EpgGridScreen extends StatefulWidget {
     required this.onPlay,
     this.library,
     this.clock,
+    this.initialIndex = 0,
   });
 
   final List<GuideChannel> channels;
@@ -36,6 +60,9 @@ class EpgGridScreen extends StatefulWidget {
   final ChannelLibrary? library;
   final DateTime Function()? clock;
 
+  /// Linha que abre com o foco (o canal que se está a ver).
+  final int initialIndex;
+
   @override
   State<EpgGridScreen> createState() => _EpgGridScreenState();
 }
@@ -45,6 +72,20 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
   static const rowHeight = 64.0, nameWidth = 180.0;
 
   XmltvGuide? guide;
+  late final int focusRow = widget.initialIndex.clamp(
+    0,
+    widget.channels.isEmpty ? 0 : widget.channels.length - 1,
+  );
+  late final scroll = ScrollController(
+    initialScrollOffset: (focusRow - 2).clamp(0, 1 << 20) * rowHeight,
+  );
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
   String? error;
   late DateTime start = _floor(_now());
 
@@ -199,6 +240,9 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
     double px(DateTime a, DateTime b) =>
         width * b.difference(a).inSeconds / window.inSeconds;
     final cells = <Widget>[];
+    // No canal inicial, o foco vai para o programa que está a dar.
+    final onAirCell = visible.indexWhere((p) => p.isOnAir(_now()));
+    final focusCell = onAirCell < 0 ? 0 : onAirCell;
     var cursor = start;
     for (var i = 0; i < visible.length; i++) {
       final p = visible[i];
@@ -220,7 +264,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
             child: _ProgramCell(
               program: p,
               onAir: p.isOnAir(_now()),
-              autofocus: index == 0 && i == 0,
+              autofocus: index == focusRow && i == focusCell,
               onTap: () => showDetails(index, p),
             ),
           ),
@@ -253,7 +297,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                 child: _ProgramCell(
                   program: null,
                   onAir: false,
-                  autofocus: index == 0,
+                  autofocus: index == focusRow,
                   onTap: () => widget.onPlay(context, index),
                 ),
               ),
@@ -346,6 +390,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                     ),
                     Expanded(
                       child: ListView.builder(
+                        controller: scroll,
                         itemExtent: rowHeight,
                         itemCount: widget.channels.length,
                         itemBuilder: (context, index) => row(index, width),

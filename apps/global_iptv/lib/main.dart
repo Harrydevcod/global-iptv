@@ -12,6 +12,7 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/watch_progress.dart';
 import 'core/xtream.dart';
+import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
@@ -513,6 +514,31 @@ class _PlayerScreenState extends State<PlayerScreen> {
     openCurrent();
   }
 
+  /// Tecla Guia: grelha EPG aberta no canal que se está a ver; escolher um
+  /// programa a dar muda para esse canal aqui mesmo.
+  Future<void> openGuide() async {
+    final guide = currentGuideContext;
+    if (guide == null) return;
+    final list = hasChannels ? widget.channels : [current];
+    final (channels, positions) = guide.channelsFor(list);
+    if (channels.isEmpty) return;
+    final at = positions.indexOf(hasChannels ? index : 0);
+    final picked = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => EpgGridScreen(
+          channels: channels,
+          load: guide.load,
+          initialIndex: at < 0 ? 0 : at,
+          onPlay: (gridContext, row) =>
+              Navigator.of(gridContext).pop(positions[row]),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    refocusPlayer();
+    if (picked != null && hasChannels && picked != index) goTo(picked);
+  }
+
   /// A tocar a partir da fonte de reserva do operador.
   bool onBackup = false;
 
@@ -885,6 +911,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : null,
       onDigit: hasChannels ? onDigit : null,
       onOptions: openOptions,
+      onGuide: widget.live && currentGuideContext != null ? openGuide : null,
       enabled: !showOptions && !failed && nextCountdown == null,
       focusNode: keysFocus,
       child: Stack(

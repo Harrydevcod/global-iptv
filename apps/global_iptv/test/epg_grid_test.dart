@@ -100,6 +100,52 @@ void main() {
     expect(client.downloads, 3);
   });
 
+  testWidgets('a grelha abre com o foco no canal atual, no programa a dar', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    PlaylistEntry ch(String id, String name) => PlaylistEntry(
+      title: name,
+      url: Uri.parse('http://tv.example.invalid:8080/live/u/p/$id.ts'),
+      epgId: id,
+    );
+    final list = [ch('1', 'Sem guia'), ch('7', 'RTC'), ch('8', 'Outro')];
+    final context = GuideContext(
+      xmltvIds: {channelKey(list[1]): 'rtc.cv', channelKey(list[2]): 'outro'},
+      load: ({bool refresh = false}) async => parseXmltv(_xml),
+    );
+    final (channels, positions) = context.channelsFor(list);
+    expect(positions, [1, 2]);
+    int? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EpgGridScreen(
+          channels: channels,
+          library: ChannelLibrary(),
+          clock: () => _now,
+          initialIndex: 0,
+          load: context.load,
+          onPlay: (_, row) => picked = positions[row],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      find.descendant(
+        of: find.byWidget(focused.widget),
+        matching: find.text('Jornal da Noite'),
+      ),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver agora'));
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+  });
+
   testWidgets('grelha: programas, avançar com a direita e acertar o fuso', (
     tester,
   ) async {

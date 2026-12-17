@@ -19,7 +19,11 @@ class TvPlayerKeys extends StatelessWidget {
     this.onOptions,
     this.enabled = true,
     this.focusNode,
+    this.onGuide,
   });
+
+  /// Tecla Guia: abre a grelha EPG no canal atual.
+  final VoidCallback? onGuide;
 
   /// Para devolver o foco ao leitor quando um painel fecha.
   final FocusNode? focusNode;
@@ -92,6 +96,12 @@ class TvPlayerKeys extends StatelessWidget {
             key == LogicalKeyboardKey.arrowLeft) &&
         onPreviousChannel != null) {
       onPreviousChannel!();
+      return KeyEventResult.handled;
+    }
+    // Guia (ou G no teclado do PC): grelha completa, quando existe.
+    if ((key == LogicalKeyboardKey.guide || key == LogicalKeyboardKey.keyG) &&
+        onGuide != null) {
+      onGuide!();
       return KeyEventResult.handled;
     }
     if ((key == LogicalKeyboardKey.info || key == LogicalKeyboardKey.guide) &&

@@ -932,23 +932,37 @@ class _XtreamScreenState extends State<XtreamScreen> {
     if (item.kind == XtreamKind.live && onPlayLive != null) {
       // Lista de canais visíveis, para trocar de canal dentro do leitor.
       final channels = <PlaylistEntry>[];
+      final xmltvIds = <String, String>{};
       var start = 0;
       for (final channel in visible.where((i) => i.kind == XtreamKind.live)) {
         try {
           if (identical(channel, item)) start = channels.length;
-          channels.add(
-            PlaylistEntry(
-              title: channel.name,
-              url: client!.stream(channel),
-              epgId: channel.id,
-            ),
+          final entry = PlaylistEntry(
+            title: channel.name,
+            url: client!.stream(channel),
+            epgId: channel.id,
           );
+          channels.add(entry);
+          if (channel.epgChannelId.isNotEmpty) {
+            xmltvIds[channelKey(entry)] = channel.epgChannelId;
+          }
         } on XtreamException {
           continue;
         }
       }
       if (channels.isNotEmpty) {
         final active = client!;
+        // Tecla Guia no leitor: grelha completa desta lista.
+        currentGuideContext = xmltvIds.isEmpty
+            ? null
+            : GuideContext(
+                xmltvIds: xmltvIds,
+                load: ({bool refresh = false}) => guides.load(
+                  active,
+                  xmltvIds.values.toSet(),
+                  refresh: refresh,
+                ),
+              );
         onPlayLive(
           context,
           channels,
