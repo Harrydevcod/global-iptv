@@ -70,7 +70,14 @@ List<(String, String)> statsLines(
   if (cache != null) {
     lines.add(('Reserva', '${cache.toStringAsFixed(1)} s de vídeo'));
   }
-  lines.add(('Imagens perdidas', '${totalDrops(p)}'));
+  final decoder = (_num(p['decoder-frame-drop-count']) ?? 0).toInt();
+  final display = (_num(p['frame-drop-count']) ?? 0).toInt();
+  lines.add((
+    'Imagens perdidas',
+    decoder + display == 0
+        ? '0'
+        : '${decoder + display} (descodificador $decoder, ecrã $display)',
+  ));
   if (p['paused-for-cache'] == 'yes') lines.add(('Estado', 'a carregar…'));
   if (firstFrame == null && fromPreview) {
     lines.add(('1.ª imagem', 'já vinha a tocar da pré-visualização'));
@@ -125,11 +132,15 @@ class PlayerStatsOverlay extends StatefulWidget {
     this.read,
     this.firstFrame,
     this.fromPreview = false,
+    this.onSwitchDecoder,
   });
   final Player? player;
 
   /// O leitor veio da pré-visualização (já estava a tocar).
   final bool fromPreview;
+
+  /// Para testes: em vez de mudar o mpv.
+  final ValueChanged<bool>? onSwitchDecoder;
   final VoidCallback onClose;
   final Duration? firstFrame;
 
@@ -145,6 +156,36 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
   Timer? timer;
   final opened = Stopwatch()..start();
   int? baseDrops;
+  bool software = false;
+  String? originalHwdec;
+
+  /// Troca entre placa gráfica e CPU para comparar imagens perdidas.
+  Future<void> switchDecoder() async {
+    final next = !software;
+    final custom = widget.onSwitchDecoder;
+    if (custom != null) {
+      custom(next);
+    } else {
+      final native = widget.player?.platform;
+      if (native is NativePlayer) {
+        try {
+          if (next) originalHwdec ??= await native.getProperty('hwdec');
+          await native.setProperty(
+            'hwdec',
+            next ? 'no' : (originalHwdec ?? 'auto-safe'),
+          );
+        } catch (_) {}
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      software = next;
+      baseDrops = null; // Conta de novo a partir da troca.
+      opened
+        ..reset()
+        ..start();
+    });
+  }
 
   @override
   void initState() {
@@ -222,6 +263,19 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
           ),
           for (final (label, value) in lines)
             Text('$label: $value', style: style),
+          if (widget.player != null || widget.onSwitchDecoder != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 10),
+              child: OutlinedButton(
+                key: const ValueKey('trocar-descodificacao'),
+                onPressed: switchDecoder,
+                child: Text(
+                  software
+                      ? 'Voltar à placa gráfica'
+                      : 'Testar descodificação por CPU',
+                ),
+              ),
+            ),
         ],
       ),
     );

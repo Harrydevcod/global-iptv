@@ -29,7 +29,7 @@ void main() {
     expect(lines['Débito do vídeo'], '6.5 Mbit/s');
     expect(lines['A receber'], '10.0 Mbit/s');
     expect(lines['Reserva'], '12.3 s de vídeo');
-    expect(lines['Imagens perdidas'], '3');
+    expect(lines['Imagens perdidas'], '3 (descodificador 1, ecrã 2)');
     expect(lines['1.ª imagem'], '850 ms');
   });
 
@@ -105,5 +105,28 @@ void main() {
     );
     expect(lines.containsKey('Débito do vídeo'), isFalse);
     expect(lines['1.ª imagem'], 'já vinha a tocar da pré-visualização');
+  });
+
+  testWidgets('botão troca para CPU e volta', (tester) async {
+    final calls = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlayerStatsOverlay(
+            read: () async => const {},
+            onSwitchDecoder: calls.add,
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Testar descodificação por CPU'));
+    await tester.pump();
+    expect(find.text('Voltar à placa gráfica'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('trocar-descodificacao')));
+    await tester.pump();
+    expect(calls, [true, false]);
+    await tester.pumpWidget(const SizedBox());
   });
 }
