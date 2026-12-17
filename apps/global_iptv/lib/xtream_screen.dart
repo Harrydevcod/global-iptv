@@ -11,6 +11,7 @@ import 'core/parental.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
 import 'tv/next_episode.dart';
+import 'tv/channel_preview.dart';
 import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
 import 'tv/group_organizer.dart';
@@ -39,7 +40,15 @@ class XtreamScreen extends StatefulWidget {
     this.progress,
     this.parental,
     this.initialSection,
+    this.livePreview = true,
+    this.previewVideoBuilder,
   });
+
+  /// Pré-visualização dos canais ao lado da lista (ecrãs largos).
+  final bool livePreview;
+
+  /// Só para testes: vídeo falso na pré-visualização.
+  final PreviewVideoBuilder? previewVideoBuilder;
 
   /// Secção a abrir logo que a conta fica ativa (0 direto, 1 filmes,
   /// 2 séries), a partir dos atalhos do ecrã inicial. Com uma só conta
@@ -861,6 +870,35 @@ class _XtreamScreenState extends State<XtreamScreen> {
       ),
     );
 
+    // Ecrãs largos, TV em direto: lista + pré-visualização do canal.
+    Widget withPreview(Widget list) {
+      if (!wide || currentTab != 0 || !widget.livePreview) return list;
+      final item = previewItem;
+      final entry = item == null ? null : entryOf(item);
+      final width = (MediaQuery.sizeOf(context).width * 0.34).clamp(
+        340.0,
+        640.0,
+      );
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: list),
+          const SizedBox(width: 20),
+          SizedBox(
+            width: width,
+            child: entry == null
+                ? const PreviewPlaceholder()
+                : ChannelPreview(
+                    channel: entry,
+                    epg: epgRows,
+                    videoBuilder: widget.previewVideoBuilder,
+                    onMaximize: () => maximize(item!, visible),
+                  ),
+          ),
+        ],
+      );
+    }
+
     final main = Column(
       children: [
         Row(
@@ -984,78 +1022,81 @@ class _XtreamScreenState extends State<XtreamScreen> {
         ],
         const SizedBox(height: 12),
         Expanded(
-          child: sectionLoading[currentTab]
-              ? const Center(child: CircularProgressIndicator())
-              : sectionErrors[currentTab] != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(sectionErrors[currentTab]!),
-                      TextButton(
-                        onPressed: () {
-                          if (categoriesLoaded[currentTab]) {
-                            loadItems(currentTab, categoryId);
-                          } else {
-                            setState(() => tab = null);
-                            openSection(currentTab);
-                          }
-                        },
-                        child: const Text('Tentar novamente'),
-                      ),
-                    ],
+          child: withPreview(
+            sectionLoading[currentTab]
+                ? const Center(child: CircularProgressIndicator())
+                : sectionErrors[currentTab] != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(sectionErrors[currentTab]!),
+                        TextButton(
+                          onPressed: () {
+                            if (categoriesLoaded[currentTab]) {
+                              loadItems(currentTab, categoryId);
+                            } else {
+                              setState(() => tab = null);
+                              openSection(currentTab);
+                            }
+                          },
+                          child: const Text('Tentar novamente'),
+                        ),
+                      ],
+                    ),
+                  )
+                : catalog[currentTab] == null && groups.isNotEmpty
+                ? const Center(
+                    child: Text(
+                      'Escolha uma categoria para carregar os conteúdos.',
+                    ),
+                  )
+                : visible.isEmpty
+                ? Center(
+                    child: Text(
+                      currentTab == 0 && liveView == 1
+                          ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
+                          : currentTab == 0 && liveView == 2
+                          ? 'Ainda não viu nenhum canal.'
+                          : 'Não há conteúdos para mostrar.',
+                    ),
+                  )
+                : currentTab != 0 && catalogViewPrefs.mosaic
+                ? PosterGrid(
+                    key: ValueKey('mosaic-$currentTab'),
+                    count: visible.length,
+                    titleOf: (i) => visible[i].name,
+                    imageOf: (i) => visible[i].cover,
+                    ratingOf: (i) => visible[i].rating,
+                    onOpen: (i) => openItem(visible[i], visible),
+                  )
+                : ListView.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) {
+                      final item = visible[index];
+                      final liveEntry = currentTab == 0 ? entryOf(item) : null;
+                      final rows = epgRows;
+                      return ListTile(
+                        title: Text(item.name),
+                        subtitle: liveEntry != null && rows != null
+                            ? NowNextLine(channel: liveEntry, scheduler: rows)
+                            : null,
+                        leading: currentTab == 0
+                            ? ChannelLogo(url: item.cover)
+                            : Icon(
+                                currentTab == 1
+                                    ? Icons.movie_outlined
+                                    : Icons.video_library_outlined,
+                              ),
+                        trailing: currentTab == 0 && entryOf(item) != null
+                            ? favoriteButton(entryOf(item)!)
+                            : const Icon(Icons.chevron_right),
+                        selected: wide && previewItem?.id == item.id,
+                        onTap: () => tapItem(item, visible, wide),
+                      );
+                    },
                   ),
-                )
-              : catalog[currentTab] == null && groups.isNotEmpty
-              ? const Center(
-                  child: Text(
-                    'Escolha uma categoria para carregar os conteúdos.',
-                  ),
-                )
-              : visible.isEmpty
-              ? Center(
-                  child: Text(
-                    currentTab == 0 && liveView == 1
-                        ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
-                        : currentTab == 0 && liveView == 2
-                        ? 'Ainda não viu nenhum canal.'
-                        : 'Não há conteúdos para mostrar.',
-                  ),
-                )
-              : currentTab != 0 && catalogViewPrefs.mosaic
-              ? PosterGrid(
-                  key: ValueKey('mosaic-$currentTab'),
-                  count: visible.length,
-                  titleOf: (i) => visible[i].name,
-                  imageOf: (i) => visible[i].cover,
-                  ratingOf: (i) => visible[i].rating,
-                  onOpen: (i) => openItem(visible[i], visible),
-                )
-              : ListView.builder(
-                  itemCount: visible.length,
-                  itemBuilder: (context, index) {
-                    final item = visible[index];
-                    final liveEntry = currentTab == 0 ? entryOf(item) : null;
-                    final rows = epgRows;
-                    return ListTile(
-                      title: Text(item.name),
-                      subtitle: liveEntry != null && rows != null
-                          ? NowNextLine(channel: liveEntry, scheduler: rows)
-                          : null,
-                      leading: currentTab == 0
-                          ? ChannelLogo(url: item.cover)
-                          : Icon(
-                              currentTab == 1
-                                  ? Icons.movie_outlined
-                                  : Icons.video_library_outlined,
-                            ),
-                      trailing: currentTab == 0 && entryOf(item) != null
-                          ? favoriteButton(entryOf(item)!)
-                          : const Icon(Icons.chevron_right),
-                      onTap: () => openItem(item, visible),
-                    );
-                  },
-                ),
+          ),
         ),
       ],
     );
@@ -1075,6 +1116,31 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   final guides = GuideRepository();
+
+  /// Canal em pré-visualização (ecrãs largos).
+  XtreamItem? previewItem;
+
+  /// Ecrã largo + canal: 1.º toque pré-visualiza, 2.º abre em ecrã inteiro.
+  void tapItem(XtreamItem item, List<XtreamItem> visible, bool wide) {
+    if (wide && item.kind == XtreamKind.live && widget.livePreview) {
+      if (previewItem?.id == item.id) {
+        maximize(item, visible);
+      } else {
+        setState(() => previewItem = item);
+      }
+      return;
+    }
+    openItem(item, visible);
+  }
+
+  /// Fecha a pré-visualização antes do ecrã inteiro: muitas contas só
+  /// aceitam uma ligação de cada vez.
+  void maximize(XtreamItem item, List<XtreamItem> visible) {
+    setState(() => previewItem = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) play(item, visible);
+    });
+  }
 
   void openItem(XtreamItem item, List<XtreamItem> visible) {
     if (item.kind == XtreamKind.series) {
