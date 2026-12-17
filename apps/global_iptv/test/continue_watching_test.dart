@@ -7,10 +7,12 @@ import 'package:global_iptv/core/m3u.dart';
 import 'package:global_iptv/main.dart';
 
 void main() {
-  testWidgets('ecrã inicial mostra "Continuar" com foco no último canal', (
+  testWidgets('ecrã inicial: destaque "Continuar a ver" com foco no OK', (
     tester,
   ) async {
     FlutterSecureStorage.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1280, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await channelLibrary.addRecent(
       PlaylistEntry(
         title: 'RTC',
@@ -20,10 +22,15 @@ void main() {
     );
     await tester.pumpWidget(const GlobalIptv());
     await tester.pumpAndSettle();
-    expect(find.text('Continuar: RTC'), findsOneWidget);
-    // O resto do ecrã inicial continua igual.
-    expect(find.text('Ligar Xtream'), findsOneWidget);
+    expect(find.text('CONTINUAR A VER'), findsOneWidget);
+    expect(find.text('Ver agora'), findsOneWidget);
+    // Atalhos e recentes por baixo do destaque.
+    expect(find.text('TV em direto'), findsOneWidget);
+    expect(find.text('Filmes'), findsOneWidget);
+    expect(find.text('Séries'), findsOneWidget);
     expect(find.text('Adicionar lista'), findsOneWidget);
+    expect(find.text('Vistos recentemente'), findsOneWidget);
+    expect(find.text('Último canal'), findsOneWidget);
     final focused = FocusManager.instance.primaryFocus;
     expect(focused?.debugLabel, 'continuar');
   });

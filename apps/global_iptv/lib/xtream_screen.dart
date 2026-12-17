@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'core/catchup.dart';
@@ -34,7 +36,13 @@ class XtreamScreen extends StatefulWidget {
     this.onPlayEpisodes,
     this.progress,
     this.parental,
+    this.initialSection,
   });
+
+  /// Secção a abrir logo que a conta fica ativa (0 direto, 1 filmes,
+  /// 2 séries), a partir dos atalhos do ecrã inicial. Com uma só conta
+  /// guardada, liga-a sem perguntar.
+  final int? initialSection;
 
   /// Controlo parental (por defeito, o partilhado da app).
   final ParentalControl? parental;
@@ -78,6 +86,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   String? error;
   bool loading = false;
   int? tab;
+  late int? pendingSection = widget.initialSection;
   String query = '';
   String catalogName = 'Catálogo Xtream';
   List<List<XtreamItem>?> catalog = [null, null, null];
@@ -172,6 +181,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
           showLogin = saved.isEmpty;
           readingSources = false;
         });
+        if (pendingSection != null && saved.length == 1) {
+          activateSource(saved.first);
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -205,6 +217,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
         requestVersion[i]++;
       }
     });
+    final section = pendingSection;
+    pendingSection = null;
+    if (section != null && section >= 0 && section < 3) {
+      unawaited(openSection(section));
+    }
   }
 
   Future<void> openSection(int index) async {

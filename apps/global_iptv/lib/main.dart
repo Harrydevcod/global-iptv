@@ -16,6 +16,7 @@ import 'core/watch_progress.dart';
 import 'core/xtream.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
+import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/next_episode.dart';
@@ -125,7 +126,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> refreshLastChannel({bool focus = false}) async {
     await channelLibrary.load();
     if (!mounted) return;
-    setState(() => lastChannel = channelLibrary.lastChannel);
+    setState(() {
+      if (!identical(lastChannel, channelLibrary.lastChannel)) {
+        heroProgram = null;
+      }
+      lastChannel = channelLibrary.lastChannel;
+    });
+    unawaited(loadHomeExtras());
     // Com um canal recente, o primeiro OK do comando continua a ver.
     if (focus && lastChannel != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -204,216 +211,334 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     setState(() => entries = parsed);
+    // A lista fica por baixo das filas: leva o foco e a vista até ela.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = m3uSection.currentContext;
+      if (target != null && target.mounted) {
+        unawaited(
+          Scrollable.ensureVisible(
+            target,
+            duration: const Duration(milliseconds: 250),
+          ),
+        );
+      }
+    });
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1440),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.play_circle_outline,
-                      color: Color(0xffa77cff),
-                      size: 32,
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'GLOBAL',
-                      style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const Text(
-                      ' IPTV',
-                      style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xffa77cff),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      // Primeiro foco do comando da TV ao abrir a app.
-                      autofocus: true,
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => XtreamScreen(
-                            onPlay: (context, title, url) => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => PlayerScreen(
-                                  entry: PlaylistEntry(title: title, url: url),
-                                ),
-                              ),
-                            ),
-                            onPlayEpisodes: (context, episodes, index) =>
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => PlayerScreen.episodes(
-                                      episodes: episodes,
-                                      episodeIndex: index,
-                                    ),
-                                  ),
-                                ),
-                            onPlayLive: (context, channels, index, epg) =>
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => PlayerScreen.live(
-                                      channels: channels,
-                                      index: index,
-                                      epg: epg,
-                                    ),
-                                  ),
-                                ),
-                          ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.link),
-                      label: const Text('Ligar Xtream'),
-                    ),
-                    if (lastChannel != null)
-                      OutlinedButton.icon(
-                        focusNode: continueFocus,
-                        onPressed: continueWatching,
-                        icon: const Icon(Icons.history),
-                        label: Text('Continuar: ${lastChannel!.title}'),
-                      ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: addPlaylist,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Adicionar lista'),
-                    ),
-                    if (devTools)
-                      IconButton(
-                        tooltip: 'Diagnóstico',
-                        icon: const Icon(Icons.speed),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ZapStatsScreen(),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 52),
-                Text(
-                  'A sua televisão,\nà sua maneira.',
-                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    fontFamily: 'Georgia',
-                    fontWeight: FontWeight.w600,
-                    height: 1.08,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Reúna os seus canais num só lugar.',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: const Color(0xffb6bfd3),
-                  ),
-                ),
-                const SizedBox(height: 42),
-                Text(
-                  'TV em direto',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (entries.isNotEmpty) ...[
-                  TextField(
-                    onChanged: (value) =>
-                        setState(() => query = value.trim().toLowerCase()),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Pesquisar canais',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Expanded(
-                  child: entries.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'Adicione uma lista M3U para começar.',
-                                style: TextStyle(
-                                  color: Color(0xffb6bfd3),
-                                  fontSize: 17,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              OutlinedButton.icon(
-                                onPressed: playDemo,
-                                icon: const Icon(Icons.play_arrow),
-                                label: const Text('Ver vídeo de demonstração'),
-                              ),
-                            ],
-                          ),
-                        )
-                      : Builder(
-                          builder: (context) {
-                            final visible = entries
-                                .where(
-                                  (entry) =>
-                                      entry.title.toLowerCase().contains(query),
-                                )
-                                .toList(growable: false);
-                            if (visible.isEmpty) {
-                              return const Center(
-                                child: Text('Nenhum canal encontrado.'),
-                              );
-                            }
-                            return ListView.separated(
-                              itemCount: visible.length,
-                              separatorBuilder: (_, _) =>
-                                  const Divider(height: 1),
-                              itemBuilder: (context, index) {
-                                final entry = visible[index];
-                                return ListTile(
-                                  leading: const Icon(Icons.live_tv),
-                                  title: Text(entry.title),
-                                  trailing: const Icon(Icons.play_arrow),
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => PlayerScreen.live(
-                                        channels: visible,
-                                        index: index,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        ),
-                ),
-              ],
+  final m3uSection = GlobalKey(debugLabel: 'lista-m3u');
+
+  /// Programa a dar no último canal (destaque do topo).
+  EpgProgram? heroProgram;
+  List<WatchEntry> vodInProgress = [];
+
+  Future<void> loadHomeExtras() async {
+    await watchProgress.load();
+    if (mounted) setState(() => vodInProgress = watchProgress.inProgress);
+    final last = lastChannel;
+    if (last == null) return;
+    try {
+      final programs = await epgFromUrl(last);
+      final (current, _) = nowAndNext(programs, DateTime.now());
+      if (mounted && identical(last, lastChannel)) {
+        setState(() => heroProgram = current);
+      }
+    } catch (_) {
+      // Sem guia: o destaque mostra só o canal.
+    }
+  }
+
+  /// Abre o Xtream (opcionalmente já numa secção) e, no regresso, atualiza
+  /// o destaque, os recentes e o "Continuar a ver".
+  Future<void> openXtream([int? section]) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => XtreamScreen(
+          initialSection: section,
+          onPlay: (context, title, url) => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PlayerScreen(
+                entry: PlaylistEntry(title: title, url: url),
+              ),
+            ),
+          ),
+          onPlayEpisodes: (context, episodes, index) => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => PlayerScreen.episodes(
+                episodes: episodes,
+                episodeIndex: index,
+              ),
+            ),
+          ),
+          onPlayLive: (context, channels, index, epg) => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  PlayerScreen.live(channels: channels, index: index, epg: epg),
             ),
           ),
         ),
       ),
-    ),
+    );
+    await refreshLastChannel();
+  }
+
+  Future<void> playRecent(int index) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen.live(
+          channels: channelLibrary.recents,
+          index: index,
+          epg: epgFromUrl,
+        ),
+      ),
+    );
+    await refreshLastChannel();
+  }
+
+  Future<void> resumeVod(WatchEntry item) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => PlayerScreen(entry: item.entry)),
+    );
+    await refreshLastChannel();
+  }
+
+  Widget header(BuildContext context) => Row(
+    children: [
+      const Icon(Icons.play_circle_outline, color: Color(0xffa77cff), size: 34),
+      const SizedBox(width: 10),
+      const Text(
+        'GLOBAL',
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1,
+        ),
+      ),
+      const Text(
+        ' IPTV',
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          color: Color(0xffa77cff),
+        ),
+      ),
+      const Spacer(),
+      TextButton.icon(
+        onPressed: addPlaylist,
+        icon: const Icon(Icons.playlist_add),
+        label: const Text('Adicionar lista'),
+      ),
+      if (devTools)
+        IconButton(
+          tooltip: 'Diagnóstico',
+          icon: const Icon(Icons.speed),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ZapStatsScreen()),
+          ),
+        ),
+      const SizedBox(width: 12),
+      const HomeClock(),
+    ],
   );
+
+  Widget hero(BuildContext context) {
+    final last = lastChannel;
+    if (last == null) {
+      return HomeHero(
+        label: 'Bem-vindo',
+        title: 'A sua televisão, à sua maneira.',
+        subtitle:
+            'Ligue a sua conta para ver canais em direto, filmes e séries.',
+        actions: [
+          FilledButton.icon(
+            // Primeiro foco do comando da TV ao abrir a app.
+            autofocus: true,
+            onPressed: openXtream,
+            icon: const Icon(Icons.link),
+            label: const Text('Ligar Xtream'),
+          ),
+          OutlinedButton.icon(
+            onPressed: playDemo,
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Ver vídeo de demonstração'),
+          ),
+        ],
+      );
+    }
+    return HomeHero(
+      label: 'Continuar a ver',
+      title: last.title,
+      program: heroProgram,
+      actions: [
+        FilledButton.icon(
+          // Com um canal recente, o primeiro OK do comando continua a ver.
+          focusNode: continueFocus,
+          onPressed: continueWatching,
+          icon: const Icon(Icons.play_arrow),
+          label: const Text('Ver agora'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => openXtream(0),
+          icon: const Icon(Icons.live_tv),
+          label: const Text('Todos os canais'),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> rows(BuildContext context) {
+    final recents = channelLibrary.recents;
+    return [
+      HomeRow(
+        title: 'Explorar',
+        children: [
+          HomeTile(
+            title: 'TV em direto',
+            subtitle: 'Canais e guia',
+            icon: Icons.live_tv,
+            onPressed: () => openXtream(0),
+          ),
+          HomeTile(
+            title: 'Filmes',
+            subtitle: 'Por categoria',
+            icon: Icons.movie_outlined,
+            onPressed: () => openXtream(1),
+          ),
+          HomeTile(
+            title: 'Séries',
+            subtitle: 'Temporadas e episódios',
+            icon: Icons.video_library_outlined,
+            onPressed: () => openXtream(2),
+          ),
+          HomeTile(
+            title: 'As minhas contas',
+            subtitle: 'Xtream guardadas',
+            icon: Icons.manage_accounts_outlined,
+            accent: const Color(0xffff9800),
+            onPressed: openXtream,
+          ),
+        ],
+      ),
+      if (recents.isNotEmpty)
+        HomeRow(
+          title: 'Vistos recentemente',
+          children: [
+            for (var i = 0; i < recents.length && i < 12; i++)
+              HomeTile(
+                title: recents[i].title,
+                subtitle: i == 0 ? 'Último canal' : null,
+                icon: Icons.tv,
+                badge: channelLibrary.isFavorite(recents[i])
+                    ? Icons.star
+                    : null,
+                onPressed: () => playRecent(i),
+              ),
+          ],
+        ),
+      if (vodInProgress.isNotEmpty)
+        HomeRow(
+          title: 'Continuar a ver',
+          children: [
+            for (final item in vodInProgress.take(12))
+              HomeTile(
+                width: 268,
+                title: item.entry.title,
+                subtitle:
+                    'Faltam ${formatPosition(item.duration - item.position)}',
+                icon: Icons.movie_outlined,
+                progress: item.fraction,
+                onPressed: () => resumeVod(item),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = entries
+        .where((entry) => entry.title.toLowerCase().contains(query))
+        .toList(growable: false);
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1600),
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: homeSafePadding,
+                sliver: SliverList.list(
+                  children: [
+                    header(context),
+                    const SizedBox(height: 22),
+                    hero(context),
+                    ...rows(context),
+                    if (entries.isNotEmpty) ...[
+                      const SizedBox(height: 28),
+                      Text(
+                        key: m3uSection,
+                        'A sua lista M3U',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        onChanged: (value) =>
+                            setState(() => query = value.trim().toLowerCase()),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search),
+                          hintText: 'Pesquisar canais',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (visible.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(
+                            child: Text('Nenhum canal encontrado.'),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              if (visible.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(48, 0, 48, 27),
+                  sliver: SliverList.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (context, index) {
+                      final entry = visible[index];
+                      return ListTile(
+                        leading: const Icon(Icons.live_tv),
+                        title: Text(entry.title),
+                        trailing: const Icon(Icons.play_arrow),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => PlayerScreen.live(
+                              channels: visible,
+                              index: index,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class PlayerScreen extends StatefulWidget {
