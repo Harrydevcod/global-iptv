@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'stream_quality.dart';
+
 /// Memória para o vídeo já descarregado. Filmes e séries leem muito à
 /// frente (evita parar a meio para "carregar a parte seguinte"); canais em
 /// direto ficam com pouco, para o zapping ser rápido.
@@ -15,7 +17,11 @@ int bufferBytesFor({required bool vod, TargetPlatform? platform}) {
 }
 
 /// Propriedades do mpv aplicadas a cada leitor.
-Map<String, String> mpvTuning({required bool vod, required int bufferBytes}) {
+Map<String, String> mpvTuning({
+  required bool vod,
+  required int bufferBytes,
+  String hlsBitrate = 'max',
+}) {
   final mib = bufferBytes ~/ (1024 * 1024);
   return {
     'cache': 'yes',
@@ -28,6 +34,9 @@ Map<String, String> mpvTuning({required bool vod, required int bufferBytes}) {
     // de andar aos solavancos.
     'cache-pause-wait': vod ? '3' : '1',
     'network-timeout': '30',
+    // HLS com várias qualidades: pedir sempre a melhor (ou a mais leve em
+    // Poupar dados). O mpv escolhe pelo BANDWIDTH de cada variante.
+    'hls-bitrate': hlsBitrate,
     // Direto: analisar menos do fluxo antes de mostrar a 1.ª imagem
     // (o ffmpeg lê até 5 s/5 MB por defeito; medido 2,5 s de arranque).
     if (!vod) 'demuxer-lavf-analyzeduration': '1',
@@ -55,7 +64,12 @@ Future<void> tunePlayer(
 }) async {
   final native = player.platform;
   if (native is! NativePlayer) return;
-  for (final entry in mpvTuning(vod: vod, bufferBytes: bufferBytes).entries) {
+  final tuning = mpvTuning(
+    vod: vod,
+    bufferBytes: bufferBytes,
+    hlsBitrate: qualityPrefs.hlsBitrate,
+  );
+  for (final entry in tuning.entries) {
     try {
       await native.setProperty(entry.key, entry.value);
     } catch (_) {

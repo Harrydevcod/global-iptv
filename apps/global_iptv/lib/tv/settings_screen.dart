@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/channel_library.dart';
 import '../core/featured_prefs.dart';
+import '../core/stream_quality.dart';
 import '../core/trailer_finder.dart';
 import '../core/my_list.dart';
 import '../core/parental.dart';
@@ -407,6 +408,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: FilledButton(
                             onPressed: saveKeys,
                             child: const Text('Guardar chaves'),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    section('Qualidade de vídeo', [
+                      const ListTile(
+                        leading: Icon(Icons.high_quality_outlined),
+                        title: Text('Versão dos canais'),
+                        subtitle: Text(
+                          'Muitos canais existem em SD, HD, FHD e 4K. '
+                          'Automática toca a melhor e desce sozinha se a '
+                          'rede não aguentar; Poupar dados fica em HD.',
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SegmentedButton<QualityMode>(
+                            key: const ValueKey('modo-qualidade'),
+                            segments: [
+                              for (final mode in QualityMode.values)
+                                ButtonSegment(
+                                  value: mode,
+                                  label: Text(mode.label),
+                                ),
+                            ],
+                            selected: {qualityPrefs.mode},
+                            onSelectionChanged: (s) => setState(
+                              () => unawaited(qualityPrefs.setMode(s.first)),
+                            ),
                           ),
                         ),
                       ),

@@ -20,6 +20,7 @@ import 'core/profiles.dart';
 import 'core/reminders.dart';
 import 'core/watch_progress.dart';
 import 'core/catalog_cache.dart';
+import 'core/stream_quality.dart';
 import 'core/xtream.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
@@ -54,6 +55,8 @@ Future<void> main(List<String> args) async {
   await initMiniWindow();
   // Cópia local dos catálogos: as secções abrem logo e atualizam depois.
   defaultCatalogCache = CatalogDiskCache();
+  // Qualidade escolhida (Automática por defeito) antes do 1.º canal.
+  unawaited(qualityPrefs.load());
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)
@@ -1161,7 +1164,64 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool onBackup = false;
 
   Uri get playingUrl =>
-      (onBackup ? backupSources.backupFor(current) : null) ?? current.url;
+      (onBackup ? backupSources.backupFor(current) : null) ?? playing.url;
+
+  /// Versão do canal a tocar (outra qualidade do mesmo canal na lista);
+  /// `null` = a que foi escolhida.
+  PlaylistEntry? version;
+  PlaylistEntry get playing => version ?? current;
+
+  String get versionLabel {
+    final tier = tierOf(playing.title)?.label;
+    if (steppedDown) {
+      return tier == null
+          ? 'Qualidade reduzida (rede fraca)'
+          : '$tier · rede fraca';
+    }
+    return tier == null ? 'Melhor versão' : 'Melhor versão: $tier';
+  }
+
+  /// Desceu de qualidade porque a rede não aguentou.
+  bool steppedDown = false;
+
+  /// Paragens a carregar no último minuto (rede abaixo do débito do canal).
+  final bufferHits = <DateTime>[];
+
+  /// Escolhe a versão do canal conforme Definições > Qualidade.
+  void chooseVersion() {
+    steppedDown = false;
+    bufferHits.clear();
+    if (!widget.live) return;
+    final best = pickVersion(current, widget.channels, qualityPrefs.mode);
+    version = best.url == current.url ? null : best;
+  }
+
+  /// Passa para a versão pior seguinte; false se já está na mais leve.
+  bool stepDown() {
+    if (!widget.live || onBackup) return false;
+    if (qualityPrefs.mode == QualityMode.chosen) return false;
+    final lower = lowerVersion(playing, current, widget.channels);
+    if (lower == null) return false;
+    setState(() {
+      version = lower;
+      steppedDown = true;
+      attempts = 0;
+      reconnecting = true;
+    });
+    bufferHits.clear();
+    openCurrent();
+    return true;
+  }
+
+  /// Direto: 3 paragens a carregar num minuto = rede não chega; desce.
+  void countBuffering() {
+    if (!widget.live || zapWatch != null || failed) return;
+    final now = DateTime.now();
+    bufferHits
+      ..add(now)
+      ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
+    if (bufferHits.length >= 3) stepDown();
+  }
 
   /// Mede pedido de canal → imagem a correr (diagnóstico de zapping).
   Stopwatch? zapWatch;
@@ -1499,6 +1559,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ..add(
         player.stream.buffering.listen((buffering) {
           watchStall(buffering);
+          if (buffering && player.state.playing) countBuffering();
           if (buffering && zapWatch != null) zapLoaded = true;
           if (!buffering && player.state.playing && mounted) {
             maybeRecordZap();
@@ -1518,7 +1579,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     // Do leitor adotado não há 1.ª imagem a medir (já estava a tocar).
     if (adopted == null) startZap();
-    if (adopted != null) {
+    chooseVersion();
+    if (adopted != null && version == null) {
       // Já está a tocar (veio da pré-visualização): não volta a abrir.
       generation++;
     } else if (widget.live) {
@@ -1591,6 +1653,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
       return;
     }
+    // Outra versão do mesmo canal (pior qualidade): após 1 tentativa falhada.
+    if (attempts >= 1 && stepDown()) return;
     // Fonte de reserva: após 2 tentativas falhadas na fonte principal, se o
     // operador publicou um URL alternativo, passa para ele antes do erro.
     if (!onBackup && attempts >= 2) {
@@ -1628,6 +1692,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     onlineTimer?.cancel();
     setState(() {
       onBackup = false; // "Tentar outra vez" volta à fonte principal.
+      chooseVersion();
       failed = false;
       reconnecting = false;
       attempts = 0;
@@ -1664,6 +1729,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       index = target;
       current = widget.channels[index];
       onBackup = false;
+      chooseVersion();
       failed = false;
       reconnecting = false;
       attempts = 0;
@@ -1697,7 +1763,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     // Veio da pré-visualização: devolve o leitor à lista, que continua a
     // tocar o mesmo vídeo (ou o canal/episódio para onde se mudou).
-    if (adopted != null && !failed && !onBackup && !inMini) {
+    if (adopted != null && !failed && !onBackup && version == null && !inMini) {
       previewReturn.offer(current.url, (player, controller));
     } else {
       player.dispose();
@@ -1881,6 +1947,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: Chip(
                   avatar: Icon(Icons.swap_horiz, size: 18),
                   label: Text('Fonte de reserva'),
+                ),
+              ),
+            ),
+          if (widget.live &&
+              !failed &&
+              (steppedDown || (showBanner && version != null)))
+            Positioned(
+              right: 24,
+              bottom: onBackup ? 80 : 32,
+              child: IgnorePointer(
+                child: Chip(
+                  key: const ValueKey('versao-canal'),
+                  avatar: Icon(
+                    steppedDown ? Icons.network_check : Icons.hd,
+                    size: 18,
+                  ),
+                  label: Text(versionLabel),
                 ),
               ),
             ),
