@@ -1,0 +1,58 @@
+// Mesma biblioteca Material usada pelo resto da app durante a migração.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Cor do contorno do elemento focado (visível a 3 metros da TV).
+const tvFocusColor = Color(0xffffffff);
+
+/// Setas cima/baixo mudam sempre de elemento, mesmo dentro de campos de
+/// texto de uma linha (por defeito o Flutter "prende" o foco no campo, o que
+/// bloqueia a navegação com o comando da TV). Esquerda/direita continuam a
+/// mover o cursor no texto.
+class TvNavigation extends StatelessWidget {
+  const TvNavigation({super.key, required this.child});
+  final Widget child;
+
+  static const shortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
+      TraversalDirection.up,
+      ignoreTextFields: false,
+    ),
+    SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(
+      TraversalDirection.down,
+      ignoreTextFields: false,
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) =>
+      Shortcuts(shortcuts: shortcuts, child: child);
+}
+
+WidgetStateProperty<BorderSide?> _focusSide(BorderSide? normal) =>
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? const BorderSide(color: tvFocusColor, width: 3)
+          : normal,
+    );
+
+/// Acrescenta ao tema um foco bem visível para uso com comando.
+ThemeData tvTheme(ThemeData base) {
+  final outline = BorderSide(color: base.colorScheme.outline);
+  return base.copyWith(
+    focusColor: base.colorScheme.primary.withValues(alpha: 0.35),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(side: _focusSide(null)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(side: _focusSide(outline)),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(side: _focusSide(null)),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(side: _focusSide(null)),
+    ),
+  );
+}

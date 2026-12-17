@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner do launcher Android TV (proporção 16:9, 320x180 dp).
+     Provisório: substituir pelo banner final da marca (PNG 320x180 em drawable-xhdpi). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Fundo -->
+    <path android:fillColor="#090E1C" android:pathData="M0,0h320v180h-320z"/>
+    <!-- Faixa de destaque -->
+    <path android:fillColor="#151B2D" android:pathData="M0,130h320v50h-320z"/>
+    <path android:fillColor="#A77CFF" android:pathData="M0,128h320v4h-320z"/>
+    <!-- Círculo com botão play -->
+    <path android:fillColor="#A77CFF"
+        android:pathData="M160,64m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0"/>
+    <path android:fillColor="#090E1C"
+        android:pathData="M160,64m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M148,44L182,64L148,84Z"/>
+</vector>

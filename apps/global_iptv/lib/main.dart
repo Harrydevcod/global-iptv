@@ -7,6 +7,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'core/m3u.dart';
+import 'tv/tv_navigation.dart';
+import 'tv/tv_player_keys.dart';
 import 'xtream_screen.dart';
 
 void main() {
@@ -21,13 +23,16 @@ class GlobalIptv extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData.dark(useMaterial3: true).copyWith(
-      scaffoldBackgroundColor: const Color(0xff090e1c),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xffa77cff),
-        surface: Color(0xff151b2d),
+    theme: tvTheme(
+      ThemeData.dark(useMaterial3: true).copyWith(
+        scaffoldBackgroundColor: const Color(0xff090e1c),
+        colorScheme: const ColorScheme.dark(
+          primary: Color(0xffa77cff),
+          surface: Color(0xff151b2d),
+        ),
       ),
     ),
+    builder: (context, child) => TvNavigation(child: child!),
     home: const HomeScreen(),
   );
 }
@@ -140,6 +145,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     OutlinedButton.icon(
+                      // Primeiro foco do comando da TV ao abrir a app.
+                      autofocus: true,
                       onPressed: () => Navigator.push(
                         context,
                         MaterialPageRoute<void>(
@@ -310,6 +317,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
               'Não foi possível reproduzir este conteúdo. Verifique a fonte e a ligação.',
             ),
           )
-        : Center(child: Video(controller: controller)),
+        : TvPlayerKeys(
+            onToggle: () => unawaited(player.playOrPause()),
+            onPlay: () => unawaited(player.play()),
+            onPause: () => unawaited(player.pause()),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Center(child: Video(controller: controller)),
+                // Indicador de pausa visível de longe quando se usa o comando.
+                StreamBuilder<bool>(
+                  stream: player.stream.playing,
+                  initialData: true,
+                  builder: (context, snapshot) => snapshot.data == false
+                      ? const IgnorePointer(
+                          child: Icon(
+                            Icons.pause_circle_filled,
+                            size: 96,
+                            color: Color(0xccffffff),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
   );
 }

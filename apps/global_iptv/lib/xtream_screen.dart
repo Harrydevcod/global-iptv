@@ -343,8 +343,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
         style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 16),
-      for (final source in sources)
+      for (final (index, source) in sources.indexed)
         ListTile(
+          autofocus: index == 0,
           leading: const Icon(Icons.live_tv),
           title: Text(source.name.isEmpty ? 'Fonte Xtream' : source.name),
           subtitle: Text(Uri.tryParse(source.server)?.host ?? ''),
@@ -379,6 +380,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         (Icons.video_library_outlined, 'Séries'),
       ].indexed)
         ListTile(
+          autofocus: entry.$1 == 0,
           leading: Icon(entry.$2.$1),
           title: Text(entry.$2.$2),
           trailing: const Icon(Icons.chevron_right),
