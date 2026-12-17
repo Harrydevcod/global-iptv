@@ -1,0 +1,67 @@
+# Gera o instalador Windows (GlobalIPTV-Setup-x.y.z.exe) da app.
+# Descarregar: separador Actions > "Instalador Windows" > Artifacts.
+name: Instalador Windows
+
+on:
+  push:
+    branches: [main, feat/android-tv]
+    paths:
+      - 'apps/global_iptv/**'
+      - '.github/workflows/windows-installer.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/global_iptv
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release --build-number=${{ github.run_number }}
+
+      # Runtime do Visual C++ ao lado do exe: a app abre em PCs que não o
+      # têm instalado (distribuição "app-local" permitida pela Microsoft).
+      - name: Runtime do Visual C++
+        run: |
+          $out = 'build\windows\x64\runner\Release'
+          Get-ChildItem C:\Windows\System32 -Include msvcp140*.dll,vcruntime140*.dll,concrt140.dll -File -Name |
+            ForEach-Object { Copy-Item "C:\Windows\System32\$_" $out -Force; "copiado $_" }
+
+      - name: Inno Setup
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          }
+
+      - name: Criar instalador
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([\d.]+)').Matches[0].Groups[1].Value
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' }
+          & $iscc "/DAppVersion=$version" windows\installer\global_iptv.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem build\installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: global-iptv-windows-setup-${{ github.run_number }}
+          path: apps/global_iptv/build/installer/*.exe
+          retention-days: 30
