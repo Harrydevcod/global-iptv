@@ -28,10 +28,14 @@ class XtreamItem {
     this.cover = '',
     this.rating = '',
     this.added = 0,
+    this.year = 0,
   });
 
   /// Quando entrou no catálogo (segundos Unix; 0 se o painel não diz).
   final int added;
+
+  /// Ano de lançamento (campo do painel ou "(2023)" no nome; 0 = não se sabe).
+  final int year;
   final String id;
   final String name;
   final XtreamKind kind;
@@ -49,6 +53,35 @@ class XtreamItem {
 
   /// Classificação do painel (ex.: "7.4"), vazia se não vier.
   final String rating;
+}
+
+final _yearField = RegExp(r'(?<!\d)((?:19|20)\d\d)(?!\d)');
+final _yearInName = RegExp(
+  r'(?:[\(\[]\s*((?:19|20)\d\d)\s*[\)\]])|(?:[-–|:]\s*((?:19|20)\d\d)\s*$)',
+);
+
+/// Ano de lançamento de um filme/série: campos `year`, `releaseDate`,
+/// `release_date`, `releasedate` ou o ano no nome ("Título (2023)",
+/// "Título - 2023"). 0 se não houver ou for estranho.
+int releaseYearOf(Map<dynamic, dynamic> row, String name) {
+  final now = DateTime.now().year + 1;
+  int? valid(String? text) {
+    if (text == null) return null;
+    final m = _yearField.firstMatch(text);
+    final y = m == null ? null : int.parse(m.group(1)!);
+    return y != null && y >= 1900 && y <= now ? y : null;
+  }
+
+  for (final key in ['year', 'releaseDate', 'release_date', 'releasedate']) {
+    final y = valid(row[key]?.toString());
+    if (y != null) return y;
+  }
+  final m = _yearInName.firstMatch(name);
+  if (m != null) {
+    final y = int.parse(m.group(1) ?? m.group(2)!);
+    if (y >= 1900 && y <= now) return y;
+  }
+  return 0;
 }
 
 class XtreamCategory {
@@ -487,6 +520,7 @@ class XtreamClient {
                     '${row['added'] ?? row['last_modified'] ?? ''}',
                   ) ??
                   0,
+              year: kind == XtreamKind.live ? 0 : releaseYearOf(row, name),
             );
           })
           .where((item) => _validId(item.id) && item.name.isNotEmpty),

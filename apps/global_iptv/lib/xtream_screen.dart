@@ -32,6 +32,7 @@ import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 import 'tv/tv_navigation.dart';
+import 'tv/year_filter.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -133,6 +134,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
   final categoriesLoaded = [false, false, false];
   final requestVersion = [0, 0, 0];
   String? country;
+
+  /// Filtro por ano de lançamento (filmes e séries).
+  YearRange? yearFilter;
   String? categoryId;
 
   /// Barra lateral agrupada por tipo (Desporto, Notícias...) em vez de país.
@@ -954,6 +958,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         categoryId == null &&
         query.isEmpty &&
         country == null &&
+        yearFilter == null &&
         widget.movieBrowse;
     final filteredGroups = arrangeGroups(
       groups
@@ -981,7 +986,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
               ) &&
               (country == null ||
                   countryForCategory(byId[item.categoryId]?.name ?? '') ==
-                      country),
+                      country) &&
+              (currentTab == 0 ||
+                  yearFilter == null ||
+                  yearFilter!.matches(item.year)),
         )
         .toList(growable: false);
     // TV em direto: vista de favoritos ou recentes, na ordem do cliente.
@@ -1051,6 +1059,20 @@ class _XtreamScreenState extends State<XtreamScreen> {
         }
       });
     }
+
+    Widget yearButton() => YearFilterButton(
+      value: yearFilter,
+      onChanged: (range) {
+        setState(() => yearFilter = range);
+        // Ano sem categoria: precisa do catálogo todo deste separador.
+        if (range != null &&
+            categoryId == null &&
+            catalog[currentTab] == null &&
+            !sectionLoading[currentTab]) {
+          unawaited(loadItems(currentTab, null));
+        }
+      },
+    );
 
     Widget viewToggle() => SegmentedButton<bool>(
       showSelectedIcon: false,
@@ -1309,6 +1331,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
               icon: const Icon(Icons.grid_view),
               label: const Text('Guia de TV'),
             ),
+          if (currentTab != 0) yearButton(),
           if (currentTab != 0) viewToggle(),
         ],
       ),
@@ -1453,6 +1476,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   onChanged: chooseCategory,
                 ),
               ),
+              if (currentTab != 0) yearButton(),
               if (currentTab != 0) viewToggle(),
               OutlinedButton.icon(
                 onPressed: organizeGroups,
