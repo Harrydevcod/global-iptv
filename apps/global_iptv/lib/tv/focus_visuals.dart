@@ -162,6 +162,14 @@ class ScrollRowState extends State<ScrollRow> {
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
               );
+              // Na vertical, a fila inteira (com o título) fica à vista;
+              // sem isto o título saía pelo topo.
+              Scrollable.ensureVisible(
+                this.context,
+                alignment: 0.06,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              );
             },
             child: widget.itemBuilder(context, i),
           ),

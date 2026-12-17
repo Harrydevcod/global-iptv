@@ -69,5 +69,27 @@ ThemeData tvTheme(ThemeData base) {
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(side: _focusSide(null)),
     ),
+    // Segmentos (TV/Filmes/Séries, Mosaico/Lista): o cinzento por defeito
+    // quase não se vê na TV; contorno branco e segmento em laranja.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: _focusSide(outline),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => !states.contains(WidgetState.focused)
+              ? null
+              : states.contains(WidgetState.selected)
+              // Já escolhido (fundo verde-água): só clarear.
+              ? Colors.white.withValues(alpha: 0.3)
+              : const Color(0x73ff9800),
+        ),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? const BorderSide(color: tvFocusColor, width: 3)
+            : BorderSide(color: base.colorScheme.outlineVariant),
+      ),
+    ),
   );
 }

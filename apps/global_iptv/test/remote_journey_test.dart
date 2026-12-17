@@ -205,4 +205,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SearchScreen), findsOneWidget);
   });
+
+  test('tema TV: segmentos e etiquetas com contorno branco no foco', () {
+    final theme = tvTheme(ThemeData.dark(useMaterial3: true));
+    final focused = {WidgetState.focused};
+    final side = theme.segmentedButtonTheme.style!.side!.resolve(focused);
+    expect(side?.color, tvFocusColor);
+    expect(side?.width, 3);
+    final chip = theme.chipTheme.side! as WidgetStateBorderSide;
+    expect(chip.resolve(focused)?.color, tvFocusColor);
+    expect(
+      theme.segmentedButtonTheme.style!.overlayColor!.resolve({
+        WidgetState.focused,
+        WidgetState.selected,
+      }),
+      isNot(const Color(0x73ff9800)),
+    );
+  });
 }
