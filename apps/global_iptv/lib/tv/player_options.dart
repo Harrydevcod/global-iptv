@@ -43,7 +43,12 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.subtitleDelay = 0,
     this.onSubtitleDelay,
     this.onPictureInPicture,
+    this.pipTitle = 'Imagem sobre imagem',
+    this.pipHint = 'Também entra sozinho ao sair da app',
   });
+
+  /// Texto da opção de janela pequena (no PC: mini-leitor).
+  final String pipTitle, pipHint;
 
   /// "Imagem sobre imagem" (só Android com PiP; null esconde).
   final VoidCallback? onPictureInPicture;
@@ -193,8 +198,8 @@ class PlayerOptionsPanel extends StatelessWidget {
         ListTile(
           dense: true,
           leading: const Icon(Icons.picture_in_picture_alt, size: 20),
-          title: const Text('Imagem sobre imagem'),
-          subtitle: const Text('Também entra sozinho ao sair da app'),
+          title: Text(pipTitle),
+          subtitle: Text(pipHint),
           onTap: onPictureInPicture,
         ),
       ],

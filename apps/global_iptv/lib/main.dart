@@ -29,6 +29,7 @@ import 'tv/home_nav.dart';
 import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
+import 'tv/mini_window.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
 import 'tv/poster_grid.dart';
@@ -41,9 +42,10 @@ import 'tv/tv_player_keys.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  await initMiniWindow();
   runApp(const GlobalIptv());
 }
 
@@ -825,6 +827,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
   // --- Imagem sobre imagem (Android) ---
   bool inPip = false, pipSupported = false;
 
+  // PC: mini-leitor sempre visível no canto do ecrã.
+  bool inMini = false;
+
+  void onMiniChanged() {
+    if (!mounted) return;
+    setState(() {
+      inMini = miniWindow.active.value;
+      if (inMini) {
+        showOptions = false;
+        showBanner = false;
+      }
+    });
+    if (!inMini) refocusPlayer();
+  }
+
+  void enterMini() {
+    closeOptions();
+    unawaited(miniWindow.enter());
+  }
+
   void onPipChanged() {
     if (!mounted) return;
     setState(() {
@@ -1156,7 +1178,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onTranslateSubtitle: lastSubtitle == null ? null : translateSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
-      onPictureInPicture: pipSupported ? enterPip : null,
+      onPictureInPicture: pipSupported
+          ? enterPip
+          : (miniWindow.enabled ? enterMini : null),
+      pipTitle: pipSupported ? 'Imagem sobre imagem' : 'Mini-leitor',
+      pipHint: pipSupported
+          ? 'Também entra sozinho ao sair da app'
+          : 'Janela pequena sempre visível; duplo clique volta',
       onSubtitle: (i) async {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
@@ -1246,6 +1274,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void initState() {
     super.initState();
     pictureInPicture.inPip.addListener(onPipChanged);
+    miniWindow.active.addListener(onMiniChanged);
     unawaited(setupPip());
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
@@ -1415,6 +1444,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     seekHintTimer?.cancel();
     saveProgress(force: true);
     pictureInPicture.inPip.removeListener(onPipChanged);
+    miniWindow.active.removeListener(onMiniChanged);
+    if (inMini) unawaited(miniWindow.exit());
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
     for (final subscription in subscriptions) {
@@ -1425,20 +1456,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => inPip
-      // Na janela pequena só o vídeo, sem barra nem avisos.
-      ? ColoredBox(
-          color: Colors.black,
-          child: Center(
-            child: Video(
-              controller: controller,
-              fit: aspect.boxFit,
-              aspectRatio: aspect.ratio,
-              controls: NoVideoControls,
-            ),
-          ),
+  Widget build(BuildContext context) => inMini
+      ? MiniPlayerFrame(
+          onRestore: () => unawaited(miniWindow.exit()),
+          child: compactVideo(),
         )
+      : inPip
+      ? compactVideo()
       : fullPlayer();
+
+  /// Na janela pequena só o vídeo, sem barra nem avisos.
+  Widget compactVideo() => ColoredBox(
+    color: Colors.black,
+    child: Center(
+      child: Video(
+        controller: controller,
+        fit: aspect.boxFit,
+        aspectRatio: aspect.ratio,
+        controls: NoVideoControls,
+      ),
+    ),
+  );
 
   Widget fullPlayer() => Scaffold(
     appBar: AppBar(title: Text(current.title)),
