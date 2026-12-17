@@ -5,7 +5,9 @@ import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/source_store.dart';
+import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
+import 'tv/guide_repository.dart';
 
 class XtreamScreen extends StatefulWidget {
   const XtreamScreen({
@@ -635,6 +637,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     selected: liveView == value,
                     onSelected: (_) => setState(() => liveView = value),
                   ),
+                if (visible.isNotEmpty)
+                  ActionChip(
+                    avatar: const Icon(Icons.grid_view, size: 18),
+                    label: const Text('Guia de TV'),
+                    onPressed: () => openGuide(visible),
+                  ),
               ],
             ),
           ],
@@ -720,6 +728,49 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  final guides = GuideRepository();
+
+  /// Grelha do guia dos canais visíveis que o fornecedor liga ao XMLTV.
+  void openGuide(List<XtreamItem> visible) {
+    final active = client;
+    if (active == null) return;
+    final items = [
+      for (final item in visible)
+        if (item.kind == XtreamKind.live && item.epgChannelId.isNotEmpty) item,
+    ];
+    final channels = [
+      for (final item in items)
+        if (entryOf(item) case final entry?)
+          GuideChannel(entry, item.epgChannelId),
+    ];
+    if (channels.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Este fornecedor não envia guia para estes canais.'),
+        ),
+      );
+      return;
+    }
+    final ids = {for (final c in channels) c.xmltvId};
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => EpgGridScreen(
+          channels: channels,
+          library: library,
+          load: ({bool refresh = false}) =>
+              guides.load(active, ids, refresh: refresh),
+          onPlay: (gridContext, index) {
+            final item = items.firstWhere(
+              (i) => i.id == channels[index].entry.epgId,
+            );
+            play(item, items);
+          },
+        ),
       ),
     );
   }

@@ -32,6 +32,7 @@ class ChannelLibrary {
   List<String> _favorites = [];
   List<PlaylistEntry> _recents = [];
   Map<String, String> _aspects = {};
+  Map<String, int> _shifts = {};
   bool _loaded = false;
   Future<void>? _loading;
 
@@ -62,6 +63,14 @@ class ChannelLibrary {
                 e.key as String: e.value as String,
           };
         }
+        final shifts = data['epg_shift'];
+        if (shifts is Map) {
+          _shifts = {
+            for (final e in shifts.entries)
+              if (e.key is String && e.value is int)
+                e.key as String: e.value as int,
+          };
+        }
       }
     } catch (_) {
       // Dados ilegíveis: começa vazio em vez de bloquear a app.
@@ -89,8 +98,23 @@ class ChannelLibrary {
           {'title': r.title, 'url': '${r.url}', 'epg_id': ?r.epgId},
       ],
       'aspects': _aspects,
+      'epg_shift': _shifts,
     }),
   );
+
+  /// Acerto de fuso do guia deste canal, em minutos (0 = sem acerto).
+  int epgShiftFor(PlaylistEntry channel) => _shifts[channelKey(channel)] ?? 0;
+
+  Future<void> setEpgShift(PlaylistEntry channel, int minutes) async {
+    await load();
+    final key = channelKey(channel);
+    if (minutes == 0) {
+      _shifts.remove(key);
+    } else {
+      _shifts[key] = minutes;
+    }
+    await _save();
+  }
 
   /// Proporção guardada para o canal (nome de [AspectMode]), ou null.
   String? aspectFor(PlaylistEntry channel) => _aspects[channelKey(channel)];

@@ -14,12 +14,16 @@ class XtreamItem {
     required this.kind,
     this.extension = '',
     this.categoryId = '',
+    this.epgChannelId = '',
   });
   final String id;
   final String name;
   final XtreamKind kind;
   final String extension;
   final String categoryId;
+
+  /// `channel id` do canal no guia XMLTV (vazio se o fornecedor não o der).
+  final String epgChannelId;
 }
 
 class XtreamCategory {
@@ -117,6 +121,17 @@ class XtreamClient {
       ['player_api.php'],
       {'username': username, 'password': password, 'action': ?action, ...extra},
     );
+    final bytes = await _download(uri);
+    try {
+      return jsonDecode(utf8.decode(bytes));
+    } catch (_) {
+      throw const XtreamException(
+        'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
+      );
+    }
+  }
+
+  Future<Uint8List> _download(Uri uri) async {
     try {
       final request = await _http.getUrl(uri).timeout(_timeout);
       request.followRedirects = false;
@@ -135,7 +150,7 @@ class XtreamClient {
         }
         bytes.add(chunk);
       }
-      return jsonDecode(utf8.decode(bytes.takeBytes()));
+      return bytes.takeBytes();
     } on XtreamException {
       rethrow;
     } catch (_) {
@@ -166,6 +181,17 @@ class XtreamClient {
     return parseShortEpg(data);
   }
 
+  /// Guia completo em XMLTV (`xmltv.php`). Pode ter dezenas de MB.
+  Future<String> xmltv() async {
+    final bytes = await _download(
+      _uri(['xmltv.php'], {'username': username, 'password': password}),
+    );
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  /// Identifica o servidor e a conta sem a palavra-passe (chave de cache).
+  String get accountKey => '${base.host}:${base.port}|$username';
+
   Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) async {
     final action = switch (kind) {
       XtreamKind.live => 'get_live_streams',
@@ -194,6 +220,7 @@ class XtreamClient {
               kind: kind,
               extension: row['container_extension']?.toString() ?? '',
               categoryId: row['category_id']?.toString() ?? '',
+              epgChannelId: row['epg_channel_id']?.toString().trim() ?? '',
             );
           })
           .where((item) => _validId(item.id) && item.name.isNotEmpty),
