@@ -70,7 +70,7 @@ void main() {
     expect(mimeFor(Uri.parse('http://s/movie/u/p/1.mp4')), 'video/mp4');
     final didl = didlFor(media, 'Sport & TV');
     expect(didl, contains('Sport &amp; TV'));
-    expect(didl, contains('http-get:*:video/mp2t:*'));
+    expect(didl, contains('http-get:*:video/mp2t:DLNA.ORG_OP=00'));
     final soap = soapEnvelope(
       'urn:schemas-upnp-org:service:AVTransport:1',
       'SetAVTransportURI',
@@ -103,6 +103,67 @@ void main() {
     await tv.play(Uri.parse('http://srv/live/u/p/1.ts'), title: 'RTC');
     expect(actions, ['Stop"', 'SetAVTransportURI"', 'Play"']);
     expect(sentUri, 'http://srv/live/u/p/1.ts');
+    await server.close(force: true);
+  });
+
+  test(
+    'Samsung recusa o 1.º formato: tenta o seguinte e no fim o HLS',
+    () async {
+      HttpOverrides.global = null;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final uris = <String>[];
+      server.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        final action = request.headers.value('SOAPACTION')!;
+        if (action.contains('SetAVTransportURI')) {
+          final uri = RegExp(
+            r'<CurrentURI>(.*?)</CurrentURI>',
+          ).firstMatch(body)![1]!;
+          uris.add(uri);
+          // Só aceita a versão .m3u8 (como algumas Samsung no direto).
+          if (!uri.endsWith('.m3u8')) {
+            request.response.statusCode = 500;
+            request.response.write(
+              '<s:Envelope><s:Body><s:Fault><detail><UPnPError>'
+              '<errorCode>714</errorCode></UPnPError></detail></s:Fault>'
+              '</s:Body></s:Envelope>',
+            );
+          }
+        }
+        await request.response.close();
+      });
+      final tv = DlnaRenderer(
+        name: 'TV',
+        control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
+      );
+      await tv.play(Uri.parse('http://srv/live/u/p/1.ts'), live: true);
+      expect(uris.last, 'http://srv/live/u/p/1.m3u8');
+      expect(uris.length, 4);
+      await server.close(force: true);
+    },
+  );
+
+  test('erro da TV diz o código UPnP mas não o endereço', () async {
+    HttpOverrides.global = null;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((r) async {
+      await r.drain<void>();
+      r.response.statusCode = 500;
+      r.response.write('<errorCode>716</errorCode>');
+      await r.response.close();
+    });
+    final tv = DlnaRenderer(
+      name: 'TV',
+      control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
+    );
+    await expectLater(
+      tv.play(Uri.parse('http://srv/movie/utilizador/segredo/1.mkv')),
+      throwsA(
+        isA<CastException>()
+            .having((e) => e.message, 'message', contains('716'))
+            .having((e) => e.message, 'message', isNot(contains('segredo'))),
+      ),
+    );
     await server.close(force: true);
   });
 

@@ -1224,8 +1224,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Direto: 3 paragens a carregar num minuto = rede não chega; desce.
   void countBuffering() {
-    if (!widget.live || zapWatch != null || failed) return;
+    if (!widget.live || zapWatch != null || failed || casting != null) return;
     final now = DateTime.now();
+    // O arranque de um canal também "carrega": não conta como rede fraca.
+    final opened = openedAt;
+    if (opened != null && now.difference(opened) < const Duration(seconds: 8)) {
+      return;
+    }
     bufferHits
       ..add(now)
       ..removeWhere((t) => now.difference(t) > const Duration(minutes: 1));
@@ -1239,6 +1244,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? latencyTimer;
   double playbackRate = 1.0;
   DateTime? lastJump;
+  int farChecks = 0;
+
+  /// Quando o vídeo atual foi aberto (ignorar o arranque nas medições).
+  DateTime? openedAt;
 
   /// Direto em baixa latência: a cada segundo vê quanto vídeo está em
   /// reserva; acelera 5% até voltar a ~3 s ou salta para o direto.
@@ -1253,6 +1262,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> tuneLatency() async {
     if (!mounted || casting != null || failed || zapWatch != null) return;
+    // Logo após abrir, o servidor manda um bloco de vídeo de uma vez: a
+    // reserva parece grande mas desce sozinha. Espera antes de decidir.
+    final opened = openedAt;
+    if (opened != null &&
+        DateTime.now().difference(opened) < const Duration(seconds: 10)) {
+      return;
+    }
     if (!player.state.playing || player.state.buffering) return;
     final native = player.platform;
     if (native is! NativePlayer) return;
@@ -1267,6 +1283,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (ahead == null || !mounted) return;
     final step = latencyStep(ahead, playbackRate);
     if (step.jump) {
+      // Só salta se continuar longe do direto 5 s seguidos.
+      if (++farChecks < 5) return;
+      farChecks = 0;
       final now = DateTime.now();
       final last = lastJump;
       if (last == null || now.difference(last) > const Duration(minutes: 1)) {
@@ -1275,6 +1294,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
       return;
     }
+    farChecks = 0;
     if (step.rate != playbackRate) {
       playbackRate = step.rate;
       unawaited(player.setRate(step.rate));
@@ -1831,6 +1851,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       unawaited(sendToTv());
       return;
     }
+    openedAt = DateTime.now();
+    farChecks = 0;
     if (playbackRate != 1.0) {
       playbackRate = 1.0;
       unawaited(player.setRate(1.0));

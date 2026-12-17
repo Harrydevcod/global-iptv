@@ -70,6 +70,13 @@ DlnaRenderer? parseRendererDescription(String body, Uri location) {
   return null;
 }
 
+/// Direto Xtream em HLS (`/live/u/p/1.ts` → `/live/u/p/1.m3u8`).
+Uri hlsVariant(Uri media) {
+  final path = media.path;
+  if (!path.toLowerCase().endsWith('.ts')) return media;
+  return media.replace(path: '${path.substring(0, path.length - 3)}.m3u8');
+}
+
 /// Tipo do vídeo para a TV (algumas recusam sem isto).
 String mimeFor(Uri media) {
   final path = media.path.toLowerCase();
@@ -87,15 +94,22 @@ String _escape(String text) => text
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
+/// Marcas DLNA que as Samsung/LG exigem para vídeo em fluxo (sem isto
+/// recusam o SetAVTransportURI com erro 714/716 ou 500).
+const dlnaStreamingFlags =
+    'DLNA.ORG_OP=00;DLNA.ORG_CI=0;'
+    'DLNA.ORG_FLAGS=01700000000000000000000000000000';
+
 /// Metadados DIDL-Lite (título e tipo) enviados com o endereço.
-String didlFor(Uri media, String title) =>
+String didlFor(Uri media, String title, {bool dlnaFlags = true}) =>
     '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
     'xmlns:dc="http://purl.org/dc/elements/1.1/" '
     'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
     '<item id="0" parentID="-1" restricted="1">'
     '<dc:title>${_escape(title)}</dc:title>'
     '<upnp:class>object.item.videoItem</upnp:class>'
-    '<res protocolInfo="http-get:*:${mimeFor(media)}:*">'
+    '<res protocolInfo="http-get:*:${mimeFor(media)}:'
+    '${dlnaFlags ? dlnaStreamingFlags : '*'}">'
     '${_escape(media.toString())}</res>'
     '</item></DIDL-Lite>';
 
@@ -141,10 +155,17 @@ class DlnaRenderer extends CastTarget {
       final response = await request.close().timeout(
         const Duration(seconds: 8),
       );
-      await response.drain<void>();
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 5), onTimeout: () => '');
       if (response.statusCode >= 300) {
-        // Mensagem fixa: o URL do vídeo tem credenciais, nunca o mostrar.
-        throw CastException('A TV recusou o pedido ($action).');
+        // Só o código UPnP: o URL do vídeo tem credenciais, nunca o mostrar.
+        final code = RegExp(r'<errorCode>(\d+)</errorCode>').firstMatch(body);
+        throw CastException(
+          'A TV recusou o vídeo ($action, erro '
+          '${code?.group(1) ?? response.statusCode}).',
+        );
       }
     } on CastException {
       rethrow;
@@ -164,12 +185,31 @@ class DlnaRenderer extends CastTarget {
     } catch (_) {
       // Algumas TVs dão erro se nada estiver a tocar.
     }
-    await _call('SetAVTransportURI', {
-      'InstanceID': '0',
-      'CurrentURI': media.toString(),
-      'CurrentURIMetaData': didlFor(media, title),
-    });
-    await _call('Play', {'InstanceID': '0', 'Speed': '1'});
+    // Cada marca aceita coisas diferentes: tenta da mais completa para a
+    // mais simples, e no direto Xtream também a versão HLS (.m3u8).
+    final attempts = <(Uri, String)>[
+      (media, didlFor(media, title)),
+      (media, didlFor(media, title, dlnaFlags: false)),
+      (media, ''),
+      if (live && media.path.toLowerCase().endsWith('.ts'))
+        for (final hls in [hlsVariant(media)]) (hls, didlFor(hls, title)),
+    ];
+    CastException? last;
+    for (final (url, meta) in attempts) {
+      try {
+        await _call('SetAVTransportURI', {
+          'InstanceID': '0',
+          'CurrentURI': url.toString(),
+          'CurrentURIMetaData': meta,
+        });
+        await _call('Play', {'InstanceID': '0', 'Speed': '1'});
+        return;
+      } on CastException catch (e) {
+        last = e;
+        if (e.message.contains('não respondeu')) rethrow;
+      }
+    }
+    throw last ?? const CastException('A TV recusou o vídeo.');
   }
 
   @override
