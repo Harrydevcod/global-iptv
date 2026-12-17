@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/core/xtream.dart';
 import 'package:global_iptv/core/source_store.dart';
 import 'package:global_iptv/xtream_screen.dart';
@@ -57,6 +58,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: XtreamScreen(
+          // Fluxo por categoria (o destaque de filmes tem testes próprios).
+          movieBrowse: false,
+          parental: ParentalControl(),
           onPlay: (_, _, _) {},
           clientFactory: (_, _, _) => client,
         ),
@@ -89,6 +93,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: XtreamScreen(
+          // Fluxo por categoria (o destaque de filmes tem testes próprios).
+          movieBrowse: false,
+          parental: ParentalControl(),
           onPlay: (_, _, _) {},
           clientFactory: (_, _, _) => FakeClient(reject: true),
         ),
@@ -114,6 +121,9 @@ void main() {
       final client = FakeClient();
       Widget screen() => MaterialApp(
         home: XtreamScreen(
+          // Fluxo por categoria (o destaque de filmes tem testes próprios).
+          movieBrowse: false,
+          parental: ParentalControl(),
           onPlay: (_, _, _) {},
           clientFactory: (_, _, _) => client,
         ),
