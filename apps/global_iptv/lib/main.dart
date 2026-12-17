@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'tv/live_playback.dart';
+import 'tv/mini_guide.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'xtream_screen.dart';
@@ -160,13 +162,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            onPlayLive: (context, channels, index) =>
+                            onPlayLive: (context, channels, index, epg) =>
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute<void>(
                                     builder: (_) => PlayerScreen.live(
                                       channels: channels,
                                       index: index,
+                                      epg: epg,
                                     ),
                                   ),
                                 ),
@@ -293,18 +296,26 @@ class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.entry})
     : channels = const [],
       index = 0,
-      live = false;
+      live = false,
+      epg = null;
 
   /// Canal em direto com lista de canais: cima/baixo trocam de canal e o
   /// leitor religa sozinho quando a emissão cai.
-  PlayerScreen.live({super.key, required this.channels, required this.index})
-    : entry = channels[index],
-      live = true;
+  PlayerScreen.live({
+    super.key,
+    required this.channels,
+    required this.index,
+    this.epg,
+  }) : entry = channels[index],
+       live = true;
 
   final PlaylistEntry entry;
   final List<PlaylistEntry> channels;
   final int index;
   final bool live;
+
+  /// Guia do canal para o mini-guia "agora / a seguir" (opcional).
+  final EpgLoader? epg;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -322,8 +333,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int attempts = 0;
   int generation = 0;
   Timer? retryTimer, bannerTimer;
+  final epgCache = EpgCache();
+  List<EpgProgram> programs = const [];
 
   bool get hasChannels => widget.channels.length > 1;
+
+  /// Pede o guia em segundo plano; nunca atrasa nem bloqueia a imagem.
+  void loadEpg() {
+    final loader = widget.epg;
+    if (loader == null) return;
+    final target = current;
+    final now = DateTime.now();
+    final cached = epgCache.peek(target, now);
+    if (cached != null) {
+      programs = cached;
+      return;
+    }
+    programs = const [];
+    epgCache
+        .get(target, loader, now)
+        .then((list) {
+          if (mounted && identical(current, target)) {
+            setState(() => programs = list);
+          }
+        })
+        .catchError((Object _) {
+          // Sem guia: o mini-guia mostra só o nome do canal.
+        });
+  }
+
+  /// OK: primeiro mostra o mini-guia; com o mini-guia visível, pausa/retoma.
+  void onOk() {
+    if (failed) {
+      retry();
+    } else if (showBanner) {
+      unawaited(player.playOrPause());
+    } else {
+      setState(() => flashBanner(const Duration(seconds: 5)));
+    }
+  }
 
   @override
   void initState() {
@@ -348,8 +396,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           }
         }),
       );
-    if (hasChannels) flashBanner();
     openCurrent();
+    if (hasChannels || widget.epg != null) flashBanner();
   }
 
   void openCurrent() {
@@ -395,10 +443,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     openCurrent();
   }
 
-  void flashBanner() {
+  void flashBanner([Duration duration = const Duration(seconds: 4)]) {
     bannerTimer?.cancel();
     showBanner = true;
-    bannerTimer = Timer(const Duration(seconds: 3), () {
+    loadEpg();
+    bannerTimer = Timer(duration, () {
       if (mounted) setState(() => showBanner = false);
     });
   }
@@ -432,7 +481,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(current.title)),
     body: TvPlayerKeys(
-      onToggle: failed ? retry : () => unawaited(player.playOrPause()),
+      onToggle: widget.live ? onOk : () => unawaited(player.playOrPause()),
       onPlay: () => unawaited(player.play()),
       onPause: () => unawaited(player.pause()),
       onChannelUp: hasChannels ? () => switchChannel(-1) : null,
@@ -488,25 +537,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
               left: 24,
               top: 24,
               child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xcc090e1c),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xffa77cff)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    child: Text(
-                      '${index + 1}  ${current.title}',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                child: MiniGuide(
+                  number: hasChannels ? index + 1 : null,
+                  title: current.title,
+                  programs: programs,
+                  now: DateTime.now(),
                 ),
               ),
             ),

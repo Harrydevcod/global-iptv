@@ -81,7 +81,7 @@ void main() {
       MaterialApp(
         home: XtreamScreen(
           onPlay: (_, _, _) => fail('devia usar a lista de canais'),
-          onPlayLive: (_, list, index) {
+          onPlayLive: (_, list, index, _) {
             channels = list;
             start = index;
           },
@@ -106,5 +106,6 @@ void main() {
     expect(channels?.map((c) => c.title), ['RTC', 'TCV', 'Record']);
     expect(start, 1);
     expect(channels![1].url.path, '/live/user/pass/11.ts');
+    expect(channels![1].epgId, '11');
   });
 }

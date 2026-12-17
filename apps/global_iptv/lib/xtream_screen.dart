@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'core/source_store.dart';
@@ -19,6 +20,7 @@ class XtreamScreen extends StatefulWidget {
     BuildContext context,
     List<PlaylistEntry> channels,
     int index,
+    EpgLoader epg,
   )?
   onPlayLive;
   final XtreamClient Function(String server, String username, String password)?
@@ -619,14 +621,26 @@ class _XtreamScreenState extends State<XtreamScreen> {
         try {
           if (identical(channel, item)) start = channels.length;
           channels.add(
-            PlaylistEntry(title: channel.name, url: client!.stream(channel)),
+            PlaylistEntry(
+              title: channel.name,
+              url: client!.stream(channel),
+              epgId: channel.id,
+            ),
           );
         } on XtreamException {
           continue;
         }
       }
       if (channels.isNotEmpty) {
-        onPlayLive(context, channels, start);
+        final active = client!;
+        onPlayLive(
+          context,
+          channels,
+          start,
+          (entry) => entry.epgId == null
+              ? Future.value(const <EpgProgram>[])
+              : active.shortEpg(entry.epgId!),
+        );
         return;
       }
     }

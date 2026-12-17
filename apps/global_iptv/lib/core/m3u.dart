@@ -1,8 +1,11 @@
 /// Uma entrada de lista, sem abrir ou validar o destino de rede.
 class PlaylistEntry {
-  const PlaylistEntry({required this.title, required this.url});
+  const PlaylistEntry({required this.title, required this.url, this.epgId});
   final String title;
   final Uri url;
+
+  /// Identificador do canal no guia (no Xtream, o `stream_id`).
+  final String? epgId;
 }
 
 /// Lê entradas EXTINF com URLs HTTP(S). Ignora entradas incompletas.

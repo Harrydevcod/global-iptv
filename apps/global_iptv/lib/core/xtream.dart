@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'epg.dart';
+
 enum XtreamKind { live, movie, series }
 
 class XtreamItem {
@@ -152,6 +154,16 @@ class XtreamClient {
             info['status'].toString().toLowerCase() != 'active')) {
       throw const XtreamException('A conta não foi aceite ou não está ativa.');
     }
+  }
+
+  /// Guia curto de um canal em direto (agora e os próximos programas).
+  Future<List<EpgProgram>> shortEpg(String streamId, {int limit = 4}) async {
+    if (!_validId(streamId)) return const [];
+    final data = await _get(
+      action: 'get_short_epg',
+      extra: {'stream_id': streamId, 'limit': '$limit'},
+    );
+    return parseShortEpg(data);
   }
 
   Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) async {
