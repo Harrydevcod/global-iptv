@@ -33,6 +33,8 @@ class ChannelLibrary {
   List<PlaylistEntry> _recents = [];
   Map<String, String> _aspects = {};
   Map<String, int> _shifts = {};
+  Set<String> _hiddenGroups = {};
+  List<String> _pinnedGroups = [];
   bool _loaded = false;
   Future<void>? _loading;
 
@@ -71,6 +73,14 @@ class ChannelLibrary {
                 e.key as String: e.value as int,
           };
         }
+        _hiddenGroups = {
+          for (final g in (data['hidden_groups'] as List? ?? const []))
+            if (g is String) g,
+        };
+        _pinnedGroups = [
+          for (final g in (data['pinned_groups'] as List? ?? const []))
+            if (g is String) g,
+        ];
       }
     } catch (_) {
       // Dados ilegíveis: começa vazio em vez de bloquear a app.
@@ -99,8 +109,49 @@ class ChannelLibrary {
       ],
       'aspects': _aspects,
       'epg_shift': _shifts,
+      'hidden_groups': _hiddenGroups.toList(),
+      'pinned_groups': _pinnedGroups,
     }),
   );
+
+  /// Grupos (categorias) ocultos e fixados no topo. A chave do grupo inclui
+  /// a conta e o tipo: `<servidor|utilizador>|<tipo>|<category_id>`.
+  bool isGroupHidden(String groupKey) => _hiddenGroups.contains(groupKey);
+
+  /// Posição entre os fixados, ou -1.
+  int groupPinRank(String groupKey) => _pinnedGroups.indexOf(groupKey);
+
+  Future<void> setGroupHidden(String groupKey, bool hidden) async {
+    await load();
+    if (hidden) {
+      _hiddenGroups.add(groupKey);
+      _pinnedGroups.remove(groupKey);
+    } else {
+      _hiddenGroups.remove(groupKey);
+    }
+    await _save();
+  }
+
+  Future<void> setGroupPinned(String groupKey, bool pinned) async {
+    await load();
+    _pinnedGroups.remove(groupKey);
+    if (pinned) {
+      _pinnedGroups.add(groupKey);
+      _hiddenGroups.remove(groupKey);
+    }
+    await _save();
+  }
+
+  /// Sobe (-1) ou desce (+1) um grupo fixado.
+  Future<void> movePinnedGroup(String groupKey, int step) async {
+    await load();
+    final i = _pinnedGroups.indexOf(groupKey);
+    final j = i + step;
+    if (i < 0 || j < 0 || j >= _pinnedGroups.length) return;
+    _pinnedGroups[i] = _pinnedGroups[j];
+    _pinnedGroups[j] = groupKey;
+    await _save();
+  }
 
   /// Acerto de fuso do guia deste canal, em minutos (0 = sem acerto).
   int epgShiftFor(PlaylistEntry channel) => _shifts[channelKey(channel)] ?? 0;

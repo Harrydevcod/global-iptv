@@ -9,6 +9,7 @@ import 'core/watch_progress.dart';
 import 'tv/next_episode.dart';
 import 'tv/epg_grid.dart';
 import 'tv/epg_rows.dart';
+import 'tv/group_organizer.dart';
 import 'tv/guide_repository.dart';
 import 'tv/search_screen.dart';
 
@@ -529,17 +530,25 @@ class _XtreamScreenState extends State<XtreamScreen> {
       countrySet.add('Outros');
     }
     final countries = countrySet.toList()..sort();
-    final filteredGroups = groups
-        .where(
-          (group) =>
-              country == null || countryForCategory(group.name) == country,
-        )
-        .toList();
+    String groupKey(String id) => '${client!.accountKey}|$currentTab|$id';
+    final filteredGroups = arrangeGroups(
+      groups
+          .where(
+            (group) =>
+                country == null || countryForCategory(group.name) == country,
+          )
+          .toList(),
+      groupKey,
+      library,
+    );
     var visible = items
         .where(
           (item) =>
               item.name.toLowerCase().contains(query) &&
               (categoryId == null || item.categoryId == categoryId) &&
+              // Grupos ocultos não aparecem em "Todas as categorias".
+              (categoryId != null ||
+                  !library.isGroupHidden(groupKey(item.categoryId))) &&
               (country == null ||
                   countryForCategory(byId[item.categoryId]?.name ?? '') ==
                       country),
@@ -612,7 +621,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 SizedBox(
                   width: 300,
                   child: DropdownButtonFormField<String>(
-                    key: ValueKey('$currentTab/$country'),
+                    key: ValueKey(
+                      '$currentTab/$country/${filteredGroups.map((g) => g.id).join(',')}',
+                    ),
                     initialValue: categoryId,
                     isExpanded: true,
                     decoration: const InputDecoration(
@@ -638,6 +649,30 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       if (currentTab != 0) loadItems(currentTab, value);
                     },
                   ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => OrganizeGroupsScreen(
+                          groups: groups,
+                          keyOf: groupKey,
+                          library: library,
+                        ),
+                      ),
+                    );
+                    if (!mounted) return;
+                    setState(() {
+                      // A categoria escolhida pode ter ficado oculta.
+                      if (categoryId != null &&
+                          library.isGroupHidden(groupKey(categoryId!))) {
+                        categoryId = null;
+                      }
+                    });
+                  },
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Organizar grupos'),
                 ),
               ],
             ),
