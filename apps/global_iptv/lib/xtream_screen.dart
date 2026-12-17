@@ -116,6 +116,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         title: item.name,
         url: active.stream(item),
         epgId: item.id,
+        logo: item.cover,
       );
     } on XtreamException {
       return null;
@@ -918,13 +919,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       subtitle: liveEntry != null && rows != null
                           ? NowNextLine(channel: liveEntry, scheduler: rows)
                           : null,
-                      leading: Icon(
-                        currentTab == 0
-                            ? Icons.live_tv
-                            : currentTab == 1
-                            ? Icons.movie_outlined
-                            : Icons.video_library_outlined,
-                      ),
+                      leading: currentTab == 0
+                          ? ChannelLogo(url: item.cover)
+                          : Icon(
+                              currentTab == 1
+                                  ? Icons.movie_outlined
+                                  : Icons.video_library_outlined,
+                            ),
                       trailing: currentTab == 0 && entryOf(item) != null
                           ? favoriteButton(entryOf(item)!)
                           : const Icon(Icons.chevron_right),
@@ -1177,6 +1178,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             title: channel.name,
             url: client!.stream(channel),
             epgId: channel.id,
+            logo: channel.cover,
           );
           channels.add(entry);
           if (channel.epgChannelId.isNotEmpty) {

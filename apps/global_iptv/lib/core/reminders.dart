@@ -25,6 +25,7 @@ class Reminder {
     'channel_title': channel.title,
     'url': channel.url.toString(),
     'epg_id': channel.epgId,
+    'logo': channel.logo,
     'title': title,
     'start': start.toUtc().toIso8601String(),
   };
@@ -42,6 +43,7 @@ class Reminder {
         title: '${json['channel_title'] ?? ''}',
         url: url,
         epgId: json['epg_id']?.toString(),
+        logo: '${json['logo'] ?? ''}',
       ),
       title: title,
       start: start.toUtc(),

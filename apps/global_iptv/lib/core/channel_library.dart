@@ -96,6 +96,7 @@ class ChannelLibrary {
       title: title,
       url: url,
       epgId: value['epg_id'] as String?,
+      logo: value['logo'] is String ? value['logo'] as String : '',
     );
   }
 
@@ -105,7 +106,12 @@ class ChannelLibrary {
       'favorites': _favorites,
       'recents': [
         for (final r in _recents)
-          {'title': r.title, 'url': '${r.url}', 'epg_id': ?r.epgId},
+          {
+            'title': r.title,
+            'url': '${r.url}',
+            'epg_id': ?r.epgId,
+            if (r.logo.isNotEmpty) 'logo': r.logo,
+          },
       ],
       'aspects': _aspects,
       'epg_shift': _shifts,

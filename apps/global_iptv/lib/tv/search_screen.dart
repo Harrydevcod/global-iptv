@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/search.dart';
+import 'poster_grid.dart';
 import '../core/xtream.dart';
 
 /// Pesquisa única: canais, filmes e séries numa só caixa.
@@ -114,7 +115,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ..addAll([
           for (final item in results)
             ListTile(
-              leading: Icon(icons[kind]),
+              leading: ChannelLogo(url: item.cover, fallback: icons[kind]!),
               title: Text(item.name),
               onTap: () => widget.onOpen(context, item, results),
             ),

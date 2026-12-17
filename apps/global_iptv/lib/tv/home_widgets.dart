@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/epg.dart';
+import 'poster_grid.dart';
 import 'tv_navigation.dart';
 
 /// Margens seguras de TV (diretrizes Android TV: 48 dp nos lados, 27 dp em
@@ -19,6 +20,7 @@ class HomeTile extends StatefulWidget {
     required this.onPressed,
     this.subtitle,
     this.icon,
+    this.logo = '',
     this.width = 196,
     this.height = 118,
     this.progress,
@@ -31,6 +33,9 @@ class HomeTile extends StatefulWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
+
+  /// Logótipo do canal; se houver, aparece no lugar do ícone.
+  final String logo;
   final VoidCallback onPressed;
   final double width, height;
 
@@ -82,7 +87,9 @@ class _HomeTileState extends State<HomeTile> {
                 children: [
                   Row(
                     children: [
-                      if (widget.icon != null)
+                      if (widget.logo.isNotEmpty)
+                        ChannelLogo(url: widget.logo, size: 40)
+                      else if (widget.icon != null)
                         Icon(widget.icon, color: widget.accent, size: 28),
                       const Spacer(),
                       if (widget.badge != null)

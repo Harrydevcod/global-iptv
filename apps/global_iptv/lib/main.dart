@@ -21,6 +21,7 @@ import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
+import 'tv/poster_grid.dart';
 import 'tv/reminder_watcher.dart';
 import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
@@ -433,6 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: recents[i].title,
                 subtitle: i == 0 ? 'Último canal' : null,
                 icon: Icons.tv,
+                logo: recents[i].logo,
                 badge: channelLibrary.isFavorite(recents[i])
                     ? Icons.star
                     : null,
@@ -517,7 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final entry = visible[index];
                       return ListTile(
-                        leading: const Icon(Icons.live_tv),
+                        leading: ChannelLogo(url: entry.logo),
                         title: Text(entry.title),
                         trailing: const Icon(Icons.play_arrow),
                         onTap: () => Navigator.push(
@@ -1226,6 +1228,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 child: MiniGuide(
                   number: hasChannels ? index + 1 : null,
                   title: current.title,
+                  logo: current.logo,
                   programs: programs,
                   now: DateTime.now(),
                 ),

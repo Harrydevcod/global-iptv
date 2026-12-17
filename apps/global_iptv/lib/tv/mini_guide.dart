@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/epg.dart';
+import 'poster_grid.dart';
 import '../core/m3u.dart';
 
 /// Cache do guia por canal, para não pedir o EPG a cada zapping.
@@ -50,9 +51,11 @@ class MiniGuide extends StatelessWidget {
     required this.programs,
     required this.now,
     this.number,
+    this.logo = '',
   });
 
   final String title;
+  final String logo;
   final int? number;
   final List<EpgProgram> programs;
   final DateTime now;
@@ -75,12 +78,25 @@ class MiniGuide extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                [if (number != null) '$number', title].join('  '),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (logo.isNotEmpty) ...[
+                    ChannelLogo(url: logo, size: 44),
+                    const SizedBox(width: 12),
+                  ],
+                  Flexible(
+                    child: Text(
+                      [if (number != null) '$number', title].join('  '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (current != null) ...[
                 const SizedBox(height: 8),

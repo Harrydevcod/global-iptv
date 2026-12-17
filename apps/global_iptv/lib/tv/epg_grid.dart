@@ -8,6 +8,7 @@ import '../core/channel_library.dart';
 import '../core/epg.dart';
 import '../core/m3u.dart';
 import '../core/reminders.dart';
+import 'poster_grid.dart';
 import '../core/xmltv.dart';
 
 /// O programa [program] de [channel] pode ser visto de novo (arquivo)?
@@ -353,10 +354,20 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
             width: nameWidth,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                '${index + 1}  ${channel.entry.title}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  if (channel.entry.logo.isNotEmpty) ...[
+                    ChannelLogo(url: channel.entry.logo, size: 32),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      '${index + 1}  ${channel.entry.title}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

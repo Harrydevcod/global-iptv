@@ -225,3 +225,43 @@ class CatalogViewPrefs {
 }
 
 final catalogViewPrefs = CatalogViewPrefs();
+
+/// Logótipo de um canal (`stream_icon` do Xtream ou `tvg-logo` do M3U).
+/// Sem logótipo, ou se a imagem falhar, mostra [fallback].
+class ChannelLogo extends StatelessWidget {
+  const ChannelLogo({
+    super.key,
+    required this.url,
+    this.size = 40,
+    this.fallback = Icons.live_tv,
+  });
+
+  final String url;
+  final double size;
+  final IconData fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = posterUrl(url);
+    final icon = Icon(
+      fallback,
+      size: size * 0.6,
+      color: const Color(0xffa77cff),
+    );
+    return SizedBox(
+      width: size,
+      height: size,
+      child: uri == null
+          ? Center(child: icon)
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.network(
+                uri.toString(),
+                fit: BoxFit.contain,
+                cacheWidth: (size * 3).round(),
+                errorBuilder: (_, _, _) => Center(child: icon),
+              ),
+            ),
+    );
+  }
+}
