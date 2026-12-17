@@ -1521,7 +1521,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
-    player.dispose();
+    // Veio da pré-visualização: devolve o leitor à lista, que continua a
+    // tocar o mesmo vídeo (ou o canal/episódio para onde se mudou).
+    if (adopted != null && !failed && !onBackup && !inMini) {
+      previewReturn.offer(current.url, (player, controller));
+    } else {
+      player.dispose();
+    }
     super.dispose();
   }
 

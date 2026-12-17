@@ -396,8 +396,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
+  /// Ao voltar do ecrã inteiro, reabre a pré-visualização do mesmo vídeo.
+  void Function(Uri)? returnListener;
+
   @override
   void dispose() {
+    if (previewReturn.onOffered == returnListener) {
+      previewReturn.onOffered = null;
+    }
     _epgRows?.dispose();
     client?.close();
     sourceName.dispose();
@@ -1275,6 +1281,20 @@ class _XtreamScreenState extends State<XtreamScreen> {
   void maximize(XtreamItem item, List<XtreamItem> visible) {
     final entry = previewEntryOf(item);
     if (entry != null) playerHandoff.request(entry.url);
+    previewReturn.onOffered = returnListener = (url) {
+      if (!mounted) return;
+      final active = client;
+      for (final candidate in visible) {
+        try {
+          if (active?.stream(candidate) == url) {
+            setState(() => previewItem = candidate);
+            return;
+          }
+        } on XtreamException {
+          continue;
+        }
+      }
+    };
     setState(() => previewItem = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) play(item, visible);
@@ -1794,6 +1814,17 @@ class _SeasonsViewState extends State<_SeasonsView> {
   /// Episódio em pré-visualização (ecrãs largos).
   XtreamItem? previewItem;
 
+  /// Ao voltar do ecrã inteiro, reabre a pré-visualização do episódio.
+  void Function(Uri)? returnListener;
+
+  @override
+  void dispose() {
+    if (previewReturn.onOffered == returnListener) {
+      previewReturn.onOffered = null;
+    }
+    super.dispose();
+  }
+
   WatchProgress get progress => widget.screen.progress ?? watchProgress;
 
   PlaylistEntry? entryOf(XtreamItem item) {
@@ -1821,6 +1852,23 @@ class _SeasonsViewState extends State<_SeasonsView> {
   void maximize(List<XtreamItem> ordered, XtreamItem item) {
     final entry = entryOf(item);
     if (entry != null) playerHandoff.request(entry.url);
+    previewReturn.onOffered = returnListener = (url) {
+      if (!mounted) return;
+      for (final candidate in ordered) {
+        if (entryOf(candidate)?.url == url) {
+          setState(() {
+            previewItem = candidate;
+            season = widget.groups.entries
+                .firstWhere(
+                  (g) => g.value.contains(candidate),
+                  orElse: () => MapEntry(season, const []),
+                )
+                .key;
+          });
+          return;
+        }
+      }
+    };
     setState(() => previewItem = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.screen.open(context, ordered, item);

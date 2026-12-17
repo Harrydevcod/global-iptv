@@ -147,8 +147,10 @@ class _MediaKitPreview extends StatefulWidget {
 }
 
 class _MediaKitPreviewState extends State<_MediaKitPreview> {
-  late final player = createPlayer(vod: !widget.live);
-  late final controller = VideoController(player);
+  /// Leitor que volta do ecrã inteiro (continua onde estava).
+  late final returned = previewReturn.take(widget.channel.url);
+  late final player = returned?.$1 ?? createPlayer(vod: !widget.live);
+  late final controller = returned?.$2 ?? VideoController(player);
   StreamSubscription<String>? errors;
   bool failed = false;
 
@@ -158,7 +160,7 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
     errors = player.stream.error.listen((_) {
       if (mounted) setState(() => failed = true);
     });
-    open();
+    if (returned == null) open();
   }
 
   void open() {

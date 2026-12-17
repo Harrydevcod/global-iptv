@@ -72,6 +72,10 @@ class PlayerHandoff<T> {
   final void Function(T value) release;
   final Duration timeout;
 
+  /// Avisado quando um leitor fica à espera (ex.: a lista volta a mostrar
+  /// a pré-visualização desse vídeo).
+  void Function(Uri url)? onOffered;
+
   Uri? _wanted, _url;
   T? _value;
   Timer? _expire;
@@ -89,6 +93,7 @@ class PlayerHandoff<T> {
     _url = url;
     _value = value;
     _expire = Timer(timeout, _drop);
+    onOffered?.call(url);
   }
 
   /// O ecrã inteiro leva o leitor se for o mesmo vídeo.
@@ -111,5 +116,11 @@ class PlayerHandoff<T> {
 }
 
 final playerHandoff = PlayerHandoff<(Player, VideoController)>(
+  release: (value) => unawaited(value.$1.dispose()),
+);
+
+/// Caminho inverso: ao sair do ecrã inteiro, o vídeo continua a tocar na
+/// pré-visualização da lista (sem recarregar).
+final previewReturn = PlayerHandoff<(Player, VideoController)>(
   release: (value) => unawaited(value.$1.dispose()),
 );

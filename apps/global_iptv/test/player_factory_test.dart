@@ -41,6 +41,19 @@ void main() {
       expect(released, isEmpty);
     });
 
+    test('ao voltar do ecrã inteiro a lista é avisada do vídeo', () {
+      final handoff = PlayerHandoff<String>(release: (_) {});
+      Uri? announced;
+      handoff.onOffered = (url) {
+        announced = url;
+        // A lista reabre a pré-visualização, que leva o leitor.
+        expect(handoff.take(url), 'leitor');
+      };
+      handoff.offer(other, 'leitor');
+      expect(announced, other);
+      expect(handoff.take(other), isNull);
+    });
+
     testWidgets('se ninguém levar o leitor, é fechado', (tester) async {
       final released = <String>[];
       final handoff = PlayerHandoff<String>(
