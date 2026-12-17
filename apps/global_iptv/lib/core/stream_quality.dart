@@ -130,6 +130,30 @@ PlaylistEntry? lowerVersion(
   return versions[at + 1];
 }
 
+/// Atraso do direto em relação à emissão.
+enum LatencyMode {
+  /// Reserva maior: menos paragens em redes instáveis.
+  normal('Normal'),
+
+  /// Reserva curta e acelera até ao direto (desporto).
+  low('Baixa latência');
+
+  const LatencyMode(this.label);
+  final String label;
+}
+
+/// Reserva (s) que o modo baixa latência tenta manter.
+const lowLatencyTarget = 3.0;
+
+/// O que fazer com [ahead] segundos de vídeo em reserva no direto:
+/// velocidade a usar e se deve saltar para o direto (voltar a ligar).
+({double rate, bool jump}) latencyStep(double ahead, double rate) {
+  if (ahead >= 15) return (rate: 1.0, jump: true);
+  if (ahead > lowLatencyTarget + 2) return (rate: 1.05, jump: false);
+  if (ahead <= lowLatencyTarget) return (rate: 1.0, jump: false);
+  return (rate: rate, jump: false); // Entre os dois: mantém.
+}
+
 /// Escolha de qualidade do aparelho (vale para todos os perfis).
 class QualityPrefs extends ChangeNotifier {
   QualityPrefs({FlutterSecureStorage? storage})
@@ -137,10 +161,15 @@ class QualityPrefs extends ChangeNotifier {
   final FlutterSecureStorage _storage;
   static const _key = 'global_iptv_quality_v1';
 
+  static const _latencyKey = 'global_iptv_latency_v1';
+
   QualityMode _mode = QualityMode.auto;
+  LatencyMode _latency = LatencyMode.normal;
   Future<void>? _loading;
 
   QualityMode get mode => _mode;
+  LatencyMode get latency => _latency;
+  bool get lowLatency => _latency == LatencyMode.low;
 
   /// HLS: variante a pedir ao mpv ("max" = melhor; "min" = poupar dados).
   String get hlsBitrate => _mode == QualityMode.saver ? 'min' : 'max';
@@ -153,10 +182,24 @@ class QualityPrefs extends ChangeNotifier {
         _mode = found.first;
         notifyListeners();
       }
+      final rawLatency = await _storage.read(key: _latencyKey);
+      final latency = LatencyMode.values.where((m) => m.name == rawLatency);
+      if (latency.isNotEmpty && latency.first != _latency) {
+        _latency = latency.first;
+        notifyListeners();
+      }
     } catch (_) {
       // Sem armazenamento: fica Automática.
     }
   }();
+
+  Future<void> setLatency(LatencyMode latency) async {
+    _latency = latency;
+    notifyListeners();
+    try {
+      await _storage.write(key: _latencyKey, value: latency.name);
+    } catch (_) {}
+  }
 
   Future<void> setMode(QualityMode mode) async {
     _mode = mode;

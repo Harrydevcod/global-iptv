@@ -22,18 +22,23 @@ Map<String, String> mpvTuning({
   required int bufferBytes,
   String hlsBitrate = 'max',
   bool sharpen = false,
+  bool lowLatency = false,
 }) {
+  final quick = lowLatency && !vod;
   final mib = bufferBytes ~/ (1024 * 1024);
   return {
     'cache': 'yes',
     // Ler até 10 min à frente nos filmes (limitado pela memória acima).
-    'cache-secs': vod ? '600' : '20',
-    'demuxer-readahead-secs': vod ? '600' : '20',
+    'cache-secs': vod ? '600' : (quick ? '5' : '20'),
+    'demuxer-readahead-secs': vod ? '600' : (quick ? '5' : '20'),
     'demuxer-max-bytes': '${mib}MiB',
     'demuxer-max-back-bytes': vod ? '48MiB' : '8MiB',
     // Se o buffer esvaziar, espera 3 s de vídeo antes de continuar, em vez
     // de andar aos solavancos.
-    'cache-pause-wait': vod ? '3' : '1',
+    'cache-pause-wait': vod ? '3' : (quick ? '0.5' : '1'),
+    // Baixa latência: o HLS começa no segmento mais recente (o ffmpeg
+    // começa 3 atrás por defeito, ~6 a 18 s de atraso a mais).
+    if (quick) 'demuxer-lavf-o': 'live_start_index=-1',
     'network-timeout': '30',
     // HLS com várias qualidades: pedir sempre a melhor (ou a mais leve em
     // Poupar dados). O mpv escolhe pelo BANDWIDTH de cada variante.
@@ -87,6 +92,7 @@ Future<void> tunePlayer(
     bufferBytes: bufferBytes,
     hlsBitrate: qualityPrefs.hlsBitrate,
     sharpen: sharpenImage(),
+    lowLatency: qualityPrefs.lowLatency,
   );
   for (final entry in tuning.entries) {
     try {

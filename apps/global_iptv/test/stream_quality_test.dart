@@ -113,4 +113,25 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'baixa latência: acelera até ~3 s de reserva e salta se ficar longe',
+    () {
+      expect(latencyStep(2.5, 1.05).rate, 1.0);
+      expect(latencyStep(8, 1.0).rate, 1.05);
+      expect(latencyStep(4, 1.05).rate, 1.05); // ainda a apanhar
+      expect(latencyStep(4, 1.0).rate, 1.0);
+      expect(latencyStep(20, 1.0).jump, isTrue);
+    },
+  );
+
+  test('baixa latência só mexe no direto', () {
+    final live = mpvTuning(vod: false, bufferBytes: 1 << 25, lowLatency: true);
+    expect(live['cache-secs'], '5');
+    expect(live['demuxer-lavf-o'], 'live_start_index=-1');
+    final vod = mpvTuning(vod: true, bufferBytes: 1 << 25, lowLatency: true);
+    expect(vod['cache-secs'], '600');
+    expect(vod.containsKey('demuxer-lavf-o'), isFalse);
+    expect(mpvTuning(vod: false, bufferBytes: 1 << 25)['cache-secs'], '20');
+  });
 }

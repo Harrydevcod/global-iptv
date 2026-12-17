@@ -18,6 +18,7 @@ const statsProperties = [
   'frame-drop-count',
   'decoder-frame-drop-count',
   'demuxer-cache-duration',
+  'speed',
   'cache-speed',
   'paused-for-cache',
 ];
@@ -69,6 +70,15 @@ List<(String, String)> statsLines(
   final cache = _num(p['demuxer-cache-duration']);
   if (cache != null) {
     lines.add(('Reserva', '${cache.toStringAsFixed(1)} s de vídeo'));
+    // No direto, a reserva é o atraso que a app acrescenta à emissão.
+    lines.add(('Atraso da app', '≈ ${cache.toStringAsFixed(1)} s'));
+  }
+  final rate = _num(p['speed']);
+  if (rate != null && (rate - 1).abs() > 0.001) {
+    lines.add((
+      'Velocidade',
+      '${rate.toStringAsFixed(2)}x (a apanhar o direto)',
+    ));
   }
   final decoder = (_num(p['decoder-frame-drop-count']) ?? 0).toInt();
   final display = (_num(p['frame-drop-count']) ?? 0).toInt();

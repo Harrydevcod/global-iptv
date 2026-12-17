@@ -1235,6 +1235,60 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  // --- Baixa latência (Definições > Qualidade de vídeo) ---
+  Timer? latencyTimer;
+  double playbackRate = 1.0;
+  DateTime? lastJump;
+
+  /// Direto em baixa latência: a cada segundo vê quanto vídeo está em
+  /// reserva; acelera 5% até voltar a ~3 s ou salta para o direto.
+  void watchLatency() {
+    latencyTimer?.cancel();
+    if (!widget.live || !qualityPrefs.lowLatency) return;
+    latencyTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(tuneLatency()),
+    );
+  }
+
+  Future<void> tuneLatency() async {
+    if (!mounted || casting != null || failed || zapWatch != null) return;
+    if (!player.state.playing || player.state.buffering) return;
+    final native = player.platform;
+    if (native is! NativePlayer) return;
+    double? ahead;
+    try {
+      ahead = double.tryParse(
+        await native.getProperty('demuxer-cache-duration'),
+      );
+    } catch (_) {
+      return;
+    }
+    if (ahead == null || !mounted) return;
+    final step = latencyStep(ahead, playbackRate);
+    if (step.jump) {
+      final now = DateTime.now();
+      final last = lastJump;
+      if (last == null || now.difference(last) > const Duration(minutes: 1)) {
+        lastJump = now;
+        goLive();
+      }
+      return;
+    }
+    if (step.rate != playbackRate) {
+      playbackRate = step.rate;
+      unawaited(player.setRate(step.rate));
+    }
+  }
+
+  /// "Ir para o direto": volta a ligar e começa no ponto mais recente.
+  void goLive() {
+    if (!widget.live) return;
+    if (showOptions) closeOptions();
+    startZap();
+    openCurrent();
+  }
+
   /// Paragens seguidas sem versão mais leve para onde descer.
   bool weakNetwork = false;
 
@@ -1463,6 +1517,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
       onCast: () => unawaited(startCast()),
+      onGoLive: widget.live && casting == null ? goLive : null,
       castingTo: casting?.name,
       onStopCast: casting != null ? () => unawaited(stopCast()) : null,
       onStats: () => setState(() {
@@ -1566,6 +1621,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(setupPip());
     // PC: "Ecrã inteiro" é mesmo o ecrã todo, não só a janela da app.
     unawaited(desktopFullScreen.hold());
+    watchLatency();
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
       ..add(player.stream.width.listen((_) => updatePip()))
@@ -1775,6 +1831,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       unawaited(sendToTv());
       return;
     }
+    if (playbackRate != 1.0) {
+      playbackRate = 1.0;
+      unawaited(player.setRate(1.0));
+    }
     final mine = ++generation;
     stallTimer?.cancel();
     final resume = widget.live ? null : at ?? watchProgress.resumeAt(current);
@@ -1923,6 +1983,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    latencyTimer?.cancel();
     retryTimer?.cancel();
     stallTimer?.cancel();
     onlineTimer?.cancel();

@@ -131,10 +131,15 @@ void main() {
     expect(find.text('Privacidade'), findsOneWidget);
     expect(find.text('1 canais neste perfil'), findsOneWidget);
 
+    // A página de Definições é longa: rolar até à opção antes de tocar.
+    await tester.ensureVisible(find.text('Modo anónimo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Modo anónimo'));
     await tester.pumpAndSettle();
     expect(privateMode, isTrue);
 
+    await tester.ensureVisible(find.text('Apagar vistos recentemente'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar vistos recentemente'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Apagar'));

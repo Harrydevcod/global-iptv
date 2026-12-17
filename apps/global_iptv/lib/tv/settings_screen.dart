@@ -442,6 +442,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
+                      const ListTile(
+                        leading: Icon(Icons.timer_outlined),
+                        title: Text('Atraso no direto'),
+                        subtitle: Text(
+                          'Baixa latência fica mais perto da emissão '
+                          '(bom para desporto), mas pára mais em redes '
+                          'instáveis. Vale a partir do próximo canal.',
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SegmentedButton<LatencyMode>(
+                            key: const ValueKey('modo-latencia'),
+                            segments: [
+                              for (final mode in LatencyMode.values)
+                                ButtonSegment(
+                                  value: mode,
+                                  label: Text(mode.label),
+                                ),
+                            ],
+                            selected: {qualityPrefs.latency},
+                            onSelectionChanged: (s) => setState(
+                              () => unawaited(qualityPrefs.setLatency(s.first)),
+                            ),
+                          ),
+                        ),
+                      ),
                     ]),
                     section('Trailers', [
                       ListTile(

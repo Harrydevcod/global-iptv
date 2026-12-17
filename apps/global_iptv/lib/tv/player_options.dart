@@ -47,6 +47,7 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onOtherMonitor,
     this.onStats,
     this.onCast,
+    this.onGoLive,
     this.castingTo,
     this.onStopCast,
     this.pipTitle = 'Imagem sobre imagem',
@@ -55,6 +56,9 @@ class PlayerOptionsPanel extends StatelessWidget {
 
   /// "Enviar para a TV" (DLNA/Chromecast; null esconde).
   final VoidCallback? onCast;
+
+  /// Direto: volta a ligar no ponto mais recente (null esconde).
+  final VoidCallback? onGoLive;
 
   /// Nome da TV que está a tocar (null = toca aqui) e "Ver aqui".
   final String? castingTo;
@@ -213,6 +217,19 @@ class PlayerOptionsPanel extends StatelessWidget {
             isFavorite! ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
           ),
           onTap: onFavorite,
+        ),
+      ],
+      if (onGoLive != null) ...[
+        header('Direto'),
+        ListTile(
+          key: const ValueKey('opcao-ir-direto'),
+          dense: true,
+          leading: const Icon(Icons.fast_forward, size: 20),
+          title: const Text('Ir para o direto'),
+          subtitle: const Text(
+            'Tira o atraso acumulado (ex.: depois de parar)',
+          ),
+          onTap: onGoLive,
         ),
       ],
       if (onCast != null) ...[
