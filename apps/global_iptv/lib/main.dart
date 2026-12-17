@@ -12,6 +12,7 @@ import 'core/m3u.dart';
 import 'core/xtream.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
+import 'tv/player_options.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'xtream_screen.dart';
@@ -410,6 +411,91 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int? previousIndex;
   String typedNumber = '';
   Timer? numberTimer;
+  bool showOptions = false;
+  AspectMode aspect = AspectMode.fit;
+  final keysFocus = FocusNode(debugLabel: 'leitor');
+
+  /// Proporção guardada para o canal atual (padrão: Ajustar).
+  void loadAspect() {
+    final target = current;
+    aspect = AspectMode.fromName(channelLibrary.aspectFor(target));
+    channelLibrary.load().then((_) {
+      if (mounted && identical(current, target)) {
+        setState(
+          () => aspect = AspectMode.fromName(channelLibrary.aspectFor(target)),
+        );
+      }
+    });
+  }
+
+  static bool _realTrack(String id) => id != 'auto' && id != 'no';
+
+  List<AudioTrack> get audioTracks => [
+    for (final t in player.state.tracks.audio)
+      if (_realTrack(t.id)) t,
+  ];
+
+  List<SubtitleTrack> get subtitleTracks => [
+    for (final t in player.state.tracks.subtitle)
+      if (_realTrack(t.id)) t,
+  ];
+
+  void openOptions() => setState(() {
+    showOptions = true;
+    showBanner = false;
+  });
+
+  void closeOptions() {
+    setState(() => showOptions = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) keysFocus.requestFocus();
+    });
+  }
+
+  Widget optionsPanel() {
+    final audio = audioTracks, subtitles = subtitleTracks;
+    final track = player.state.track;
+    return PlayerOptionsPanel(
+      audio: [
+        for (var i = 0; i < audio.length; i++)
+          trackLabel(audio[i].title, audio[i].language, i),
+      ],
+      audioSelected: audio.indexWhere((t) => t.id == track.audio.id),
+      onAudio: (i) async {
+        await player.setAudioTrack(audio[i]);
+        if (mounted) setState(() {});
+      },
+      subtitles: [
+        for (var i = 0; i < subtitles.length; i++)
+          trackLabel(subtitles[i].title, subtitles[i].language, i),
+      ],
+      subtitleSelected: subtitles.indexWhere((t) => t.id == track.subtitle.id),
+      onSubtitle: (i) async {
+        await player.setSubtitleTrack(
+          i < 0 ? SubtitleTrack.no() : subtitles[i],
+        );
+        if (mounted) setState(() {});
+      },
+      aspect: aspect,
+      onAspect: (mode) {
+        setState(() => aspect = mode);
+        unawaited(
+          channelLibrary.setAspect(
+            current,
+            mode == AspectMode.fit ? null : mode.name,
+          ),
+        );
+      },
+      isFavorite: widget.live ? channelLibrary.isFavorite(current) : null,
+      onFavorite: widget.live
+          ? () async {
+              await channelLibrary.toggleFavorite(current);
+              if (mounted) setState(() {});
+            }
+          : null,
+      onClose: closeOptions,
+    );
+  }
 
   /// Guarda o canal nos recentes (alimenta "Recentes" e "Continuar").
   void remember() {
@@ -494,6 +580,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     openCurrent();
     remember();
+    loadAspect();
     if (hasChannels || widget.epg != null) flashBanner();
   }
 
@@ -573,6 +660,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     openCurrent();
     remember();
+    loadAspect();
   }
 
   @override
@@ -580,6 +668,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     retryTimer?.cancel();
     bannerTimer?.cancel();
     numberTimer?.cancel();
+    keysFocus.dispose();
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -601,6 +690,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? () => setState(() => flashBanner(const Duration(seconds: 5)))
           : null,
       onDigit: hasChannels ? onDigit : null,
+      onOptions: openOptions,
+      enabled: !showOptions,
+      focusNode: keysFocus,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -646,7 +738,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             )
           else
-            Center(child: Video(controller: controller)),
+            Center(
+              child: Video(
+                controller: controller,
+                fit: aspect.boxFit,
+                aspectRatio: aspect.ratio,
+              ),
+            ),
           // Indicador de pausa visível de longe quando se usa o comando.
           if (!failed)
             StreamBuilder<bool>(
@@ -687,6 +785,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
+          if (showOptions) Positioned.fill(child: optionsPanel()),
         ],
       ),
     ),

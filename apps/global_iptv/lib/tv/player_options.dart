@@ -1,0 +1,159 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+/// Proporção da imagem escolhida pelo cliente (guardada por canal).
+enum AspectMode {
+  fit('Ajustar', BoxFit.contain, null),
+  fill('Preencher', BoxFit.cover, null),
+  wide('16:9', BoxFit.fill, 16 / 9),
+  classic('4:3', BoxFit.fill, 4 / 3);
+
+  const AspectMode(this.label, this.boxFit, this.ratio);
+  final String label;
+  final BoxFit boxFit;
+
+  /// Proporção forçada; null usa a da emissão.
+  final double? ratio;
+
+  static AspectMode fromName(String? name) =>
+      values.where((m) => m.name == name).firstOrNull ?? fit;
+}
+
+/// Painel lateral do leitor (seta direita): áudio, legendas, proporção e
+/// favorito. O vídeo continua por trás; voltar fecha o painel.
+class PlayerOptionsPanel extends StatelessWidget {
+  const PlayerOptionsPanel({
+    super.key,
+    required this.audio,
+    required this.audioSelected,
+    required this.onAudio,
+    required this.subtitles,
+    required this.subtitleSelected,
+    required this.onSubtitle,
+    required this.aspect,
+    required this.onAspect,
+    required this.onClose,
+    this.isFavorite,
+    this.onFavorite,
+  });
+
+  /// Nomes das faixas de áudio da emissão e a escolhida (-1 = automática).
+  final List<String> audio;
+  final int audioSelected;
+  final ValueChanged<int> onAudio;
+
+  /// Faixas de legendas (sem "Desligadas") e a escolhida (-1 = desligadas).
+  final List<String> subtitles;
+  final int subtitleSelected;
+  final ValueChanged<int> onSubtitle;
+
+  final AspectMode aspect;
+  final ValueChanged<AspectMode> onAspect;
+
+  /// Null esconde a opção (ex.: filmes sem lista de canais).
+  final bool? isFavorite;
+  final VoidCallback? onFavorite;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    var first = true;
+    Widget option(String label, bool selected, VoidCallback onTap) {
+      final autofocus = first;
+      first = false;
+      return ListTile(
+        dense: true,
+        autofocus: autofocus,
+        selected: selected,
+        leading: Icon(
+          selected ? Icons.radio_button_checked : Icons.radio_button_off,
+          size: 20,
+        ),
+        title: Text(label),
+        onTap: onTap,
+      );
+    }
+
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Color(0xffff9800),
+        ),
+      ),
+    );
+
+    Widget note(String text) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Text(text, style: const TextStyle(color: Colors.white60)),
+    );
+
+    final children = <Widget>[
+      header('Áudio'),
+      if (audio.length < 2)
+        note(audio.isEmpty ? 'Faixa única' : audio.first)
+      else
+        for (var i = 0; i < audio.length; i++)
+          option(audio[i], i == audioSelected, () => onAudio(i)),
+      header('Legendas'),
+      option('Desligadas', subtitleSelected < 0, () => onSubtitle(-1)),
+      for (var i = 0; i < subtitles.length; i++)
+        option(subtitles[i], i == subtitleSelected, () => onSubtitle(i)),
+      header('Proporção'),
+      for (final mode in AspectMode.values)
+        option(mode.label, mode == aspect, () => onAspect(mode)),
+      if (isFavorite != null && onFavorite != null) ...[
+        header('Favorito'),
+        ListTile(
+          dense: true,
+          leading: Icon(isFavorite! ? Icons.star : Icons.star_border, size: 20),
+          title: Text(
+            isFavorite! ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+          ),
+          onTap: onFavorite,
+        ),
+      ],
+      const SizedBox(height: 16),
+    ];
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onClose();
+      },
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Material(
+          color: const Color(0xee090e1c),
+          child: SizedBox(
+            width: 340,
+            // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor
+            // focado, e as setas não saem do painel.
+            child: FocusScope(
+              autofocus: true,
+              child: ListView(
+                padding: const EdgeInsets.only(top: 8),
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Nome legível de uma faixa: título, senão idioma, senão "Faixa N".
+String trackLabel(String? title, String? language, int position) {
+  final t = title?.trim() ?? '';
+  final l = language?.trim() ?? '';
+  if (t.isNotEmpty && l.isNotEmpty && t.toLowerCase() != l.toLowerCase()) {
+    return '$t ($l)';
+  }
+  if (t.isNotEmpty) return t;
+  if (l.isNotEmpty) return l;
+  return 'Faixa ${position + 1}';
+}

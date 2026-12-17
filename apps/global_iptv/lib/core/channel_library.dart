@@ -31,6 +31,7 @@ class ChannelLibrary {
 
   List<String> _favorites = [];
   List<PlaylistEntry> _recents = [];
+  Map<String, String> _aspects = {};
   bool _loaded = false;
   Future<void>? _loading;
 
@@ -53,6 +54,14 @@ class ChannelLibrary {
           for (final r in (data['recents'] as List? ?? const []))
             ?_entryFromJson(r),
         ];
+        final aspects = data['aspects'];
+        if (aspects is Map) {
+          _aspects = {
+            for (final e in aspects.entries)
+              if (e.key is String && e.value is String)
+                e.key as String: e.value as String,
+          };
+        }
       }
     } catch (_) {
       // Dados ilegíveis: começa vazio em vez de bloquear a app.
@@ -79,8 +88,24 @@ class ChannelLibrary {
         for (final r in _recents)
           {'title': r.title, 'url': '${r.url}', 'epg_id': ?r.epgId},
       ],
+      'aspects': _aspects,
     }),
   );
+
+  /// Proporção guardada para o canal (nome de [AspectMode]), ou null.
+  String? aspectFor(PlaylistEntry channel) => _aspects[channelKey(channel)];
+
+  /// Guarda a proporção do canal; null volta ao padrão (Ajustar).
+  Future<void> setAspect(PlaylistEntry channel, String? mode) async {
+    await load();
+    final key = channelKey(channel);
+    if (mode == null) {
+      _aspects.remove(key);
+    } else {
+      _aspects[key] = mode;
+    }
+    await _save();
+  }
 
   bool isFavorite(PlaylistEntry channel) =>
       _favorites.contains(channelKey(channel));

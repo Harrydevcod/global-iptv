@@ -16,7 +16,20 @@ class TvPlayerKeys extends StatelessWidget {
     this.onPreviousChannel,
     this.onInfo,
     this.onDigit,
+    this.onOptions,
+    this.enabled = true,
+    this.focusNode,
   });
+
+  /// Para devolver o foco ao leitor quando um painel fecha.
+  final FocusNode? focusNode;
+
+  /// Seta direita ou tecla Menu: abre o painel de opções.
+  final VoidCallback? onOptions;
+
+  /// Falso enquanto um painel por cima tem o foco: as setas passam a mover o
+  /// foco nesse painel em vez de mudar de canal.
+  final bool enabled;
 
   /// Tecla "canal anterior" (LAST) ou seta esquerda.
   final VoidCallback? onPreviousChannel;
@@ -51,8 +64,14 @@ class TvPlayerKeys extends StatelessWidget {
   };
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!enabled || event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if ((key == LogicalKeyboardKey.arrowRight ||
+            key == LogicalKeyboardKey.contextMenu) &&
+        onOptions != null) {
+      onOptions!();
+      return KeyEventResult.handled;
+    }
     if (_toggle.contains(key)) {
       onToggle();
       return KeyEventResult.handled;
@@ -97,6 +116,10 @@ class TvPlayerKeys extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Focus(autofocus: true, onKeyEvent: _onKey, child: child);
+  Widget build(BuildContext context) => Focus(
+    focusNode: focusNode,
+    autofocus: true,
+    onKeyEvent: _onKey,
+    child: child,
+  );
 }
