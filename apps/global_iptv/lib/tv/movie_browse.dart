@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/category_info.dart';
+import '../core/featured_prefs.dart';
 import '../core/xtream.dart';
 import 'catalog_loading.dart';
 import 'focus_visuals.dart';
@@ -92,8 +94,19 @@ List<XtreamItem> pickFeaturedList(
   int count = 5,
   Set<String> likedCategories = const {},
   double? Function(XtreamItem item)? progressOf,
+  Set<String>? preferredCategories,
 }) {
   if (items.isEmpty || count <= 0) return const [];
+  // País/língua escolhido em Definições: só essas categorias (se houver
+  // títulos lá; senão, todo o catálogo).
+  final preferred = preferredCategories;
+  if (preferred != null) {
+    final only = [
+      for (final i in items)
+        if (preferred.contains(i.categoryId)) i,
+    ];
+    if (only.isNotEmpty) items = only;
+  }
   final recent = [...items]..sort((a, b) => b.added.compareTo(a.added));
   final rank = <XtreamItem, int>{
     for (final (i, item) in recent.take(300).indexed) item: i,
@@ -169,45 +182,83 @@ class _MovieBrowseState extends State<MovieBrowse> {
   @override
   void initState() {
     super.initState();
+    featuredPrefs.addListener(repick);
     unawaited(load());
   }
 
   @override
   void dispose() {
+    featuredPrefs.removeListener(repick);
     rotation?.cancel();
     super.dispose();
   }
 
+  /// Categorias dos países/línguas escolhidos em Definições (null = todos).
+  Set<String>? preferredCategories() {
+    final codes = featuredPrefs.countries;
+    if (codes.isEmpty) return null;
+    return {
+      for (final g in widget.groups)
+        if (codes.contains(categoryCountry(g.name).code)) g.id,
+    };
+  }
+
+  List<XtreamItem> pick(List<XtreamItem> all) {
+    final progress = widget.progressOf;
+    final liked = progress == null
+        ? <String>{}
+        : {
+            for (final i in all)
+              if ((progress(i) ?? 0) > 0) i.categoryId,
+          };
+    return pickFeaturedList(
+      all,
+      likedCategories: liked,
+      progressOf: progress,
+      preferredCategories: preferredCategories(),
+    );
+  }
+
+  /// A escolha de país/língua mudou: refaz os destaques já.
+  void repick() {
+    final all = items;
+    if (!mounted || all == null) return;
+    setState(() {
+      featuredList = pick(all);
+      heroIndex = 0;
+    });
+    unawaited(loadInfo(0));
+    startRotation();
+  }
+
+  void startRotation() {
+    if (rotation != null ||
+        featuredList.length < 2 ||
+        widget.rotate <= Duration.zero) {
+      return;
+    }
+    rotation = Timer.periodic(widget.rotate, (_) {
+      final last = lastHeroKey;
+      if (last == null || DateTime.now().difference(last) >= heroPause) {
+        showHero(heroIndex + 1);
+      }
+    });
+  }
+
   Future<void> load() async {
     try {
+      // Sem esperar: se a escolha de país chegar depois, avisa e refaz.
+      unawaited(featuredPrefs.load());
       final all = await widget.items;
       if (!mounted) return;
-      final progress = widget.progressOf;
-      final liked = progress == null
-          ? <String>{}
-          : {
-              for (final i in all)
-                if ((progress(i) ?? 0) > 0) i.categoryId,
-            };
-      final picks = pickFeaturedList(
-        all,
-        likedCategories: liked,
-        progressOf: progress,
-      );
+      final picks = pick(all);
       setState(() {
         items = all;
         featuredList = picks;
         heroIndex = 0;
       });
       unawaited(loadInfo(0));
-      if (picks.length > 1 && widget.rotate > Duration.zero) {
-        rotation = Timer.periodic(widget.rotate, (_) {
-          final last = lastHeroKey;
-          if (last == null || DateTime.now().difference(last) >= heroPause) {
-            showHero(heroIndex + 1);
-          }
-        });
-      }
+      startRotation();
     } catch (e) {
       if (mounted && items == null) setState(() => error = e);
     }

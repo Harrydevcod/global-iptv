@@ -255,6 +255,25 @@ void _loadTable() {
   _byName.sort((a, b) => b.$1.length.compareTo(a.$1.length));
 }
 
+/// Todos os países/zonas conhecidos, por região (lusófonos primeiro) e nome.
+List<CategoryCountry> allCountries() {
+  _loadTable();
+  final list = _byCode.values.toList()
+    ..sort((a, b) {
+      final r = categoryRegions
+          .indexOf(a.region)
+          .compareTo(categoryRegions.indexOf(b.region));
+      return r != 0 ? r : a.name.compareTo(b.name);
+    });
+  return list;
+}
+
+/// País/zona pelo código ("PT", "BR"...), ou null.
+CategoryCountry? countryByCode(String code) {
+  _loadTable();
+  return _byCode[code.toUpperCase()];
+}
+
 CategoryCountry? _fromCode(String raw) {
   final code = raw.toUpperCase();
   return _byCode[_codeAliases[code] ?? code] ??

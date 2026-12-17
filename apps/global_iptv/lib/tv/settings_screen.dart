@@ -4,12 +4,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/channel_library.dart';
+import '../core/featured_prefs.dart';
 import '../core/my_list.dart';
 import '../core/parental.dart';
 import '../core/profile_scope.dart';
 import '../core/watch_progress.dart';
 import '../subtitles/subtitle_settings.dart';
 import '../subtitles/subtitle_translate.dart';
+import 'featured_countries_dialog.dart';
 import 'home_widgets.dart';
 import 'pin_dialog.dart';
 import 'poster_grid.dart';
@@ -297,6 +299,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onSelectionChanged: (s) async {
                             await catalogViewPrefs.setMosaic(s.first);
                             if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                      FutureBuilder<void>(
+                        future: featuredPrefs.load(),
+                        builder: (context, _) => ListTile(
+                          key: const ValueKey('destaques-pais'),
+                          leading: const Icon(Icons.language),
+                          title: const Text('Destaques: país / língua'),
+                          subtitle: Text(
+                            featuredCountriesLabel(featuredPrefs.countries),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () async {
+                            if (await editFeaturedCountries(context) &&
+                                mounted) {
+                              setState(() {});
+                              notify('Destaques atualizados.');
+                            }
                           },
                         ),
                       ),
