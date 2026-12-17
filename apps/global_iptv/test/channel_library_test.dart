@@ -154,4 +154,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ainda não viu nenhum canal.'), findsOneWidget);
   });
+
+  Future<void> openLive(WidgetTester tester, ChannelLibrary library) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: XtreamScreen(
+          onPlay: (_, _, _) {},
+          clientFactory: (_, _, _) => _Client(),
+          library: library,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'https://tv.example.invalid:8080',
+    );
+    await tester.enterText(find.byType(TextField).at(2), 'u');
+    await tester.enterText(find.byType(TextField).at(3), 'p');
+    await tester.ensureVisible(find.text('Ligar'));
+    await tester.tap(find.text('Ligar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TV em direto'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('TV em direto abre nos favoritos quando existem', (tester) async {
+    final library = ChannelLibrary();
+    await library.toggleFavorite(_xt('11', name: 'TCV'));
+    await library.addRecent(_xt('12', name: 'Record'));
+    await openLive(tester, library);
+    expect(find.text('TCV'), findsOneWidget);
+    expect(find.text('RTC'), findsNothing);
+    expect(find.text('Record'), findsNothing);
+  });
+
+  testWidgets('sem favoritos, TV em direto abre nos recentes', (tester) async {
+    final library = ChannelLibrary();
+    await library.addRecent(_xt('12', name: 'Record'));
+    await openLive(tester, library);
+    expect(find.text('Record'), findsOneWidget);
+    expect(find.text('RTC'), findsNothing);
+  });
 }

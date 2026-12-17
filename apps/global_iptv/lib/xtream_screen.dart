@@ -128,6 +128,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
   /// TV em direto: 0 todos, 1 favoritos, 2 recentes.
   int liveView = 0;
 
+  /// Ao entrar em TV em direto: favoritos se houver, senão recentes,
+  /// senão todos os canais.
+  int defaultLiveView() => library.favorites.isNotEmpty
+      ? 1
+      : library.recents.isNotEmpty
+      ? 2
+      : 0;
+
   /// Muda quando é preciso repor o menu de categorias (PIN recusado).
   int dropdownEpoch = 0;
   ChannelLibrary get library => widget.library ?? channelLibrary;
@@ -184,7 +192,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   Future<void> loadLibrary() async {
     await library.load();
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      // A biblioteca chegou depois de abrir TV em direto: aplica já a vista.
+      if (tab == 0 && liveView == 0 && categoryId == null && country == null) {
+        liveView = defaultLiveView();
+      }
+    });
   }
 
   XtreamClient makeClient(String url, String user, String pass) =>
@@ -270,6 +284,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       country = null;
       categoryId = null;
       query = '';
+      if (index == 0) liveView = defaultLiveView();
     });
     if (categoriesLoaded[index]) {
       if (index == 0 && catalog[index] == null && !sectionLoading[index]) {
