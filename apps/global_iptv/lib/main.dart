@@ -308,44 +308,65 @@ class _HomeScreenState extends State<HomeScreen> {
     await refreshLastChannel();
   }
 
-  Widget header(BuildContext context) => Row(
-    children: [
-      const Icon(Icons.play_circle_outline, color: Color(0xffa77cff), size: 34),
-      const SizedBox(width: 10),
-      const Text(
-        'GLOBAL',
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1,
-        ),
-      ),
-      const Text(
-        ' IPTV',
-        style: TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          color: Color(0xffa77cff),
-        ),
-      ),
-      const Spacer(),
-      TextButton.icon(
-        onPressed: addPlaylist,
-        icon: const Icon(Icons.playlist_add),
-        label: const Text('Adicionar lista'),
-      ),
-      if (devTools)
-        IconButton(
-          tooltip: 'Diagnóstico',
-          icon: const Icon(Icons.speed),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ZapStatsScreen()),
+  Widget header(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    return Row(
+      children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('assets/logo.png', width: 44, height: 44),
+                const SizedBox(width: 10),
+                const Text(
+                  'GLOBAL',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const Text(
+                  ' IPTV',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xffa77cff),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      const SizedBox(width: 12),
-      const HomeClock(),
-    ],
-  );
+        const Spacer(),
+        if (narrow)
+          IconButton(
+            tooltip: 'Adicionar lista',
+            onPressed: addPlaylist,
+            icon: const Icon(Icons.playlist_add),
+          )
+        else
+          TextButton.icon(
+            onPressed: addPlaylist,
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Adicionar lista'),
+          ),
+        if (devTools)
+          IconButton(
+            tooltip: 'Diagnóstico',
+            icon: const Icon(Icons.speed),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ZapStatsScreen()),
+            ),
+          ),
+        const SizedBox(width: 12),
+        const HomeClock(),
+      ],
+    );
+  }
 
   Widget hero(BuildContext context) {
     final last = lastChannel;
