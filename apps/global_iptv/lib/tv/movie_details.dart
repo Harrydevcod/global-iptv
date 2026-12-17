@@ -20,7 +20,11 @@ class MovieDetailsScreen extends StatefulWidget {
     this.onRestart,
     this.similar = const [],
     this.openTrailer,
+    this.playLabel = 'Ver',
   });
+
+  /// "Ver" (filmes) ou "Episódios" (séries).
+  final String playLabel;
   final XtreamItem item;
   final Future<VodInfo> Function(XtreamItem item) loadInfo;
   final void Function(BuildContext context, XtreamItem item) onPlay;
@@ -124,7 +128,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     autofocus: true,
                     onPressed: () => widget.onPlay(context, item),
                     icon: const Icon(Icons.play_arrow),
-                    label: Text(started ? 'Continuar' : 'Ver'),
+                    label: Text(started ? 'Continuar' : widget.playLabel),
                   ),
                   if (started && widget.onRestart != null)
                     OutlinedButton.icon(
@@ -222,6 +226,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                                 widget.item,
                             ],
                             openTrailer: widget.openTrailer,
+                            playLabel: widget.playLabel,
                           ),
                         ),
                       ),

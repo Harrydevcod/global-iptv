@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/core/xtream.dart';
 import 'package:global_iptv/tv/channel_preview.dart';
+import 'package:global_iptv/tv/poster_grid.dart';
 import 'package:global_iptv/xtream_screen.dart';
 
 class _Client extends XtreamClient {
@@ -103,12 +104,25 @@ void main() {
 
     await tester.tap(find.text('|PT| Notícias').first);
     await tester.pumpAndSettle();
-    expect(find.text('Escolha um filme para pré-visualizar'), findsOneWidget);
+    // Sem filme escolhido não há painel: o mosaico usa a largura toda.
+    expect(find.text('Escolha um filme para pré-visualizar'), findsNothing);
+    final wideGrid = tester.getSize(find.byType(PosterGrid)).width;
     await tester.tap(find.text('Canal Um').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
     expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(find.byKey(const ValueKey('previa-info')), findsOneWidget);
+    expect(tester.getSize(find.byType(PosterGrid)).width, lessThan(wideGrid));
     expect(played, isEmpty);
+
+    // "Fechar": para o vídeo e o mosaico volta a ocupar tudo.
+    await tester.tap(find.byKey(const ValueKey('previa-fechar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('video-teste')), findsNothing);
+    expect(tester.getSize(find.byType(PosterGrid)).width, wideGrid);
+    await tester.tap(find.text('Canal Um').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('video-teste')), findsOneWidget);
 
     await tester.tap(find.text('Ecrã inteiro'));
     await tester.pumpAndSettle();
@@ -123,7 +137,9 @@ void main() {
     await _open(tester, played);
     await tester.tap(find.text('Séries').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('|PT| Notícias'));
+    // Séries abrem com destaque e filas; a barra lateral escolhe a categoria.
+    expect(find.textContaining('EM DESTAQUE'), findsOneWidget);
+    await tester.tap(find.text('|PT| Notícias').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Canal Um').first);
     await tester.pumpAndSettle();

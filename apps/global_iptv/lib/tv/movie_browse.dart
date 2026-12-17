@@ -3,6 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../core/xtream.dart';
 import 'catalog_loading.dart';
 import 'focus_visuals.dart';
@@ -24,7 +26,21 @@ class MovieBrowse extends StatefulWidget {
     this.maxRows = 24,
     this.loading,
     this.onRetry,
+    this.emptyText = 'Sem filmes.',
+    this.errorText = 'Não foi possível carregar os filmes.',
+    this.playLabel = 'Ver',
+    this.openTrailer,
+    this.rotate = const Duration(seconds: 9),
   });
+
+  /// Textos que mudam entre filmes e séries.
+  final String emptyText, errorText, playLabel;
+
+  /// Abre o trailer (por defeito, YouTube fora da app).
+  final Future<void> Function(Uri url)? openTrailer;
+
+  /// Tempo de cada destaque antes de passar ao seguinte (zero = parado).
+  final Duration rotate;
 
   /// "Tentar novamente" depois de um erro (o pai cria um pedido novo).
   final VoidCallback? onRetry;
@@ -52,14 +68,71 @@ class MovieBrowse extends StatefulWidget {
 double ratingOf(XtreamItem item) =>
     double.tryParse(item.rating.replaceAll(',', '.')) ?? 0;
 
-/// Escolhe o destaque: dos 12 mais recentes com boa nota, um por dia.
+/// Escolhe o destaque principal (o primeiro de [pickFeaturedList]).
 XtreamItem? pickFeatured(List<XtreamItem> items, {DateTime? now}) {
-  if (items.isEmpty) return null;
+  final list = pickFeaturedList(items, now: now, count: 1);
+  return list.isEmpty ? null : list.first;
+}
+
+/// Destaques: pontua cada título por novidade (entre os 300 mais
+/// recentes), nota e gosto (categorias que já começou a ver), exige capa,
+/// tira os que já viu quase todos e escolhe [count] de categorias
+/// diferentes. Muda todos os dias, sem ser ao acaso a cada abertura.
+List<XtreamItem> pickFeaturedList(
+  List<XtreamItem> items, {
+  DateTime? now,
+  int count = 5,
+  Set<String> likedCategories = const {},
+  double? Function(XtreamItem item)? progressOf,
+}) {
+  if (items.isEmpty || count <= 0) return const [];
   final recent = [...items]..sort((a, b) => b.added.compareTo(a.added));
-  final good = recent.where((i) => ratingOf(i) >= 6).take(12).toList();
-  final pool = good.isNotEmpty ? good : recent.take(12).toList();
-  final day = (now ?? DateTime.now()).difference(DateTime(2026)).inDays;
-  return pool[day.abs() % pool.length];
+  final rank = <XtreamItem, int>{
+    for (final (i, item) in recent.take(300).indexed) item: i,
+  };
+  final hasDates = items.any((i) => i.added > 0);
+  double score(XtreamItem item) {
+    final r = rank[item];
+    final fresh = !hasDates || r == null ? 0.0 : 1 - r / 300;
+    final rating = (ratingOf(item) / 10).clamp(0.0, 1.0);
+    final liked = likedCategories.contains(item.categoryId) ? 0.35 : 0.0;
+    return fresh * 0.5 + rating * 0.5 + liked;
+  }
+
+  bool eligible(XtreamItem item) =>
+      item.cover.trim().isNotEmpty && (progressOf?.call(item) ?? 0) < 0.9;
+  var pool = items.where(eligible).toList();
+  if (pool.isEmpty) pool = [...items];
+  // Sem nota nem datas, a nota fraca não deve ganhar a quem não tem nota.
+  pool.removeWhere((i) => ratingOf(i) > 0 && ratingOf(i) < 5);
+  if (pool.isEmpty) pool = [...items];
+  pool.sort((a, b) => score(b).compareTo(score(a)));
+  final top = pool.take(40).toList();
+  final day = (now ?? DateTime.now()).difference(DateTime(2026)).inDays.abs();
+  // Roda o ponto de partida todos os dias.
+  final start = top.isEmpty ? 0 : (day * 7) % top.length;
+  final rotated = [...top.skip(start), ...top.take(start)];
+  final out = <XtreamItem>[];
+  final seen = <String>{};
+  for (final item in rotated) {
+    if (out.length >= count) break;
+    if (seen.add(item.categoryId)) out.add(item);
+  }
+  for (final item in rotated) {
+    if (out.length >= count) break;
+    if (!out.contains(item)) out.add(item);
+  }
+  return out;
+}
+
+/// Abre o trailer no YouTube (app ou browser) fora da app.
+Future<void> launchTrailer(BuildContext context, Uri url) async {
+  final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível abrir o trailer.')),
+    );
+  }
 }
 
 class _Row {
@@ -72,8 +145,18 @@ class _Row {
 class _MovieBrowseState extends State<MovieBrowse> {
   List<XtreamItem>? items;
   Object? error;
-  XtreamItem? featured;
-  VodInfo? featuredInfo;
+  List<XtreamItem> featuredList = const [];
+  int heroIndex = 0;
+  final infos = <String, VodInfo>{};
+  Timer? rotation;
+
+  /// Última tecla carregada no destaque: durante 20 s não muda sozinho
+  /// (quem está a escolher não perde o título de vista).
+  DateTime? lastHeroKey;
+  static const heroPause = Duration(seconds: 20);
+
+  XtreamItem? get featured =>
+      featuredList.isEmpty ? null : featuredList[heroIndex];
 
   @override
   void initState() {
@@ -81,25 +164,67 @@ class _MovieBrowseState extends State<MovieBrowse> {
     unawaited(load());
   }
 
+  @override
+  void dispose() {
+    rotation?.cancel();
+    super.dispose();
+  }
+
   Future<void> load() async {
     try {
       final all = await widget.items;
       if (!mounted) return;
-      final pick = pickFeatured(all);
+      final progress = widget.progressOf;
+      final liked = progress == null
+          ? <String>{}
+          : {
+              for (final i in all)
+                if ((progress(i) ?? 0) > 0) i.categoryId,
+            };
+      final picks = pickFeaturedList(
+        all,
+        likedCategories: liked,
+        progressOf: progress,
+      );
       setState(() {
         items = all;
-        featured = pick;
+        featuredList = picks;
+        heroIndex = 0;
       });
-      final loader = widget.loadInfo;
-      if (pick != null && loader != null) {
-        final info = await loader(pick);
-        if (mounted && identical(pick, featured)) {
-          setState(() => featuredInfo = info);
-        }
+      unawaited(loadInfo(0));
+      if (picks.length > 1 && widget.rotate > Duration.zero) {
+        rotation = Timer.periodic(widget.rotate, (_) {
+          final last = lastHeroKey;
+          if (last == null || DateTime.now().difference(last) >= heroPause) {
+            showHero(heroIndex + 1);
+          }
+        });
       }
     } catch (e) {
       if (mounted && items == null) setState(() => error = e);
     }
+  }
+
+  Future<void> loadInfo(int index) async {
+    final loader = widget.loadInfo;
+    if (loader == null || index >= featuredList.length) return;
+    final item = featuredList[index];
+    if (infos.containsKey(item.id)) return;
+    try {
+      final info = await loader(item);
+      if (mounted) setState(() => infos[item.id] = info);
+    } catch (_) {
+      // Sem detalhes: o destaque mostra só a capa e o nome.
+    }
+  }
+
+  void showHero(int index) {
+    if (!mounted || featuredList.isEmpty) return;
+    final next = index % featuredList.length;
+    setState(() => heroIndex = next < 0 ? next + featuredList.length : next);
+    unawaited(loadInfo(heroIndex));
+    // Já prepara o seguinte (imagem e sinopse sem espera).
+    unawaited(loadInfo((heroIndex + 1) % featuredList.length));
   }
 
   List<_Row> rows(List<XtreamItem> all) {
@@ -141,25 +266,50 @@ class _MovieBrowseState extends State<MovieBrowse> {
       return CatalogErrorView(
         message: error is XtreamException
             ? (error! as XtreamException).message
-            : 'Não foi possível carregar os filmes.',
+            : widget.errorText,
         onRetry: widget.onRetry ?? () {},
       );
     }
     if (all == null) {
       return widget.loading ?? const Center(child: CircularProgressIndicator());
     }
-    if (all.isEmpty) return const Center(child: Text('Sem filmes.'));
+    if (all.isEmpty) return Center(child: Text(widget.emptyText));
     final list = rows(all);
     final hero = featured;
     return CustomScrollView(
       slivers: [
         if (hero != null)
           SliverToBoxAdapter(
-            child: FeaturedHero(
-              item: hero,
-              info: featuredInfo,
-              onPlay: () => widget.onPlay(hero),
-              onDetails: () => widget.onDetails(hero),
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, _) {
+                lastHeroKey = DateTime.now();
+                return KeyEventResult.ignored;
+              },
+              child: FeaturedHero(
+                item: hero,
+                info: infos[hero.id],
+                playLabel: widget.playLabel,
+                position: featuredList.length > 1
+                    ? (heroIndex, featuredList.length)
+                    : null,
+                onPlay: () => widget.onPlay(hero),
+                onDetails: () => widget.onDetails(hero),
+                onTrailer: infos[hero.id]?.trailerUrl == null
+                    ? null
+                    : () {
+                        final url = infos[hero.id]!.trailerUrl!;
+                        final open = widget.openTrailer;
+                        unawaited(
+                          open != null
+                              ? open(url)
+                              : launchTrailer(context, url),
+                        );
+                      },
+                onPrevious: () => showHero(heroIndex - 1),
+                onNext: () => showHero(heroIndex + 1),
+              ),
             ),
           ),
         SliverList.builder(
@@ -189,11 +339,22 @@ class FeaturedHero extends StatelessWidget {
     required this.onDetails,
     this.info,
     this.label = 'Em destaque',
+    this.playLabel = 'Ver',
+    this.onTrailer,
+    this.onPrevious,
+    this.onNext,
+    this.position,
+    this.autofocus = true,
   });
   final XtreamItem item;
   final VodInfo? info;
   final VoidCallback onPlay, onDetails;
-  final String label;
+  final VoidCallback? onTrailer, onPrevious, onNext;
+  final String label, playLabel;
+
+  /// (atual, total) dos destaques a rodar, ou null com um só.
+  final (int, int)? position;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -213,14 +374,22 @@ class FeaturedHero extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (image != null)
-              Image.network(
-                image.toString(),
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                cacheWidth: 1280,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
+            // Só a imagem faz a transição: os botões ficam (e o foco neles).
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 450),
+              child: image == null
+                  ? const SizedBox.expand(key: ValueKey('sem-imagem'))
+                  : Image.network(
+                      image.toString(),
+                      key: ValueKey(image.toString()),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      alignment: Alignment.topCenter,
+                      cacheWidth: 1280,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -255,7 +424,10 @@ class FeaturedHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        label.toUpperCase(),
+                        position == null
+                            ? label.toUpperCase()
+                            : '${label.toUpperCase()}  ·  '
+                                  '${position!.$1 + 1} / ${position!.$2}',
                         style: const TextStyle(
                           color: Color(0xffff9800),
                           fontWeight: FontWeight.w800,
@@ -296,16 +468,39 @@ class FeaturedHero extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           FilledButton.icon(
-                            autofocus: true,
+                            key: const ValueKey('destaque-ver'),
+                            autofocus: autofocus,
                             onPressed: onPlay,
                             icon: const Icon(Icons.play_arrow),
-                            label: const Text('Ver'),
+                            label: Text(playLabel),
                           ),
+                          if (onTrailer != null)
+                            OutlinedButton.icon(
+                              key: const ValueKey('destaque-trailer'),
+                              onPressed: onTrailer,
+                              icon: const Icon(Icons.smart_display_outlined),
+                              label: const Text('Trailer'),
+                            ),
                           OutlinedButton.icon(
+                            key: const ValueKey('destaque-info'),
                             onPressed: onDetails,
                             icon: const Icon(Icons.info_outline),
                             label: const Text('Mais informações'),
                           ),
+                          if (position != null) ...[
+                            IconButton(
+                              key: const ValueKey('destaque-anterior'),
+                              tooltip: 'Destaque anterior',
+                              onPressed: onPrevious,
+                              icon: const Icon(Icons.chevron_left),
+                            ),
+                            IconButton(
+                              key: const ValueKey('destaque-seguinte'),
+                              tooltip: 'Destaque seguinte',
+                              onPressed: onNext,
+                              icon: const Icon(Icons.chevron_right),
+                            ),
+                          ],
                         ],
                       ),
                     ],

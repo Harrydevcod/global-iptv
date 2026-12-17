@@ -31,7 +31,15 @@ class ChannelPreview extends StatelessWidget {
     this.startAt,
     this.onStopped,
     this.subtitle,
+    this.actions = const [],
+    this.onClose,
   });
+
+  /// Botões ao lado de "Ecrã inteiro" (ex.: Trailer, Informações).
+  final List<Widget> actions;
+
+  /// "Fechar": para o vídeo e devolve o espaço à lista/mosaico.
+  final VoidCallback? onClose;
 
   final PlaylistEntry channel;
   final VoidCallback onMaximize;
@@ -109,13 +117,25 @@ class ChannelPreview extends StatelessWidget {
           NowNextLine(channel: channel, scheduler: rows),
         ],
         const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: onMaximize,
-            icon: const Icon(Icons.fullscreen),
-            label: const Text('Ecrã inteiro'),
-          ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('previa-ecra-inteiro'),
+              onPressed: onMaximize,
+              icon: const Icon(Icons.fullscreen),
+              label: const Text('Ecrã inteiro'),
+            ),
+            ...actions,
+            if (onClose != null)
+              OutlinedButton.icon(
+                key: const ValueKey('previa-fechar'),
+                onPressed: onClose,
+                icon: const Icon(Icons.close),
+                label: const Text('Fechar'),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Text(

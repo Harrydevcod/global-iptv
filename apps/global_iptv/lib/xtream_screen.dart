@@ -538,7 +538,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       final group = groups.indexOf(action);
       if (list >= 0) {
         _fullCatalog.remove(XtreamKind.values[list]);
-        if (list == 1) {
+        if (list == 1 || list == 2) {
           _browse = null;
           browseEpoch++;
         }
@@ -948,7 +948,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     String groupKey(String id) => '${client!.accountKey}|$currentTab|$id';
     // Filmes sem categoria nem pesquisa: destaque e filas (estilo streaming).
     final browsing =
-        currentTab == 1 &&
+        (currentTab == 1 || currentTab == 2) &&
         categoryId == null &&
         query.isEmpty &&
         country == null &&
@@ -1323,6 +1323,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
       final item = chosen != null && (chosen.kind == XtreamKind.live) == live
           ? chosen
           : null;
+      // Filmes: sem título escolhido (ou depois de "Fechar"), o mosaico
+      // ocupa a largura toda.
+      if (!live && item == null) return list;
       final entry = item == null ? null : previewEntryOf(item);
       final width = (MediaQuery.sizeOf(context).width * 0.34).clamp(
         340.0,
@@ -1350,6 +1353,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                         : null,
                     videoBuilder: widget.previewVideoBuilder,
                     onMaximize: () => maximize(item!, visible),
+                    onClose: () => setState(() => previewItem = null),
+                    actions: live ? const [] : previewActions(item!),
                   ),
           ),
         ],
@@ -1502,13 +1507,18 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 ? MovieBrowse(
                     loading: CatalogLoading(client: client),
                     key: ValueKey(
-                      'browse-${client!.accountKey}-$activeProfileId-$browseEpoch',
+                      'browse-${client!.accountKey}-$activeProfileId-$currentTab-$browseEpoch',
                     ),
-                    items: browseItems(client!),
+                    items: browseItems(client!, XtreamKind.values[currentTab]),
+                    emptyText: currentTab == 2 ? 'Sem séries.' : 'Sem filmes.',
+                    errorText: currentTab == 2
+                        ? 'Não foi possível carregar as séries.'
+                        : 'Não foi possível carregar os filmes.',
+                    playLabel: currentTab == 2 ? 'Episódios' : 'Ver',
                     onRetry: () => setState(() {
                       browseEpoch++;
                       _browse = null;
-                      _fullCatalog.remove(XtreamKind.movie);
+                      _fullCatalog.remove(XtreamKind.values[currentTab]);
                     }),
                     groups: [
                       for (final g in filteredGroups)
@@ -1518,7 +1528,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ],
                     loadInfo: client!.vodInfo,
                     progressOf: progressOf,
-                    onPlay: (item) => play(item),
+                    onPlay: (item) => item.kind == XtreamKind.series
+                        ? openItem(item, const [])
+                        : play(item),
                     onDetails: openDetails,
                     onCategory: chooseCategory,
                   )
@@ -1645,22 +1657,52 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
   }
 
-  (XtreamClient, String, Future<List<XtreamItem>>)? _browse;
+  (XtreamClient, String, XtreamKind, Future<List<XtreamItem>>)? _browse;
   int browseEpoch = 0;
 
-  /// Catálogo de filmes para o destaque e as filas (uma vez por conta e
-  /// perfil; sem grupos bloqueados nem, no perfil Crianças, adultos).
-  Future<List<XtreamItem>> browseItems(XtreamClient active) {
+  /// Catálogo de filmes ou séries para o destaque e as filas (uma vez por
+  /// conta, perfil e tipo; sem grupos bloqueados nem, no perfil Crianças,
+  /// adultos).
+  Future<List<XtreamItem>> browseItems(
+    XtreamClient active, [
+    XtreamKind kind = XtreamKind.movie,
+  ]) {
     final cached = _browse;
     if (cached != null &&
         identical(cached.$1, active) &&
-        cached.$2 == activeProfileId) {
-      return cached.$3;
+        cached.$2 == activeProfileId &&
+        cached.$3 == kind) {
+      return cached.$4;
     }
-    final future = allowedCatalog(active, XtreamKind.movie);
-    _browse = (active, activeProfileId, future);
+    final future = allowedCatalog(active, kind);
+    _browse = (active, activeProfileId, kind, future);
     return future;
   }
+
+  /// Botões da pré-visualização de um filme: Trailer (se o fornecedor o
+  /// indicar) e Informações.
+  List<Widget> previewActions(XtreamItem item) => [
+    FutureBuilder<VodInfo>(
+      key: ValueKey('trailer-${item.id}'),
+      future: client!.vodInfo(item),
+      builder: (context, snapshot) {
+        final url = snapshot.data?.trailerUrl;
+        if (url == null) return const SizedBox.shrink();
+        return OutlinedButton.icon(
+          key: const ValueKey('previa-trailer'),
+          onPressed: () => unawaited(launchTrailer(context, url)),
+          icon: const Icon(Icons.smart_display_outlined),
+          label: const Text('Trailer'),
+        );
+      },
+    ),
+    OutlinedButton.icon(
+      key: const ValueKey('previa-info'),
+      onPressed: () => unawaited(openDetails(item)),
+      icon: const Icon(Icons.info_outline),
+      label: const Text('Informações'),
+    ),
+  ];
 
   PlaylistEntry? vodEntryOf(XtreamItem item) {
     try {
@@ -1687,6 +1729,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     if (active == null) return;
     final all = await browseItems(
       active,
+      item.kind,
     ).catchError((Object _) => <XtreamItem>[]);
     if (!mounted) return;
     final similar = [
@@ -1701,7 +1744,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
           loadInfo: active.vodInfo,
           progressOf: progressOf,
           similar: similar,
-          onPlay: (_, movie) => play(movie),
+          playLabel: item.kind == XtreamKind.series ? 'Episódios' : 'Ver',
+          onPlay: (_, movie) => movie.kind == XtreamKind.series
+              ? openItem(movie, const [])
+              : play(movie),
           onRestart: (movie) async {
             final entry = vodEntryOf(movie);
             if (entry != null) await progress.forget(entry);
