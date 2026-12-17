@@ -1349,9 +1349,16 @@ class _XtreamScreenState extends State<XtreamScreen> {
                                     ? Icons.movie_outlined
                                     : Icons.video_library_outlined,
                               ),
+                        // A estrela fica fora do caminho das setas: com o
+                        // comando, para baixo vai de canal em canal (o
+                        // favorito está nas opções do leitor).
                         trailing: currentTab == 0 && entryOf(item) != null
-                            ? favoriteButton(entryOf(item)!)
+                            ? ExcludeFocus(
+                                child: favoriteButton(entryOf(item)!),
+                              )
                             : const Icon(Icons.chevron_right),
+                        // Ao abrir a secção o foco entra logo na lista.
+                        autofocus: index == 0,
                         selected: wide && previewItem?.id == item.id,
                         onTap: () => tapItem(item, visible, wide),
                       );

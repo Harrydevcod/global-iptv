@@ -209,6 +209,8 @@ class PosterGrid extends StatelessWidget {
       image: imageOf(index),
       rating: ratingOf?.call(index) ?? '',
       selected: index == selected,
+      // Ao abrir, o foco entra no mosaico (o escolhido ou o 1.º).
+      autofocus: index == (selected >= 0 ? selected : 0),
       onTap: () => onOpen(index),
     ),
   );
