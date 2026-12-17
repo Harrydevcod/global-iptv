@@ -345,7 +345,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
       final group = groups.indexOf(action);
       if (list >= 0) {
         _fullCatalog.remove(XtreamKind.values[list]);
-        if (list == 1) _browse = null;
+        if (list == 1) {
+          _browse = null;
+          browseEpoch++;
+        }
         if (tab == list && catalog[list] != null) {
           unawaited(loadItems(list, categoryId, quiet: true));
         } else if (tab == list) {
@@ -1265,32 +1268,29 @@ class _XtreamScreenState extends State<XtreamScreen> {
             sectionLoading[currentTab]
                 ? CatalogLoading(client: client)
                 : sectionErrors[currentTab] != null
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(sectionErrors[currentTab]!),
-                        TextButton(
-                          onPressed: () {
-                            if (categoriesLoaded[currentTab]) {
-                              loadItems(currentTab, categoryId);
-                            } else {
-                              setState(() => tab = null);
-                              openSection(currentTab);
-                            }
-                          },
-                          child: const Text('Tentar novamente'),
-                        ),
-                      ],
-                    ),
+                ? CatalogErrorView(
+                    message: sectionErrors[currentTab]!,
+                    onRetry: () {
+                      if (categoriesLoaded[currentTab]) {
+                        loadItems(currentTab, categoryId);
+                      } else {
+                        setState(() => tab = null);
+                        openSection(currentTab);
+                      }
+                    },
                   )
                 : browsing
                 ? MovieBrowse(
                     loading: CatalogLoading(client: client),
                     key: ValueKey(
-                      'browse-${client!.accountKey}-$activeProfileId',
+                      'browse-${client!.accountKey}-$activeProfileId-$browseEpoch',
                     ),
                     items: browseItems(client!),
+                    onRetry: () => setState(() {
+                      browseEpoch++;
+                      _browse = null;
+                      _fullCatalog.remove(XtreamKind.movie);
+                    }),
                     groups: [
                       for (final g in filteredGroups)
                         if (!library.isGroupHidden(groupKey(g.id)) &&
@@ -1420,6 +1420,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   (XtreamClient, String, Future<List<XtreamItem>>)? _browse;
+  int browseEpoch = 0;
 
   /// Catálogo de filmes para o destaque e as filas (uma vez por conta e
   /// perfil; sem grupos bloqueados nem, no perfil Crianças, adultos).
@@ -1893,23 +1894,30 @@ class EpisodesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(series.name)),
-    body: FutureBuilder<Map<String, List<XtreamItem>>>(
-      future: client.episodes(series.id),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return const Center(
-            child: Text('Não foi possível carregar os episódios.'),
-          );
-        }
-        final groups = snapshot.data ?? {};
-        if (groups.isEmpty) {
-          return const Center(child: Text('Não há episódios disponíveis.'));
-        }
-        return _SeasonsView(screen: this, groups: groups);
-      },
+    // "Tentar novamente" reconstrói e pede os episódios outra vez.
+    body: StatefulBuilder(
+      builder: (context, retry) => FutureBuilder<Map<String, List<XtreamItem>>>(
+        future: client.episodes(series.id),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return CatalogLoading(client: client);
+          }
+          if (snapshot.hasError) {
+            final error = snapshot.error;
+            return CatalogErrorView(
+              message: error is XtreamException
+                  ? error.message
+                  : 'Não foi possível carregar os episódios.',
+              onRetry: () => retry(() {}),
+            );
+          }
+          final groups = snapshot.data ?? {};
+          if (groups.isEmpty) {
+            return const Center(child: Text('Não há episódios disponíveis.'));
+          }
+          return _SeasonsView(screen: this, groups: groups);
+        },
+      ),
     ),
   );
 }

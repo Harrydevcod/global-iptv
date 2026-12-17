@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/xtream.dart';
+import 'catalog_loading.dart';
 import 'focus_visuals.dart';
 import 'poster_grid.dart';
 
@@ -22,7 +23,11 @@ class MovieBrowse extends StatefulWidget {
     this.progressOf,
     this.maxRows = 24,
     this.loading,
+    this.onRetry,
   });
+
+  /// "Tentar novamente" depois de um erro (o pai cria um pedido novo).
+  final VoidCallback? onRetry;
 
   /// Indicador enquanto o catálogo chega (ex.: MB recebidos).
   final Widget? loading;
@@ -133,7 +138,12 @@ class _MovieBrowseState extends State<MovieBrowse> {
   Widget build(BuildContext context) {
     final all = items;
     if (error != null) {
-      return const Center(child: Text('Não foi possível carregar os filmes.'));
+      return CatalogErrorView(
+        message: error is XtreamException
+            ? (error! as XtreamException).message
+            : 'Não foi possível carregar os filmes.',
+        onRetry: widget.onRetry ?? () {},
+      );
     }
     if (all == null) {
       return widget.loading ?? const Center(child: CircularProgressIndicator());

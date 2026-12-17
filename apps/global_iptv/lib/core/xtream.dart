@@ -280,7 +280,9 @@ class XtreamClient {
       final response = await request.close().timeout(_timeout);
       final server = watch.elapsed;
       if (response.statusCode != 200) {
-        throw const XtreamException('O servidor não aceitou o pedido.');
+        throw const XtreamException(
+          'O servidor recusou o pedido. Confirme a conta em Definições > Contas Xtream.',
+        );
       }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(_timeout)) {
@@ -312,7 +314,9 @@ class XtreamClient {
         info['auth']?.toString() != '1' ||
         (info['status'] != null &&
             info['status'].toString().toLowerCase() != 'active')) {
-      throw const XtreamException('A conta não foi aceite ou não está ativa.');
+      throw const XtreamException(
+        'A conta não foi aceite ou não está ativa. Confirme o utilizador e a palavra-passe, ou fale com o fornecedor.',
+      );
     }
     xtreamMaxConnections = int.tryParse(
       info['max_connections']?.toString() ?? '',
@@ -382,7 +386,9 @@ class XtreamClient {
 
   static List<XtreamItem> _parseItems(dynamic data, XtreamKind kind) {
     if (data is! List) {
-      throw const XtreamException('O catálogo recebido é inválido.');
+      throw const XtreamException(
+        'O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.',
+      );
     }
     return List.unmodifiable(
       data
@@ -450,7 +456,11 @@ class XtreamClient {
   }
 
   static List<XtreamCategory> _parseCategories(dynamic data) {
-    if (data is! List) throw const XtreamException('Categorias indisponíveis.');
+    if (data is! List) {
+      throw const XtreamException(
+        'O servidor não enviou as categorias. Tente de novo dentro de alguns minutos.',
+      );
+    }
     final seen = <String>{};
     return List.unmodifiable(
       data
@@ -495,7 +505,9 @@ class XtreamClient {
   static Map<String, List<XtreamItem>> _parseEpisodes(dynamic data) {
     final groups = data is Map ? data['episodes'] : null;
     if (groups is! Map) {
-      throw const XtreamException('Os episódios recebidos são inválidos.');
+      throw const XtreamException(
+        'O servidor enviou os episódios com erros. Tente de novo mais tarde.',
+      );
     }
     final result = <String, List<XtreamItem>>{};
     for (final group in groups.entries) {
@@ -524,7 +536,9 @@ class XtreamClient {
         ? 'ts'
         : item.extension.toLowerCase();
     if (!RegExp(r'^[a-z0-9]{1,8}$').hasMatch(ext)) {
-      throw const XtreamException('Formato de vídeo indisponível.');
+      throw const XtreamException(
+        'O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.',
+      );
     }
     final directory = switch (item.kind) {
       XtreamKind.live => 'live',

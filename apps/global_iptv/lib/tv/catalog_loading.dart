@@ -50,3 +50,54 @@ String catalogUpdatedLabel(DateTime at, {DateTime? now}) {
       ? 'Atualizado às $time'
       : 'Atualizado a ${two(at.day)}/${two(at.month)} às $time';
 }
+
+/// Erro de catálogo com o que fazer e "Tentar novamente" já com o foco
+/// (no comando da TV basta carregar em OK).
+class CatalogErrorView extends StatelessWidget {
+  const CatalogErrorView({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.hint = defaultHint,
+  });
+  final String message;
+  final String hint;
+  final VoidCallback onRetry;
+
+  static const defaultHint =
+      'Confirme a internet. Se continuar, o servidor do fornecedor pode estar '
+      'em baixo: tente de novo dentro de alguns minutos.';
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off, size: 40, color: Color(0xffff9800)),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: const ValueKey('tentar-novamente'),
+            autofocus: true,
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Tentar novamente'),
+          ),
+        ],
+      ),
+    ),
+  );
+}

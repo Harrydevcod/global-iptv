@@ -136,4 +136,30 @@ void main() {
       'Atualizado a 16/12 às 23:40',
     );
   });
+
+  testWidgets('erro de catálogo diz o que fazer e foca Tentar novamente', (
+    tester,
+  ) async {
+    var retried = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CatalogErrorView(
+            message: 'O servidor recusou o pedido.',
+            onRetry: () => retried++,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('O servidor recusou o pedido.'), findsOneWidget);
+    expect(find.text(CatalogErrorView.defaultHint), findsOneWidget);
+    final button = find.byKey(const ValueKey('tentar-novamente'));
+    expect(
+      Focus.of(tester.element(find.text('Tentar novamente'))).hasFocus,
+      isTrue,
+    );
+    await tester.tap(button);
+    expect(retried, 1);
+  });
 }
