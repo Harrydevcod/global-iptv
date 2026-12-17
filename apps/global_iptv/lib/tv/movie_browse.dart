@@ -7,10 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/category_info.dart';
 import '../core/featured_prefs.dart';
+import '../core/trailer_source.dart';
 import '../core/xtream.dart';
 import 'catalog_loading.dart';
 import 'focus_visuals.dart';
 import 'poster_grid.dart';
+import 'trailer_screen.dart';
 
 /// Filmes ao estilo das plataformas de streaming: um destaque grande no
 /// topo e filas horizontais (continuar a ver, novidades, mais bem
@@ -146,8 +148,22 @@ List<XtreamItem> pickFeaturedList(
   return out;
 }
 
-/// Abre o trailer no YouTube (app ou browser) fora da app.
-Future<void> launchTrailer(BuildContext context, Uri url) async {
+/// Toca o trailer dentro da app (ecrã inteiro); se não for do YouTube,
+/// abre-o fora.
+Future<void> launchTrailer(
+  BuildContext context,
+  Uri url, {
+  String title = 'Trailer',
+}) async {
+  if (youtubeIdOf(url.toString()) != null) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => TrailerScreen(url: url, title: title),
+      ),
+    );
+    return;
+  }
   final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -371,7 +387,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
                         unawaited(
                           open != null
                               ? open(url)
-                              : launchTrailer(context, url),
+                              : launchTrailer(context, url, title: hero.name),
                         );
                       },
                 onPrevious: () => showHero(heroIndex - 1),

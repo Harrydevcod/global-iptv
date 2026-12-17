@@ -2,7 +2,6 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/xtream.dart';
 import 'movie_browse.dart';
@@ -47,12 +46,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   Future<void> trailer(Uri url) async {
     final open = widget.openTrailer;
     if (open != null) return open(url);
-    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir o trailer.')),
-      );
-    }
+    await launchTrailer(context, url, title: widget.item.name);
   }
 
   Widget fact(String label, String value) => value.isEmpty

@@ -1747,7 +1747,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         );
       return;
     }
-    await launchTrailer(context, url);
+    await launchTrailer(context, url, title: item.name);
   }
 
   /// Botões da pré-visualização de um filme: Trailer (se o fornecedor o
@@ -1761,7 +1761,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
         if (url == null) return const SizedBox.shrink();
         return OutlinedButton.icon(
           key: const ValueKey('previa-trailer'),
-          onPressed: () => unawaited(launchTrailer(context, url)),
+          onPressed: () =>
+              unawaited(launchTrailer(context, url, title: item.name)),
           icon: const Icon(Icons.smart_display_outlined),
           label: const Text('Trailer'),
         );
