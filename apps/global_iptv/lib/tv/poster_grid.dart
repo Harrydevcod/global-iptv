@@ -32,6 +32,7 @@ class PosterCard extends StatefulWidget {
     required this.onTap,
     this.rating = '',
     this.autofocus = false,
+    this.selected = false,
   });
 
   final String title;
@@ -39,6 +40,9 @@ class PosterCard extends StatefulWidget {
   final String rating;
   final VoidCallback onTap;
   final bool autofocus;
+
+  /// Em pré-visualização ao lado (borda laranja mesmo sem foco).
+  final bool selected;
 
   @override
   State<PosterCard> createState() => _PosterCardState();
@@ -78,8 +82,12 @@ class _PosterCardState extends State<PosterCard> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
-            color: focused ? tvFocusColor : const Color(0x22ffffff),
-            width: focused ? 3 : 1,
+            color: focused
+                ? tvFocusColor
+                : widget.selected
+                ? const Color(0xffff8a3d)
+                : const Color(0x22ffffff),
+            width: focused || widget.selected ? 3 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -166,8 +174,11 @@ class PosterGrid extends StatelessWidget {
     required this.onOpen,
     this.ratingOf,
     this.maxWidth = 170,
+    this.selected = -1,
   });
 
+  /// Índice da capa em pré-visualização (-1: nenhuma).
+  final int selected;
   final int count;
   final String Function(int index) titleOf, imageOf;
   final String Function(int index)? ratingOf;
@@ -189,6 +200,7 @@ class PosterGrid extends StatelessWidget {
       title: titleOf(index),
       image: imageOf(index),
       rating: ratingOf?.call(index) ?? '',
+      selected: index == selected,
       onTap: () => onOpen(index),
     ),
   );

@@ -12,8 +12,13 @@ import 'poster_grid.dart';
 /// Constrói o vídeo da pré-visualização (nos testes troca-se por um falso).
 typedef PreviewVideoBuilder = Widget Function(PlaylistEntry channel);
 
-/// Painel à direita da lista de canais: o canal escolhido começa a tocar
-/// aqui, com nome, agora/a seguir e "Ecrã inteiro".
+/// Chamado quando a pré-visualização de um filme/episódio para: posição e
+/// duração, para o ecrã inteiro continuar no mesmo ponto.
+typedef PreviewStopped =
+    void Function(PlaylistEntry entry, Duration position, Duration duration);
+
+/// Painel ao lado da lista: o canal, filme ou episódio escolhido começa a
+/// tocar aqui, com nome, agora/a seguir (canais) e "Ecrã inteiro".
 class ChannelPreview extends StatelessWidget {
   const ChannelPreview({
     super.key,
@@ -21,6 +26,10 @@ class ChannelPreview extends StatelessWidget {
     required this.onMaximize,
     this.epg,
     this.videoBuilder,
+    this.live = true,
+    this.startAt,
+    this.onStopped,
+    this.subtitle,
   });
 
   final PlaylistEntry channel;
@@ -28,9 +37,20 @@ class ChannelPreview extends StatelessWidget {
   final EpgRowScheduler? epg;
   final PreviewVideoBuilder? videoBuilder;
 
+  /// false para filmes e episódios.
+  final bool live;
+
+  /// Onde começar (filmes/episódios já começados).
+  final Duration? startAt;
+  final PreviewStopped? onStopped;
+
+  /// Linha extra por baixo do título (ex.: nota do filme).
+  final String? subtitle;
+
   @override
   Widget build(BuildContext context) {
     final rows = epg;
+    final extra = subtitle;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -44,7 +64,12 @@ class ChannelPreview extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   videoBuilder?.call(channel) ??
-                      _MediaKitPreview(channel: channel),
+                      _MediaKitPreview(
+                        channel: channel,
+                        live: live,
+                        startAt: startAt,
+                        onStopped: onStopped,
+                      ),
                   // Clicar no vídeo também maximiza (rato / toque).
                   Material(
                     type: MaterialType.transparency,
@@ -58,8 +83,10 @@ class ChannelPreview extends StatelessWidget {
         const SizedBox(height: 14),
         Row(
           children: [
-            ChannelLogo(url: channel.logo, size: 44),
-            const SizedBox(width: 12),
+            if (live) ...[
+              ChannelLogo(url: channel.logo, size: 44),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Text(
                 channel.title,
@@ -72,7 +99,11 @@ class ChannelPreview extends StatelessWidget {
             ),
           ],
         ),
-        if (rows != null) ...[
+        if (extra != null && extra.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(extra, style: const TextStyle(color: Color(0xffb6bfd3))),
+        ],
+        if (rows != null && live) ...[
           const SizedBox(height: 8),
           NowNextLine(channel: channel, scheduler: rows),
         ],
@@ -86,19 +117,30 @@ class ChannelPreview extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'OK de novo no mesmo canal também abre em ecrã inteiro.',
-          style: TextStyle(color: Color(0xffb6bfd3), fontSize: 13),
+        Text(
+          live
+              ? 'OK de novo no mesmo canal também abre em ecrã inteiro.'
+              : 'OK de novo no mesmo título continua em ecrã inteiro, '
+                    'no mesmo ponto.',
+          style: const TextStyle(color: Color(0xffb6bfd3), fontSize: 13),
         ),
       ],
     );
   }
 }
 
-/// Leitor real da pré-visualização: um só Player que muda de canal.
+/// Leitor real da pré-visualização: um só Player que muda de título.
 class _MediaKitPreview extends StatefulWidget {
-  const _MediaKitPreview({required this.channel});
+  const _MediaKitPreview({
+    required this.channel,
+    required this.live,
+    this.startAt,
+    this.onStopped,
+  });
   final PlaylistEntry channel;
+  final bool live;
+  final Duration? startAt;
+  final PreviewStopped? onStopped;
   @override
   State<_MediaKitPreview> createState() => _MediaKitPreviewState();
 }
@@ -121,20 +163,41 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
   void open() {
     failed = false;
     unawaited(
-      player.open(Media(widget.channel.url.toString())).catchError((Object _) {
-        if (mounted) setState(() => failed = true);
-      }),
+      player
+          .open(
+            Media(
+              widget.channel.url.toString(),
+              start: widget.live ? null : widget.startAt,
+            ),
+          )
+          .catchError((Object _) {
+            if (mounted) setState(() => failed = true);
+          }),
     );
+  }
+
+  /// Guarda onde ficou (filmes/episódios) antes de mudar ou fechar.
+  void report(_MediaKitPreview from) {
+    final stopped = from.onStopped;
+    if (from.live || stopped == null) return;
+    final state = player.state;
+    if (state.duration > Duration.zero) {
+      stopped(from.channel, state.position, state.duration);
+    }
   }
 
   @override
   void didUpdateWidget(covariant _MediaKitPreview old) {
     super.didUpdateWidget(old);
-    if (old.channel.url != widget.channel.url) setState(open);
+    if (old.channel.url != widget.channel.url) {
+      report(old);
+      setState(open);
+    }
   }
 
   @override
   void dispose() {
+    report(widget);
     unawaited(errors?.cancel());
     unawaited(player.dispose());
     super.dispose();
@@ -146,10 +209,12 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
     children: [
       Video(controller: controller, controls: NoVideoControls),
       if (failed)
-        const Center(
+        Center(
           child: Text(
-            'Sem sinal neste canal.',
-            style: TextStyle(color: Colors.white70),
+            widget.live
+                ? 'Sem sinal neste canal.'
+                : 'Não foi possível abrir este vídeo.',
+            style: const TextStyle(color: Colors.white70),
           ),
         )
       else
@@ -164,17 +229,24 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
   );
 }
 
-/// Espaço reservado enquanto nenhum canal foi escolhido.
+const previewMovieHint = 'Escolha um filme para pré-visualizar';
+const previewEpisodeHint = 'Escolha um episódio para pré-visualizar';
+
+/// Espaço reservado enquanto nada foi escolhido.
 class PreviewPlaceholder extends StatelessWidget {
-  const PreviewPlaceholder({super.key});
+  const PreviewPlaceholder({
+    super.key,
+    this.text = 'Escolha um canal para pré-visualizar',
+  });
+  final String text;
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       AspectRatio(
         aspectRatio: 16 / 9,
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             color: Color(0xff151b2d),
             borderRadius: BorderRadius.all(Radius.circular(14)),
           ),
@@ -182,9 +254,9 @@ class PreviewPlaceholder extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.smart_display_outlined, size: 48),
-                SizedBox(height: 10),
-                Text('Escolha um canal para pré-visualizar'),
+                const Icon(Icons.smart_display_outlined, size: 48),
+                const SizedBox(height: 10),
+                Text(text),
               ],
             ),
           ),

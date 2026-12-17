@@ -19,11 +19,25 @@ class _Client extends XtreamClient {
   ];
 
   @override
+  Future<Map<String, List<XtreamItem>>> episodes(String seriesId) async => {
+    '1': [
+      _item('21', 'Episódio 1', XtreamKind.series),
+      _item('22', 'Episódio 2', XtreamKind.series),
+    ],
+  };
+
+  @override
   Future<List<XtreamItem>> load(XtreamKind kind, {String? categoryId}) async =>
-      [
-        XtreamItem(id: '10', name: 'Canal Um', kind: kind, categoryId: '1'),
-        XtreamItem(id: '11', name: 'Canal Dois', kind: kind, categoryId: '1'),
-      ];
+      [_item('10', 'Canal Um', kind), _item('11', 'Canal Dois', kind)];
+
+  static XtreamItem _item(String id, String name, XtreamKind kind) =>
+      XtreamItem(
+        id: id,
+        name: name,
+        kind: kind,
+        categoryId: '1',
+        extension: 'mp4',
+      );
 }
 
 void main() {
@@ -78,4 +92,78 @@ void main() {
     expect(played, ['Canal Dois']);
     expect(find.byKey(const Key('video-teste')), findsNothing);
   });
+
+  testWidgets('filmes: 1.º toque pré-visualiza, 2.º maximiza', (tester) async {
+    final played = <String>[];
+    await _open(tester, played);
+    await tester.tap(find.text('Filmes').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Escolha um filme para pré-visualizar'), findsOneWidget);
+    await tester.tap(find.text('|PT| Notícias'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Canal Um').first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('video-teste')), findsOneWidget);
+    expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(played, isEmpty);
+
+    await tester.tap(find.text('Ecrã inteiro'));
+    await tester.pumpAndSettle();
+    expect(played, ['Canal Um']);
+    expect(find.byKey(const Key('video-teste')), findsNothing);
+  });
+
+  testWidgets('séries: episódio pré-visualizado ao lado da lista', (
+    tester,
+  ) async {
+    final played = <String>[];
+    await _open(tester, played);
+    await tester.tap(find.text('Séries').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('|PT| Notícias'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Canal Um').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Escolha um episódio para pré-visualizar'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Episódio 2'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('video-teste')), findsOneWidget);
+    expect(played, isEmpty);
+
+    await tester.tap(find.widgetWithText(ListTile, 'Episódio 2'));
+    await tester.pumpAndSettle();
+    expect(played, ['Episódio 2']);
+  });
+}
+
+Future<void> _open(WidgetTester tester, List<String> played) async {
+  FlutterSecureStorage.setMockInitialValues({});
+  tester.view.physicalSize = const Size(1600, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: XtreamScreen(
+        onPlay: (_, title, _) => played.add(title),
+        clientFactory: (_, _, _) => _Client(),
+        previewVideoBuilder: (_) =>
+            const ColoredBox(key: Key('video-teste'), color: Colors.blue),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byType(TextField).at(1),
+    'https://example.invalid',
+  );
+  await tester.enterText(find.byType(TextField).at(2), 'u');
+  await tester.enterText(find.byType(TextField).at(3), 'p');
+  await tester.ensureVisible(find.text('Ligar'));
+  await tester.tap(find.text('Ligar'));
+  await tester.pumpAndSettle();
 }

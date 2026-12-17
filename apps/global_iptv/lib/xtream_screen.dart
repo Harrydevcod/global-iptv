@@ -872,9 +872,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     // Ecrãs largos, TV em direto: lista + pré-visualização do canal.
     Widget withPreview(Widget list) {
-      if (!wide || currentTab != 0 || !widget.livePreview) return list;
-      final item = previewItem;
-      final entry = item == null ? null : entryOf(item);
+      if (!wide || currentTab == 2 || !widget.livePreview) return list;
+      final live = currentTab == 0;
+      // Só o que pertence ao separador aberto (canal ou filme).
+      final chosen = previewItem;
+      final item = chosen != null && (chosen.kind == XtreamKind.live) == live
+          ? chosen
+          : null;
+      final entry = item == null ? null : previewEntryOf(item);
       final width = (MediaQuery.sizeOf(context).width * 0.34).clamp(
         340.0,
         640.0,
@@ -887,10 +892,18 @@ class _XtreamScreenState extends State<XtreamScreen> {
           SizedBox(
             width: width,
             child: entry == null
-                ? const PreviewPlaceholder()
+                ? live
+                      ? const PreviewPlaceholder()
+                      : const PreviewPlaceholder(text: previewMovieHint)
                 : ChannelPreview(
                     channel: entry,
-                    epg: epgRows,
+                    epg: live ? epgRows : null,
+                    live: live,
+                    startAt: live ? null : progress.resumeAt(entry),
+                    onStopped: savePreviewProgress,
+                    subtitle: !live && item!.rating.isNotEmpty
+                        ? '★ ${item.rating}'
+                        : null,
                     videoBuilder: widget.previewVideoBuilder,
                     onMaximize: () => maximize(item!, visible),
                   ),
@@ -1068,7 +1081,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     titleOf: (i) => visible[i].name,
                     imageOf: (i) => visible[i].cover,
                     ratingOf: (i) => visible[i].rating,
-                    onOpen: (i) => openItem(visible[i], visible),
+                    onOpen: (i) => tapItem(visible[i], visible, wide),
+                    selected: wide && previewItem != null
+                        ? visible.indexWhere((v) => v.id == previewItem!.id)
+                        : -1,
                   )
                 : ListView.builder(
                     itemCount: visible.length,
@@ -1122,7 +1138,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// Ecrã largo + canal: 1.º toque pré-visualiza, 2.º abre em ecrã inteiro.
   void tapItem(XtreamItem item, List<XtreamItem> visible, bool wide) {
-    if (wide && item.kind == XtreamKind.live && widget.livePreview) {
+    if (wide && item.kind != XtreamKind.series && widget.livePreview) {
       if (previewItem?.id == item.id) {
         maximize(item, visible);
       } else {
@@ -1142,6 +1158,26 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
   }
 
+  /// Entrada a tocar na pré-visualização (canal ou filme).
+  PlaylistEntry? previewEntryOf(XtreamItem item) {
+    if (item.kind == XtreamKind.live) return entryOf(item);
+    final active = client;
+    if (active == null || item.kind != XtreamKind.movie) return null;
+    try {
+      return PlaylistEntry(title: item.name, url: active.stream(item));
+    } on XtreamException {
+      return null;
+    }
+  }
+
+  /// O filme visto na pré-visualização continua no ecrã inteiro (e em
+  /// "Continuar a ver") a partir do mesmo ponto.
+  void savePreviewProgress(
+    PlaylistEntry entry,
+    Duration position,
+    Duration duration,
+  ) => unawaited(progress.record(entry, position, duration));
+
   void openItem(XtreamItem item, List<XtreamItem> visible) {
     if (item.kind == XtreamKind.series) {
       Navigator.push(
@@ -1152,6 +1188,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
             series: item,
             onPlay: widget.onPlay,
             onPlayEpisodes: widget.onPlayEpisodes,
+            preview: widget.livePreview,
+            previewVideoBuilder: widget.previewVideoBuilder,
+            progress: progress,
           ),
         ),
       );
@@ -1426,9 +1465,17 @@ class EpisodesScreen extends StatelessWidget {
     required this.series,
     required this.onPlay,
     this.onPlayEpisodes,
+    this.preview = true,
+    this.previewVideoBuilder,
+    this.progress,
   });
   final XtreamClient client;
   final XtreamItem series;
+
+  /// Ecrãs largos: episódio a tocar ao lado da lista antes do ecrã inteiro.
+  final bool preview;
+  final PreviewVideoBuilder? previewVideoBuilder;
+  final WatchProgress? progress;
   final void Function(BuildContext, String, Uri) onPlay;
   final EpisodesPlayer? onPlayEpisodes;
 
@@ -1503,12 +1550,53 @@ class _SeasonsViewState extends State<_SeasonsView> {
     ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
   late String season = seasons.first;
 
+  /// Episódio em pré-visualização (ecrãs largos).
+  XtreamItem? previewItem;
+
+  WatchProgress get progress => widget.screen.progress ?? watchProgress;
+
+  PlaylistEntry? entryOf(XtreamItem item) {
+    try {
+      return PlaylistEntry(
+        title: item.name,
+        url: widget.screen.client.stream(item),
+      );
+    } on XtreamException {
+      return null;
+    }
+  }
+
+  /// 1.º toque pré-visualiza; 2.º (ou "Ecrã inteiro") fecha a
+  /// pré-visualização e abre o leitor no mesmo ponto.
+  void tap(List<XtreamItem> ordered, XtreamItem item, bool withPreview) {
+    if (!withPreview) {
+      widget.screen.open(context, ordered, item);
+      return;
+    }
+    if (previewItem?.id == item.id) {
+      maximize(ordered, item);
+    } else {
+      setState(() => previewItem = item);
+    }
+  }
+
+  void maximize(List<XtreamItem> ordered, XtreamItem item) {
+    setState(() => previewItem = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.screen.open(context, ordered, item);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final series = widget.screen.series;
     final ordered = [for (final s in seasons) ...widget.groups[s]!];
     final episodes = widget.groups[season]!;
-    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final wide = screenWidth >= 760;
+    final withPreview = screenWidth >= 1100 && widget.screen.preview;
+    final chosen = previewItem;
+    final chosenEntry = chosen == null ? null : entryOf(chosen);
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1559,7 +1647,8 @@ class _SeasonsViewState extends State<_SeasonsView> {
                 ),
                 title: Text(item.name),
                 trailing: const Icon(Icons.play_arrow),
-                onTap: () => widget.screen.open(context, ordered, item),
+                selected: withPreview && chosen?.id == item.id,
+                onTap: () => tap(ordered, item, withPreview),
               );
             },
           ),
@@ -1575,6 +1664,24 @@ class _SeasonsViewState extends State<_SeasonsView> {
                 info,
                 const SizedBox(width: 32),
                 Expanded(child: list),
+                if (withPreview) ...[
+                  const SizedBox(width: 24),
+                  SizedBox(
+                    width: (screenWidth * 0.34).clamp(340.0, 640.0),
+                    child: chosen == null || chosenEntry == null
+                        ? const PreviewPlaceholder(text: previewEpisodeHint)
+                        : ChannelPreview(
+                            channel: chosenEntry,
+                            live: false,
+                            startAt: progress.resumeAt(chosenEntry),
+                            onStopped: (entry, position, duration) => unawaited(
+                              progress.record(entry, position, duration),
+                            ),
+                            videoBuilder: widget.screen.previewVideoBuilder,
+                            onMaximize: () => maximize(ordered, chosen),
+                          ),
+                  ),
+                ],
               ],
             )
           : Column(
