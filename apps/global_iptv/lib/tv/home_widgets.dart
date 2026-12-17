@@ -174,6 +174,43 @@ class HomeRow extends StatelessWidget {
   );
 }
 
+/// Atalhos fixos (ex.: "Explorar"): os cartões dividem a largura toda,
+/// alinhados com o destaque, em vez de ficarem encostados à esquerda.
+class HomeGrid extends StatelessWidget {
+  const HomeGrid({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: const Color(0xffdfe4ee),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: FocusTraversalGroup(
+            child: Row(
+              children: [for (final child in children) Expanded(child: child)],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Relógio do canto (hora local, atualiza a cada 20 s).
 class HomeClock extends StatefulWidget {
   const HomeClock({super.key, this.clock});

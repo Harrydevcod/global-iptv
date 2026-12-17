@@ -377,40 +377,46 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = profileStore.active;
     final bar = Row(
       children: [
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
+        // Logótipo e menu ocupam todo o espaço livre (alinhados à esquerda):
+        // os botões da direita ficam encostados à margem do destaque. Em
+        // janelas estreitas encolhem em vez de transbordar.
+        Expanded(
+          child: Align(
             alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset('assets/logo.png', width: 44, height: 44),
-                const SizedBox(width: 10),
-                const Text(
-                  'GLOBAL',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset('assets/logo.png', width: 44, height: 44),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'GLOBAL',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                    ),
                   ),
-                ),
-                const Text(
-                  ' IPTV',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xffa77cff),
+                  const Text(
+                    ' IPTV',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xffa77cff),
+                    ),
                   ),
-                ),
-              ],
+                  if (!compactNav) ...[
+                    const SizedBox(width: 28),
+                    HomeNavBar(onSelect: onNav),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
-        if (!compactNav) ...[
-          const SizedBox(width: 28),
-          HomeNavBar(onSelect: onNav),
-        ],
-        const Spacer(),
+        const SizedBox(width: 16),
         if (narrow)
           IconButton(
             tooltip: 'Adicionar lista',
@@ -629,28 +635,32 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> rows(BuildContext context) {
     final recents = channelLibrary.recents;
     return [
-      HomeRow(
+      HomeGrid(
         title: 'Explorar',
         children: [
           HomeTile(
+            width: double.infinity,
             title: 'TV em direto',
             subtitle: 'Canais e guia',
             icon: Icons.live_tv,
             onPressed: () => openXtream(0),
           ),
           HomeTile(
+            width: double.infinity,
             title: 'Filmes',
             subtitle: 'Por categoria',
             icon: Icons.movie_outlined,
             onPressed: () => openXtream(1),
           ),
           HomeTile(
+            width: double.infinity,
             title: 'Séries',
             subtitle: 'Temporadas e episódios',
             icon: Icons.video_library_outlined,
             onPressed: () => openXtream(2),
           ),
           HomeTile(
+            width: double.infinity,
             title: 'As minhas contas',
             subtitle: 'Xtream guardadas',
             icon: Icons.manage_accounts_outlined,
@@ -738,13 +748,24 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: homeSafePadding,
                         sliver: SliverList.list(
                           children: [
-                            header(context),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: header(context),
+                            ),
                             if (privateMode) ...[
                               const SizedBox(height: 14),
                               const PrivateModeBanner(),
                             ],
                             const SizedBox(height: 22),
-                            hero(context),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              child: hero(context),
+                            ),
+                            const SizedBox(height: 8),
                             ...rows(context),
                             if (entries.isNotEmpty) ...[
                               const SizedBox(height: 28),

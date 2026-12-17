@@ -145,7 +145,8 @@ class ScrollRowState extends State<ScrollRow> {
         child: ListView.separated(
           controller: controller,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          // Sem margem lateral: o 1.º cartão alinha com o título da fila.
+          padding: const EdgeInsets.symmetric(vertical: 12),
           clipBehavior: Clip.none,
           itemCount: widget.itemCount,
           separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
@@ -176,51 +177,54 @@ class ScrollRowState extends State<ScrollRow> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: rowFocused ? 4 : 0,
-                  height: 22,
-                  margin: EdgeInsets.only(right: rowFocused ? 10 : 0),
-                  decoration: BoxDecoration(
-                    color: tvAccent,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    widget.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: widget.titleWeight,
-                      color: rowFocused
-                          ? Colors.white
-                          : const Color(0xffdfe4ee),
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: rowFocused ? 4 : 0,
+                    height: 22,
+                    margin: EdgeInsets.only(right: rowFocused ? 10 : 0),
+                    decoration: BoxDecoration(
+                      color: tvAccent,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ),
-                if (rowFocused && current >= 0 && widget.itemCount > 1) ...[
-                  const SizedBox(width: 12),
-                  Text(
-                    '${current + 1} / ${widget.itemCount}',
-                    key: ValueKey('posicao-${widget.title}'),
-                    style: const TextStyle(
-                      color: Color(0xffb6bfd3),
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: widget.titleWeight,
+                        color: rowFocused
+                            ? Colors.white
+                            : const Color(0xffdfe4ee),
+                      ),
                     ),
                   ),
+                  if (rowFocused && current >= 0 && widget.itemCount > 1) ...[
+                    const SizedBox(width: 12),
+                    Text(
+                      '${current + 1} / ${widget.itemCount}',
+                      key: ValueKey('posicao-${widget.title}'),
+                      style: const TextStyle(
+                        color: Color(0xffb6bfd3),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  if (widget.action != null) ...[
+                    const SizedBox(width: 12),
+                    widget.action!,
+                  ],
+                  if (widget.trailing != null) ...[
+                    const Spacer(),
+                    widget.trailing!,
+                  ],
                 ],
-                if (widget.action != null) ...[
-                  const SizedBox(width: 12),
-                  widget.action!,
-                ],
-                if (widget.trailing != null) ...[
-                  const Spacer(),
-                  widget.trailing!,
-                ],
-              ],
+              ),
             ),
             SizedBox(
               height: widget.height + 24,
