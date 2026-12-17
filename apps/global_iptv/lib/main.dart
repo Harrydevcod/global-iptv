@@ -909,7 +909,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool showBanner = false;
   int attempts = 0;
   int generation = 0;
-  Timer? retryTimer, bannerTimer;
+  Timer? retryTimer, bannerTimer, stallTimer, onlineTimer;
   final epgCache = EpgCache();
   List<EpgProgram> programs = const [];
   int? previousIndex;
@@ -1161,7 +1161,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void startZap() {
     zapWatch = Stopwatch()..start();
+    zapLoaded = false;
   }
+
+  /// O vídeo novo já passou por "a carregar": antes disso o estado
+  /// "a tocar" ainda é do vídeo anterior (dava 1.ª imagem irreal, ~90 ms).
+  bool zapLoaded = false;
 
   /// Pedido → primeira imagem do vídeo atual (estatísticas).
   Duration? firstFrame;
@@ -1169,7 +1174,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void maybeRecordZap() {
     final watch = zapWatch;
-    if (watch == null) return;
+    if (watch == null || !zapLoaded) return;
     zapWatch = null;
     firstFrame = watch.elapsed;
     if (widget.live) zapStats.record(current.title, watch.elapsed);
@@ -1179,12 +1184,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Resultado da verificação de internet quando a reprodução desiste.
   bool? offline;
 
+  /// Sem internet: verifica a cada 5 s e retoma sozinho quando voltar.
+  void waitForInternet(PlaylistEntry target) {
+    onlineTimer?.cancel();
+    onlineTimer = Timer.periodic(const Duration(seconds: 5), (timer) async {
+      final ok = await internetAvailable(target.url);
+      if (!mounted || !failed || !identical(current, target)) {
+        timer.cancel();
+        return;
+      }
+      if (ok) {
+        timer.cancel();
+        retry();
+      }
+    });
+  }
+
   void checkConnection() {
     offline = null;
     final target = current;
     internetAvailable(target.url).then((ok) {
       if (mounted && failed && identical(current, target)) {
         setState(() => offline = !ok);
+        if (!ok) waitForInternet(target);
       }
     });
   }
@@ -1469,6 +1491,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       )
       ..add(
         player.stream.buffering.listen((buffering) {
+          watchStall(buffering);
+          if (buffering && zapWatch != null) zapLoaded = true;
           if (!buffering && player.state.playing && mounted) {
             maybeRecordZap();
             if (attempts > 0 || reconnecting) {
@@ -1503,9 +1527,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (hasChannels || widget.epg != null) flashBanner();
   }
 
-  void openCurrent() {
+  void openCurrent({Duration? at}) {
     final mine = ++generation;
-    final resume = widget.live ? null : watchProgress.resumeAt(current);
+    stallTimer?.cancel();
+    final resume = widget.live ? null : at ?? watchProgress.resumeAt(current);
     if (resume != null) {
       resumedAt = resume;
       resumedTimer?.cancel();
@@ -1522,15 +1547,43 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  /// Vídeo parado a carregar demasiado tempo sem erro: volta a ligar.
+  void watchStall(bool buffering) {
+    stallTimer?.cancel();
+    if (!buffering || failed) return;
+    final mine = generation;
+    stallTimer = Timer(stallLimit(live: widget.live), () {
+      if (!mounted || mine != generation || failed) return;
+      if (player.state.buffering && player.state.playing) onDrop();
+    });
+  }
+
   void onDrop() {
     if (!mounted) return;
     zapWatch = null; // Falhou: não conta como troca de canal.
+    if (retryTimer?.isActive ?? false) return;
+    stallTimer?.cancel();
     if (!widget.live) {
-      setState(() => failed = true);
-      checkConnection();
+      // Filme/episódio: volta a ligar e retoma no mesmo ponto.
+      final delay = vodReconnect.delayFor(attempts + 1);
+      if (delay == null) {
+        setState(() {
+          failed = true;
+          reconnecting = false;
+        });
+        checkConnection();
+        return;
+      }
+      final at = player.state.position;
+      setState(() {
+        attempts++;
+        reconnecting = true;
+      });
+      retryTimer = Timer(delay, () {
+        if (mounted) openCurrent(at: at > Duration.zero ? at : null);
+      });
       return;
     }
-    if (retryTimer?.isActive ?? false) return;
     // Fonte de reserva: após 2 tentativas falhadas na fonte principal, se o
     // operador publicou um URL alternativo, passa para ele antes do erro.
     if (!onBackup && attempts >= 2) {
@@ -1565,6 +1618,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void retry() {
     retryTimer?.cancel();
+    onlineTimer?.cancel();
     setState(() {
       onBackup = false; // "Tentar outra vez" volta à fonte principal.
       failed = false;
@@ -1597,6 +1651,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void goTo(int target) {
     retryTimer?.cancel();
+    onlineTimer?.cancel();
     setState(() {
       previousIndex = index;
       index = target;
@@ -1617,6 +1672,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     retryTimer?.cancel();
+    stallTimer?.cancel();
+    onlineTimer?.cancel();
     bannerTimer?.cancel();
     numberTimer?.cancel();
     resumedTimer?.cancel();

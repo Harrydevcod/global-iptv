@@ -32,3 +32,11 @@ int wrapChannel(int current, int step, int length) {
   if (length <= 0) return 0;
   return ((current + step) % length + length) % length;
 }
+
+/// Tempo máximo a "carregar" sem erro antes de tratar como ligação caída
+/// (servidor parado a meio sem fechar a ligação).
+Duration stallLimit({required bool live}) =>
+    live ? const Duration(seconds: 12) : const Duration(seconds: 25);
+
+/// Filmes e episódios: tentativas de retomar no mesmo ponto antes do erro.
+const vodReconnect = ReconnectPolicy(maxAttempts: 3);

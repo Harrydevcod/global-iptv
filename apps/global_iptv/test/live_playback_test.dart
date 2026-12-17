@@ -33,6 +33,13 @@ class _LiveClient extends XtreamClient {
 }
 
 void main() {
+  test('vigia de bloqueio e religação de filmes', () {
+    expect(stallLimit(live: true), const Duration(seconds: 12));
+    expect(stallLimit(live: false), const Duration(seconds: 25));
+    expect(vodReconnect.delayFor(1), const Duration(seconds: 2));
+    expect(vodReconnect.delayFor(3), const Duration(seconds: 8));
+    expect(vodReconnect.delayFor(4), isNull);
+  });
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   test('religação espera 2, 4, 8, 16, 16 segundos e desiste', () {
