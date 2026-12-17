@@ -13,18 +13,27 @@ String featuredCountriesLabel(Set<String> codes) {
   return '${names.take(3).join(', ')} e mais ${names.length - 3}';
 }
 
-/// Escolhe os países/línguas dos destaques. Devolve null se cancelar.
-Future<Set<String>?> pickFeaturedCountries(
+/// Escolha de países/línguas e se vale para todo o conteúdo.
+typedef CountryChoice = ({Set<String> codes, bool limitContent});
+
+/// Escolhe os países/línguas de Filmes e Séries. Devolve null se cancelar.
+Future<CountryChoice?> pickFeaturedCountries(
   BuildContext context,
-  Set<String> current,
-) => showDialog<Set<String>>(
+  Set<String> current, {
+  bool limitContent = true,
+}) => showDialog<CountryChoice>(
   context: context,
-  builder: (_) => _FeaturedCountriesDialog(current: current),
+  builder: (_) =>
+      _FeaturedCountriesDialog(current: current, limitContent: limitContent),
 );
 
 class _FeaturedCountriesDialog extends StatefulWidget {
-  const _FeaturedCountriesDialog({required this.current});
+  const _FeaturedCountriesDialog({
+    required this.current,
+    required this.limitContent,
+  });
   final Set<String> current;
+  final bool limitContent;
 
   @override
   State<_FeaturedCountriesDialog> createState() =>
@@ -33,6 +42,7 @@ class _FeaturedCountriesDialog extends StatefulWidget {
 
 class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
   late final Set<String> chosen = {...widget.current};
+  late bool limit = widget.limitContent;
   String query = '';
 
   @override
@@ -45,16 +55,27 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
     ];
     String? lastRegion;
     return AlertDialog(
-      title: const Text('Destaques: país / língua'),
+      title: const Text('Filmes e séries: países e línguas'),
       content: SizedBox(
         width: 460,
         height: 460,
         child: Column(
           children: [
             const Text(
-              'Os destaques de Filmes e Séries passam a vir só das '
-              'categorias destes países (ex.: |PT|, |BR|, EN). '
-              'Sem escolha, vêm de todo o catálogo.',
+              'Filmes e Séries abrem com as categorias destes países '
+              '(ex.: |PT|, |BR|, EN). Sem escolha, mostra o catálogo todo.',
+            ),
+            SwitchListTile(
+              key: const ValueKey('paises-todo-conteudo'),
+              contentPadding: EdgeInsets.zero,
+              value: limit,
+              onChanged: (v) => setState(() => limit = v),
+              title: const Text('Aplicar a todo o conteúdo'),
+              subtitle: Text(
+                limit
+                    ? 'Categorias, filas e destaques'
+                    : 'Só os destaques do topo',
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -103,7 +124,8 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
       actions: [
         TextButton(
           key: const ValueKey('destaques-automatico'),
-          onPressed: () => Navigator.pop(context, <String>{}),
+          onPressed: () =>
+              Navigator.pop(context, (codes: <String>{}, limitContent: limit)),
           child: const Text('Automático'),
         ),
         TextButton(
@@ -112,7 +134,8 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
         ),
         FilledButton(
           key: const ValueKey('destaques-guardar'),
-          onPressed: () => Navigator.pop(context, chosen),
+          onPressed: () =>
+              Navigator.pop(context, (codes: chosen, limitContent: limit)),
           child: const Text('Guardar'),
         ),
       ],
@@ -124,8 +147,15 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
 Future<bool> editFeaturedCountries(BuildContext context) async {
   await featuredPrefs.load();
   if (!context.mounted) return false;
-  final result = await pickFeaturedCountries(context, featuredPrefs.countries);
+  final result = await pickFeaturedCountries(
+    context,
+    featuredPrefs.countries,
+    limitContent: featuredPrefs.limitContent,
+  );
   if (result == null) return false;
-  await featuredPrefs.setCountries(result);
+  await featuredPrefs.setCountries(
+    result.codes,
+    limitContent: result.limitContent,
+  );
   return true;
 }

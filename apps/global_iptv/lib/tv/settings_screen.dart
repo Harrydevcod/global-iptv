@@ -307,16 +307,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (context, _) => ListTile(
                           key: const ValueKey('destaques-pais'),
                           leading: const Icon(Icons.language),
-                          title: const Text('Destaques: país / língua'),
+                          title: const Text(
+                            'Filmes e séries: países e línguas',
+                          ),
                           subtitle: Text(
-                            featuredCountriesLabel(featuredPrefs.countries),
+                            featuredPrefs.countries.isEmpty ||
+                                    featuredPrefs.limitContent
+                                ? featuredCountriesLabel(
+                                    featuredPrefs.countries,
+                                  )
+                                : '${featuredCountriesLabel(featuredPrefs.countries)} (só destaques)',
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
                             if (await editFeaturedCountries(context) &&
                                 mounted) {
                               setState(() {});
-                              notify('Destaques atualizados.');
+                              notify('Filmes e séries atualizados.');
                             }
                           },
                         ),

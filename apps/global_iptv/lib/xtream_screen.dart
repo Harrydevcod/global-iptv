@@ -33,6 +33,8 @@ import 'tv/poster_grid.dart';
 import 'tv/search_screen.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/year_filter.dart';
+import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
+import 'core/featured_prefs.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -137,6 +139,15 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// Filtro por ano de lançamento (filmes e séries).
   YearRange? yearFilter;
+
+  /// "Todos os países" carregado no ecrã: ignora a escolha de Definições
+  /// até sair da app.
+  bool showAllCountries = false;
+
+  void onCountryPrefs() {
+    if (mounted) setState(() {});
+  }
+
   String? categoryId;
 
   /// Barra lateral agrupada por tipo (Desporto, Notícias...) em vez de país.
@@ -231,6 +242,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
     loadProgress();
     parental.load().then((_) => mounted ? setState(() {}) : null);
     catalogViewPrefs.load().then((_) => mounted ? setState(() {}) : null);
+    featuredPrefs.addListener(onCountryPrefs);
+    unawaited(featuredPrefs.load());
   }
 
   Future<void> restoreSources() async {
@@ -718,6 +731,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   @override
   void dispose() {
+    featuredPrefs.removeListener(onCountryPrefs);
     if (previewReturn.onOffered == returnListener) {
       previewReturn.onOffered = null;
     }
@@ -960,11 +974,19 @@ class _XtreamScreenState extends State<XtreamScreen> {
         country == null &&
         yearFilter == null &&
         widget.movieBrowse;
+    // Países/línguas de Definições (Filmes e Séries), se houver categorias.
+    final myCountries =
+        currentTab != 0 &&
+        !showAllCountries &&
+        featuredPrefs.filtersContent &&
+        groups.any((g) => featuredPrefs.allowsCategory(g.name));
     final filteredGroups = arrangeGroups(
       groups
           .where(
             (group) =>
-                country == null || countryForCategory(group.name) == country,
+                (country == null ||
+                    countryForCategory(group.name) == country) &&
+                (!myCountries || featuredPrefs.allowsCategory(group.name)),
           )
           .toList(),
       groupKey,
@@ -989,7 +1011,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       country) &&
               (currentTab == 0 ||
                   yearFilter == null ||
-                  yearFilter!.matches(item.year)),
+                  yearFilter!.matches(item.year)) &&
+              (!myCountries ||
+                  categoryId != null ||
+                  featuredPrefs.allowsCategory(
+                    byId[item.categoryId]?.name ?? '',
+                  )),
         )
         .toList(growable: false);
     // TV em direto: vista de favoritos ou recentes, na ordem do cliente.
@@ -1059,6 +1086,23 @@ class _XtreamScreenState extends State<XtreamScreen> {
         }
       });
     }
+
+    // Atalho para ver o catálogo de todos os países (ou voltar aos meus).
+    Widget countriesChip() => FilterChip(
+      key: const ValueKey('meus-paises'),
+      avatar: const Icon(Icons.language, size: 18),
+      label: Text(
+        showAllCountries
+            ? 'Todos os países'
+            : featuredCountriesLabel(featuredPrefs.countries),
+      ),
+      selected: !showAllCountries,
+      onSelected: (v) => setState(() {
+        showAllCountries = !v;
+        categoryId = null;
+        dropdownEpoch++;
+      }),
+    );
 
     Widget yearButton() => YearFilterButton(
       value: yearFilter,
@@ -1331,6 +1375,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
               icon: const Icon(Icons.grid_view),
               label: const Text('Guia de TV'),
             ),
+          if (currentTab != 0 && featuredPrefs.filtersContent) countriesChip(),
           if (currentTab != 0) yearButton(),
           if (currentTab != 0) viewToggle(),
         ],
@@ -1476,6 +1521,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   onChanged: chooseCategory,
                 ),
               ),
+              if (currentTab != 0 && featuredPrefs.filtersContent)
+                countriesChip(),
               if (currentTab != 0) yearButton(),
               if (currentTab != 0) viewToggle(),
               OutlinedButton.icon(
@@ -1533,7 +1580,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 ? MovieBrowse(
                     loading: CatalogLoading(client: client),
                     key: ValueKey(
-                      'browse-${client!.accountKey}-$activeProfileId-$currentTab-$browseEpoch',
+                      'browse-${client!.accountKey}-$activeProfileId-$currentTab-$browseEpoch-$myCountries-${featuredPrefs.countries.join()}',
                     ),
                     items: browseItems(client!, XtreamKind.values[currentTab]),
                     emptyText: currentTab == 2 ? 'Sem séries.' : 'Sem filmes.',
@@ -1560,6 +1607,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     onDetails: openDetails,
                     onCategory: chooseCategory,
                     actionsFor: (item) => posterActions(item, const []),
+                    onlyGroups: myCountries,
                     inMyList: inMyList,
                   )
                 : catalog[currentTab] == null && groups.isNotEmpty

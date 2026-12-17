@@ -37,7 +37,11 @@ class MovieBrowse extends StatefulWidget {
     this.rotate = const Duration(seconds: 9),
     this.actionsFor,
     this.inMyList,
+    this.onlyGroups = false,
   });
+
+  /// Só títulos das categorias em [groups] (países escolhidos em Definições).
+  final bool onlyGroups;
 
   /// Ações rápidas em cada capa das filas.
   final PosterActions? Function(XtreamItem item)? actionsFor;
@@ -219,7 +223,18 @@ class _MovieBrowseState extends State<MovieBrowse> {
     };
   }
 
-  List<XtreamItem> pick(List<XtreamItem> all) {
+  /// Catálogo limitado às categorias mostradas (quando [onlyGroups]).
+  List<XtreamItem> scoped(List<XtreamItem> all) {
+    if (!widget.onlyGroups) return all;
+    final ids = {for (final g in widget.groups) g.id};
+    return [
+      for (final i in all)
+        if (ids.contains(i.categoryId)) i,
+    ];
+  }
+
+  List<XtreamItem> pick(List<XtreamItem> raw) {
+    final all = scoped(raw);
     final progress = widget.progressOf;
     final liked = progress == null
         ? <String>{}
@@ -357,7 +372,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
       return widget.loading ?? const Center(child: CircularProgressIndicator());
     }
     if (all.isEmpty) return Center(child: Text(widget.emptyText));
-    final list = rows(all);
+    final list = rows(scoped(all));
     final hero = featured;
     return CustomScrollView(
       slivers: [
