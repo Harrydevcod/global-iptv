@@ -10,6 +10,7 @@ import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
+import 'tv/error_card.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/player_options.dart';
@@ -412,6 +413,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String typedNumber = '';
   Timer? numberTimer;
   bool showOptions = false;
+
+  /// Resultado da verificação de internet quando a reprodução desiste.
+  bool? offline;
+
+  void checkConnection() {
+    offline = null;
+    final target = current;
+    internetAvailable(target.url).then((ok) {
+      if (mounted && failed && identical(current, target)) {
+        setState(() => offline = !ok);
+      }
+    });
+  }
+
   AspectMode aspect = AspectMode.fit;
   final keysFocus = FocusNode(debugLabel: 'leitor');
 
@@ -447,8 +462,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void closeOptions() {
     setState(() => showOptions = false);
+    refocusPlayer();
+  }
+
+  /// Devolve o comando ao leitor depois de fechar um painel ou o cartão.
+  void refocusPlayer() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) keysFocus.requestFocus();
+      if (mounted && !showOptions) keysFocus.requestFocus();
     });
   }
 
@@ -597,6 +617,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!mounted) return;
     if (!widget.live) {
       setState(() => failed = true);
+      checkConnection();
       return;
     }
     if (retryTimer?.isActive ?? false) return;
@@ -606,6 +627,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         failed = true;
         reconnecting = false;
       });
+      checkConnection();
       return;
     }
     setState(() {
@@ -624,6 +646,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       reconnecting = false;
       attempts = 0;
     });
+    refocusPlayer();
     openCurrent();
   }
 
@@ -658,6 +681,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       attempts = 0;
       flashBanner();
     });
+    refocusPlayer();
     openCurrent();
     remember();
     loadAspect();
@@ -691,7 +715,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : null,
       onDigit: hasChannels ? onDigit : null,
       onOptions: openOptions,
-      enabled: !showOptions,
+      enabled: !showOptions && !failed,
       focusNode: keysFocus,
       child: Stack(
         alignment: Alignment.center,
@@ -724,18 +748,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ),
           if (failed)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  [
-                    'Não foi possível reproduzir este conteúdo. Verifique a fonte e a ligação.',
-                    if (widget.live) 'Carregue em OK para tentar novamente.',
-                    if (hasChannels) 'Use cima/baixo para mudar de canal.',
-                  ].join('\n'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+            PlaybackErrorCard(
+              offline: offline,
+              live: widget.live,
+              onRetry: retry,
+              onPrevious: hasChannels && previousIndex != null
+                  ? previousChannel
+                  : null,
+              onLeave: () => unawaited(Navigator.of(context).maybePop()),
             )
           else
             Center(
