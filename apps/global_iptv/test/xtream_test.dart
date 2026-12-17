@@ -117,12 +117,12 @@ void main() {
   });
 
   test(
-    'país exige prefixo explícito e categorias ambíguas ficam em Outros',
+    'país pelo prefixo ou pelo nome; categorias ambíguas ficam em Outros',
     () {
       expect(countryForCategory('|PT| Nacionais'), 'Portugal');
       expect(countryForCategory('BR: Esportes'), 'Brasil');
       expect(countryForCategory('PORTUGAL - Geral'), 'Portugal');
-      expect(countryForCategory('Desporto Portugal'), 'Outros');
+      expect(countryForCategory('Desporto Portugal'), 'Portugal');
       expect(countryForCategory('|4K| UHD'), 'Outros');
     },
   );

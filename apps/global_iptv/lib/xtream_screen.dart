@@ -7,6 +7,7 @@ import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
+import 'core/category_info.dart';
 import 'core/parental.dart';
 import 'core/profile_scope.dart';
 import 'core/source_store.dart';
@@ -119,6 +120,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
   final requestVersion = [0, 0, 0];
   String? country;
   String? categoryId;
+
+  /// Barra lateral agrupada por tipo (Desporto, Notícias...) em vez de país.
+  bool groupByGenre = false;
 
   /// TV em direto: 0 todos, 1 favoritos, 2 recentes.
   int liveView = 0;
@@ -598,7 +602,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     if (items.any((item) => !byId.containsKey(item.categoryId))) {
       countrySet.add('Outros');
     }
-    final countries = countrySet.toList()..sort();
+    final countries = countrySet.toList()..sort(compareCountries);
     String groupKey(String id) => '${client!.accountKey}|$currentTab|$id';
     // Filmes sem categoria nem pesquisa: destaque e filas (estilo streaming).
     final browsing =
@@ -745,8 +749,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
         ? '🔒 ${group.name}'
         : group.name;
 
-    Widget groupItem(XtreamCategory group) => sideItem(
-      label: groupLabel(group),
+    Widget groupItem(XtreamCategory group, {bool clean = false}) => sideItem(
+      label: clean
+          ? groupLabel(XtreamCategory(group.id, cleanCategoryName(group.name)))
+          : groupLabel(group),
       selected: categoryId == group.id,
       onTap: () {
         if (currentTab == 0) setState(() => liveView = 0);
@@ -754,15 +760,82 @@ class _XtreamScreenState extends State<XtreamScreen> {
       },
     );
 
-    // Categorias agrupadas por país; cada país abre e fecha.
+    // Categorias agrupadas por país (por região) ou por tipo; cada grupo
+    // abre e fecha.
     final byCountry = <String, List<XtreamCategory>>{};
+    final byGenre = <CategoryGenre, List<XtreamCategory>>{};
     for (final group in filteredGroups) {
       byCountry
           .putIfAbsent(countryForCategory(group.name), () => [])
           .add(group);
+      byGenre.putIfAbsent(categoryGenre(group.name), () => []).add(group);
     }
-    final countryNames = byCountry.keys.toList()..sort();
+    final countryNames = byCountry.keys.toList()..sort(compareCountries);
+    final genres = byGenre.keys.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final canGroupByGenre = byGenre.length > 1 && filteredGroups.length > 6;
+    final showGenres = groupByGenre && canGroupByGenre;
 
+    Widget groupHeader({
+      required String key,
+      required Widget leading,
+      required String title,
+      required List<XtreamCategory> items,
+      required bool clean,
+    }) => ExpansionTile(
+      key: PageStorageKey('grupo-$currentTab-$key'),
+      dense: true,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+      childrenPadding: const EdgeInsets.only(left: 12),
+      leading: leading,
+      initiallyExpanded: items.any((g) => g.id == categoryId),
+      title: Text(
+        '$title (${items.length})',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontWeight: items.any((g) => g.id == categoryId)
+              ? FontWeight.w800
+              : FontWeight.w500,
+        ),
+      ),
+      children: [for (final group in items) groupItem(group, clean: clean)],
+    );
+
+    List<Widget> countryTree() {
+      final out = <Widget>[];
+      String? region;
+      for (final name in countryNames) {
+        final info = countryNamed(name);
+        if (countryNames.length > 8 && info.region != region) {
+          region = info.region;
+          out.add(RegionCaption(region));
+        }
+        out.add(
+          groupHeader(
+            key: 'pais-$name',
+            leading: CountryBadge(code: info.code),
+            title: name,
+            items: byCountry[name]!,
+            clean: true,
+          ),
+        );
+      }
+      return out;
+    }
+
+    List<Widget> genreTree() => [
+      for (final genre in genres)
+        groupHeader(
+          key: 'tipo-${genre.name}',
+          leading: Icon(genreIcon(genre), size: 20),
+          title: genre.label,
+          items: byGenre[genre]!,
+          clean: false,
+        ),
+    ];
     Widget sidebar() => FocusTraversalGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -797,30 +870,34 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     selected: categoryId == null,
                     onTap: () => unawaited(chooseCategory(null)),
                   ),
-                if (countryNames.length <= 1)
+                if (canGroupByGenre)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Icons.public, size: 18),
+                          label: Text('Países'),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.category_outlined, size: 18),
+                          label: Text('Tipos'),
+                        ),
+                      ],
+                      selected: {showGenres},
+                      onSelectionChanged: (v) =>
+                          setState(() => groupByGenre = v.first),
+                    ),
+                  ),
+                if (showGenres)
+                  ...genreTree()
+                else if (countryNames.length <= 1)
                   for (final group in filteredGroups) groupItem(group)
                 else
-                  for (final name in countryNames)
-                    ExpansionTile(
-                      key: PageStorageKey('country-$currentTab-$name'),
-                      dense: true,
-                      shape: const Border(),
-                      collapsedShape: const Border(),
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                      childrenPadding: const EdgeInsets.only(left: 12),
-                      leading: const Icon(Icons.public, size: 20),
-                      initiallyExpanded: byCountry[name]!.any(
-                        (g) => g.id == categoryId,
-                      ),
-                      title: Text(
-                        '$name (${byCountry[name]!.length})',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      children: [
-                        for (final group in byCountry[name]!) groupItem(group),
-                      ],
-                    ),
+                  ...countryTree(),
               ],
             ),
           ),

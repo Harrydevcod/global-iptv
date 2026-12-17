@@ -7,6 +7,7 @@ import 'catchup.dart';
 import 'epg.dart';
 import 'vod_info.dart';
 
+export 'category_info.dart' show countryForCategory;
 export 'vod_info.dart';
 
 enum XtreamKind { live, movie, series }
@@ -50,43 +51,6 @@ class XtreamCategory {
   const XtreamCategory(this.id, this.name);
   final String id;
   final String name;
-}
-
-/// Só identifica países em prefixos explícitos da categoria do provedor.
-String countryForCategory(String name) {
-  final normalized = name.trim().toUpperCase();
-  const countries = {
-    'PT': 'Portugal',
-    'PORTUGAL': 'Portugal',
-    'BR': 'Brasil',
-    'BRASIL': 'Brasil',
-    'BRAZIL': 'Brasil',
-    'CV': 'Cabo Verde',
-    'CABO VERDE': 'Cabo Verde',
-    'AO': 'Angola',
-    'ANGOLA': 'Angola',
-    'MZ': 'Moçambique',
-    'MOÇAMBIQUE': 'Moçambique',
-    'US': 'Estados Unidos',
-    'USA': 'Estados Unidos',
-    'UK': 'Reino Unido',
-    'GB': 'Reino Unido',
-    'FR': 'França',
-    'FRANCE': 'França',
-    'ES': 'Espanha',
-    'SPAIN': 'Espanha',
-    'ESPAÑA': 'Espanha',
-  };
-  for (final entry in countries.entries) {
-    if (normalized == entry.key ||
-        normalized.startsWith('|${entry.key}|') ||
-        normalized.startsWith('[${entry.key}]') ||
-        normalized.startsWith('${entry.key}:') ||
-        normalized.startsWith('${entry.key} -')) {
-      return entry.value;
-    }
-  }
-  return 'Outros';
 }
 
 class XtreamException implements Exception {

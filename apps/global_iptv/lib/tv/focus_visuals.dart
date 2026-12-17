@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../core/category_info.dart';
 import 'tv_navigation.dart';
 
 /// Cor de destaque da marca (laranja): item escolhido, fila ativa, brilho.
@@ -398,3 +399,71 @@ class _SideNavItemState extends State<SideNavItem> {
     );
   }
 }
+
+/// Selo com o código do país (ex.: "PT") na barra lateral; as bandeiras em
+/// emoji não aparecem no Windows, o selo vê-se em todo o lado.
+class CountryBadge extends StatelessWidget {
+  const CountryBadge({super.key, required this.code});
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => code.isEmpty
+      ? const Icon(Icons.public, size: 20)
+      : SizedBox(
+          width: 38,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0x1fffffff),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0x33ffffff)),
+            ),
+            child: Text(
+              code,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        );
+}
+
+/// Título de região entre os países (Lusófonos, Europa, África...).
+class RegionCaption extends StatelessWidget {
+  const RegionCaption(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 11,
+        letterSpacing: 1.1,
+        fontWeight: FontWeight.w700,
+        color: tvAccent,
+      ),
+    ),
+  );
+}
+
+IconData genreIcon(CategoryGenre genre) => switch (genre) {
+  CategoryGenre.sports => Icons.sports_soccer,
+  CategoryGenre.news => Icons.article_outlined,
+  CategoryGenre.kids => Icons.child_care,
+  CategoryGenre.movies => Icons.movie_outlined,
+  CategoryGenre.series => Icons.theaters_outlined,
+  CategoryGenre.documentary => Icons.travel_explore,
+  CategoryGenre.music => Icons.music_note_outlined,
+  CategoryGenre.religion => Icons.church_outlined,
+  CategoryGenre.uhd => Icons.hd_outlined,
+  CategoryGenre.events => Icons.event_outlined,
+  CategoryGenre.general => Icons.tv,
+  CategoryGenre.adult => Icons.lock_outline,
+  CategoryGenre.other => Icons.more_horiz,
+};

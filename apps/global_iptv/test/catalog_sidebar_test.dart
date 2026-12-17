@@ -108,10 +108,11 @@ void main() {
     // Países fechados: as categorias só aparecem ao abrir.
     expect(find.text('Brasil (1)'), findsOneWidget);
     expect(find.text('Portugal (2)'), findsOneWidget);
-    expect(find.text('|BR| Novelas'), findsNothing);
+    expect(find.text('Novelas'), findsNothing);
     await tester.tap(find.text('Brasil (1)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('|BR| Novelas'));
+    // Dentro do país aparece sem o código.
+    await tester.tap(find.text('Novelas'));
     await tester.pumpAndSettle();
     expect(client.requested.last, '9');
     expect(find.text('1 filme'), findsOneWidget);
