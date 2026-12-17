@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../core/m3u.dart';
 import '../core/player_factory.dart';
+import 'desktop_fullscreen.dart';
 import 'focus_visuals.dart';
 
 /// Vídeo de um quadro do multiview (nos testes troca-se por um falso).
@@ -73,7 +74,14 @@ class MultiViewScreenState extends State<MultiViewScreen> {
   bool get limited => capacity < 4;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(desktopFullScreen.hold());
+  }
+
+  @override
   void dispose() {
+    unawaited(desktopFullScreen.release());
     for (final node in focusNodes) {
       node.dispose();
     }

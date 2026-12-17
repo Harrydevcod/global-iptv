@@ -46,6 +46,7 @@ import 'tv/touch_gestures.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/tv_player_keys.dart';
 import 'tv/player_stats.dart';
+import 'tv/desktop_fullscreen.dart';
 import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
@@ -1337,6 +1338,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Toque duplo: em VOD salta 10 s (lado direito avança, esquerdo recua);
   /// em direto pausa/retoma.
   void onTouchDoubleTap(bool rightSide) {
+    // PC: duplo clique alterna ecrã inteiro / janela (como noutros leitores).
+    if (desktopFullScreen.enabled) {
+      unawaited(desktopFullScreen.toggle());
+      return;
+    }
     if (widget.live) {
       unawaited(player.playOrPause());
       return;
@@ -1553,6 +1559,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     pictureInPicture.inPip.addListener(onPipChanged);
     miniWindow.active.addListener(onMiniChanged);
     unawaited(setupPip());
+    // PC: "Ecrã inteiro" é mesmo o ecrã todo, não só a janela da app.
+    unawaited(desktopFullScreen.hold());
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
       ..add(player.stream.width.listen((_) => updatePip()))
@@ -1767,7 +1775,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     saveProgress(force: true);
     pictureInPicture.inPip.removeListener(onPipChanged);
     miniWindow.active.removeListener(onMiniChanged);
-    if (inMini) unawaited(miniWindow.exit());
+    if (inMini) {
+      unawaited(miniWindow.exit().then((_) => desktopFullScreen.release()));
+    } else {
+      unawaited(desktopFullScreen.release());
+    }
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
     for (final subscription in subscriptions) {
@@ -1810,6 +1822,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     appBar: AppBar(title: Text(current.title)),
     body: TvPlayerKeys(
       onToggle: widget.live ? onOk : () => unawaited(player.playOrPause()),
+      onFullScreen: desktopFullScreen.enabled
+          ? () => unawaited(desktopFullScreen.toggle())
+          : null,
       onPlay: () => unawaited(player.play()),
       onPause: () => unawaited(player.pause()),
       onChannelUp: hasChannels ? () => switchChannel(-1) : null,

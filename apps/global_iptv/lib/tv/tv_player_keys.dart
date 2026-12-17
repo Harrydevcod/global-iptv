@@ -21,7 +21,11 @@ class TvPlayerKeys extends StatelessWidget {
     this.focusNode,
     this.onGuide,
     this.onSeek,
+    this.onFullScreen,
   });
+
+  /// PC: F11 ou F alterna ecrã inteiro / janela.
+  final VoidCallback? onFullScreen;
 
   /// PC, filmes e séries: setas esquerda/direita recuam/avançam 10 s (-1/+1);
   /// as opções abrem com o clique direito ou a tecla Menu.
@@ -84,6 +88,11 @@ class TvPlayerKeys extends StatelessWidget {
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if ((key == LogicalKeyboardKey.f11 || key == LogicalKeyboardKey.keyF) &&
+        onFullScreen != null) {
+      onFullScreen!();
+      return KeyEventResult.handled;
+    }
     if (onSeek != null &&
         (key == LogicalKeyboardKey.arrowRight ||
             key == LogicalKeyboardKey.arrowLeft)) {
