@@ -19,6 +19,14 @@ class ReconnectPolicy {
   }
 }
 
+/// Índice (base 0) do canal marcado com os números do comando, ou `null`
+/// se o número não existir na lista.
+int? channelForNumber(String digits, int length) {
+  final number = int.tryParse(digits);
+  if (number == null || number < 1 || number > length) return null;
+  return number - 1;
+}
+
 /// Índice do canal seguinte/anterior com volta ao início/fim da lista.
 int wrapChannel(int current, int step, int length) {
   if (length <= 0) return 0;

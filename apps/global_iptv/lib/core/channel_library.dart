@@ -1,0 +1,125 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'm3u.dart';
+
+/// Chave estável de um canal. Num URL Xtream (`/live/<user>/<pass>/<id>.ts`)
+/// usa servidor + utilizador + `stream_id`, que não mudam quando o fornecedor
+/// reorganiza a lista; assim os favoritos sobrevivem às atualizações.
+String channelKey(PlaylistEntry channel) {
+  final url = channel.url;
+  final segments = url.pathSegments;
+  final live = segments.lastIndexOf('live');
+  if (live >= 0 && segments.length == live + 4) {
+    final id = segments[live + 3].split('.').first;
+    if (RegExp(r'^\d+$').hasMatch(id)) {
+      return 'xt|${url.host}:${url.port}|${segments[live + 1]}|$id';
+    }
+  }
+  return 'url|$url';
+}
+
+/// Favoritos, recentes e último canal do cliente, guardados no armazenamento
+/// seguro (os URLs Xtream contêm credenciais).
+class ChannelLibrary {
+  ChannelLibrary({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+  final FlutterSecureStorage _storage;
+  static const _key = 'global_iptv_library_v1';
+  static const maxRecents = 20;
+
+  List<String> _favorites = [];
+  List<PlaylistEntry> _recents = [];
+  bool _loaded = false;
+  Future<void>? _loading;
+
+  List<String> get favorites => List.unmodifiable(_favorites);
+  List<PlaylistEntry> get recents => List.unmodifiable(_recents);
+  PlaylistEntry? get lastChannel => _recents.firstOrNull;
+
+  Future<void> load() => _loading ??= _read();
+
+  Future<void> _read() async {
+    try {
+      final raw = await _storage.read(key: _key);
+      if (raw != null) {
+        final data = jsonDecode(raw) as Map;
+        _favorites = [
+          for (final f in (data['favorites'] as List? ?? const []))
+            if (f is String) f,
+        ];
+        _recents = [
+          for (final r in (data['recents'] as List? ?? const []))
+            ?_entryFromJson(r),
+        ];
+      }
+    } catch (_) {
+      // Dados ilegíveis: começa vazio em vez de bloquear a app.
+    }
+    _loaded = true;
+  }
+
+  static PlaylistEntry? _entryFromJson(Object? value) {
+    if (value is! Map) return null;
+    final title = value['title'], url = Uri.tryParse('${value['url']}');
+    if (title is! String || url == null || !url.hasScheme) return null;
+    return PlaylistEntry(
+      title: title,
+      url: url,
+      epgId: value['epg_id'] as String?,
+    );
+  }
+
+  Future<void> _save() => _storage.write(
+    key: _key,
+    value: jsonEncode({
+      'favorites': _favorites,
+      'recents': [
+        for (final r in _recents)
+          {'title': r.title, 'url': '${r.url}', 'epg_id': ?r.epgId},
+      ],
+    }),
+  );
+
+  bool isFavorite(PlaylistEntry channel) =>
+      _favorites.contains(channelKey(channel));
+
+  /// Liga/desliga o favorito. Devolve o novo estado.
+  Future<bool> toggleFavorite(PlaylistEntry channel) async {
+    await load();
+    final key = channelKey(channel);
+    final added = !_favorites.remove(key);
+    if (added) _favorites.add(key);
+    await _save();
+    return added;
+  }
+
+  /// Regista o canal como o mais recente (topo da lista, sem duplicados).
+  Future<void> addRecent(PlaylistEntry channel) async {
+    await load();
+    final key = channelKey(channel);
+    _recents
+      ..removeWhere((r) => channelKey(r) == key)
+      ..insert(0, channel);
+    if (_recents.length > maxRecents) {
+      _recents = _recents.sublist(0, maxRecents);
+    }
+    await _save();
+  }
+
+  /// Posição do canal nos favoritos (para manter a ordem do cliente).
+  int favoriteRank(PlaylistEntry channel) =>
+      _favorites.indexOf(channelKey(channel));
+
+  /// Posição do canal nos recentes, ou -1.
+  int recentRank(PlaylistEntry channel) {
+    final key = channelKey(channel);
+    return _recents.indexWhere((r) => channelKey(r) == key);
+  }
+
+  bool get isLoaded => _loaded;
+}
+
+/// Biblioteca partilhada pela app.
+final channelLibrary = ChannelLibrary();

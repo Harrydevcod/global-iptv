@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/xtream.dart';
@@ -11,7 +12,11 @@ class XtreamScreen extends StatefulWidget {
     required this.onPlay,
     this.clientFactory,
     this.onPlayLive,
+    this.library,
   });
+
+  /// Favoritos e recentes (por defeito, a biblioteca partilhada da app).
+  final ChannelLibrary? library;
   final void Function(BuildContext context, String title, Uri url) onPlay;
 
   /// Opcional: abre um canal em direto com a lista de canais visíveis,
@@ -53,6 +58,46 @@ class _XtreamScreenState extends State<XtreamScreen> {
   final requestVersion = [0, 0, 0];
   String? country;
   String? categoryId;
+
+  /// TV em direto: 0 todos, 1 favoritos, 2 recentes.
+  int liveView = 0;
+  ChannelLibrary get library => widget.library ?? channelLibrary;
+
+  /// Canal em direto como entrada de lista (`null` se o ID for inválido).
+  PlaylistEntry? entryOf(XtreamItem item) {
+    final active = client;
+    if (active == null || item.kind != XtreamKind.live) return null;
+    try {
+      return PlaylistEntry(
+        title: item.name,
+        url: active.stream(item),
+        epgId: item.id,
+      );
+    } on XtreamException {
+      return null;
+    }
+  }
+
+  Widget favoriteButton(PlaylistEntry entry) {
+    final favorite = library.isFavorite(entry);
+    return IconButton(
+      tooltip: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+      icon: Icon(
+        favorite ? Icons.star : Icons.star_border,
+        color: favorite ? const Color(0xffffb74d) : null,
+      ),
+      onPressed: () async {
+        await library.toggleFavorite(entry);
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  Future<void> loadLibrary() async {
+    await library.load();
+    if (mounted) setState(() {});
+  }
+
   XtreamClient makeClient(String url, String user, String pass) =>
       widget.clientFactory?.call(url, user, pass) ??
       XtreamClient(server: url, username: user, password: pass);
@@ -61,6 +106,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   void initState() {
     super.initState();
     restoreSources();
+    loadLibrary();
   }
 
   Future<void> restoreSources() async {
@@ -435,7 +481,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
               country == null || countryForCategory(group.name) == country,
         )
         .toList();
-    final visible = items
+    var visible = items
         .where(
           (item) =>
               item.name.toLowerCase().contains(query) &&
@@ -445,6 +491,19 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       country),
         )
         .toList(growable: false);
+    // TV em direto: vista de favoritos ou recentes, na ordem do cliente.
+    if (currentTab == 0 && liveView != 0) {
+      int rank(XtreamItem item) {
+        final entry = entryOf(item);
+        if (entry == null) return -1;
+        return liveView == 1
+            ? library.favoriteRank(entry)
+            : library.recentRank(entry);
+      }
+
+      visible = visible.where((item) => rank(item) >= 0).toList()
+        ..sort((a, b) => rank(a).compareTo(rank(b)));
+    }
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -540,6 +599,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
               border: OutlineInputBorder(),
             ),
           ),
+          if (currentTab == 0) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final (value, label) in const [
+                  (0, 'Todos os canais'),
+                  (1, '★ Favoritos'),
+                  (2, 'Recentes'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: liveView == value,
+                    onSelected: (_) => setState(() => liveView = value),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Expanded(
             child: sectionLoading[currentTab]
@@ -571,7 +648,15 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ),
                   )
                 : visible.isEmpty
-                ? const Center(child: Text('Não há conteúdos para mostrar.'))
+                ? Center(
+                    child: Text(
+                      currentTab == 0 && liveView == 1
+                          ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
+                          : currentTab == 0 && liveView == 2
+                          ? 'Ainda não viu nenhum canal.'
+                          : 'Não há conteúdos para mostrar.',
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: visible.length,
                     itemBuilder: (context, index) {
@@ -585,7 +670,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
                               ? Icons.movie_outlined
                               : Icons.video_library_outlined,
                         ),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: currentTab == 0 && entryOf(item) != null
+                            ? favoriteButton(entryOf(item)!)
+                            : const Icon(Icons.chevron_right),
                         onTap: () {
                           if (item.kind == XtreamKind.series) {
                             Navigator.push(

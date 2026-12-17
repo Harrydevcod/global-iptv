@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/xtream.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/tv_navigation.dart';
@@ -40,6 +42,28 @@ class GlobalIptv extends StatelessWidget {
   );
 }
 
+/// Guia de um canal Xtream a partir do próprio URL (`/live/<u>/<p>/<id>.ts`),
+/// usado em "Continuar", onde a ligação Xtream ainda não está aberta.
+Future<List<EpgProgram>> epgFromUrl(PlaylistEntry channel) async {
+  final url = channel.url;
+  final segments = url.pathSegments;
+  final live = segments.lastIndexOf('live');
+  final id = channel.epgId;
+  if (live < 0 || segments.length != live + 4 || id == null) return const [];
+  final client = XtreamClient(
+    server: url
+        .replace(pathSegments: segments.sublist(0, live), query: null)
+        .toString(),
+    username: segments[live + 1],
+    password: segments[live + 2],
+  );
+  try {
+    return await client.shortEpg(id);
+  } finally {
+    client.close();
+  }
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
@@ -49,6 +73,47 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<PlaylistEntry> entries = [];
   String query = '';
+
+  /// Último canal visto, para o botão "Continuar".
+  PlaylistEntry? lastChannel;
+  final continueFocus = FocusNode(debugLabel: 'continuar');
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(refreshLastChannel(focus: true));
+  }
+
+  @override
+  void dispose() {
+    continueFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> refreshLastChannel({bool focus = false}) async {
+    await channelLibrary.load();
+    if (!mounted) return;
+    setState(() => lastChannel = channelLibrary.lastChannel);
+    // Com um canal recente, o primeiro OK do comando continua a ver.
+    if (focus && lastChannel != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) continueFocus.requestFocus();
+      });
+    }
+  }
+
+  Future<void> continueWatching() async {
+    final recents = channelLibrary.recents;
+    if (recents.isEmpty) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PlayerScreen.live(channels: recents, index: 0, epg: epgFromUrl),
+      ),
+    );
+    await refreshLastChannel();
+  }
 
   void playDemo() {
     final demo = PlaylistEntry(
@@ -179,6 +244,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: const Icon(Icons.link),
                       label: const Text('Ligar Xtream'),
                     ),
+                    if (lastChannel != null)
+                      OutlinedButton.icon(
+                        focusNode: continueFocus,
+                        onPressed: continueWatching,
+                        icon: const Icon(Icons.history),
+                        label: Text('Continuar: ${lastChannel!.title}'),
+                      ),
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed: addPlaylist,
@@ -335,6 +407,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? retryTimer, bannerTimer;
   final epgCache = EpgCache();
   List<EpgProgram> programs = const [];
+  int? previousIndex;
+  String typedNumber = '';
+  Timer? numberTimer;
+
+  /// Guarda o canal nos recentes (alimenta "Recentes" e "Continuar").
+  void remember() {
+    if (widget.live) unawaited(channelLibrary.addRecent(current));
+  }
+
+  /// Teclas numéricas: muda para o canal marcado 2 s após o último número.
+  void onDigit(int digit) {
+    if (!hasChannels) return;
+    numberTimer?.cancel();
+    setState(() {
+      typedNumber = '$typedNumber$digit';
+      if (typedNumber.length > 4) typedNumber = typedNumber.substring(1);
+    });
+    numberTimer = Timer(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      final target = channelForNumber(typedNumber, widget.channels.length);
+      setState(() => typedNumber = '');
+      if (target != null && target != index) goTo(target);
+    });
+  }
 
   bool get hasChannels => widget.channels.length > 1;
 
@@ -397,6 +493,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }),
       );
     openCurrent();
+    remember();
     if (hasChannels || widget.epg != null) flashBanner();
   }
 
@@ -454,9 +551,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void switchChannel(int step) {
     if (!hasChannels) return;
+    goTo(wrapChannel(index, step, widget.channels.length));
+  }
+
+  /// Volta ao canal visto antes (tecla LAST ou seta esquerda).
+  void previousChannel() {
+    final previous = previousIndex;
+    if (previous != null && previous < widget.channels.length) goTo(previous);
+  }
+
+  void goTo(int target) {
     retryTimer?.cancel();
     setState(() {
-      index = wrapChannel(index, step, widget.channels.length);
+      previousIndex = index;
+      index = target;
       current = widget.channels[index];
       failed = false;
       reconnecting = false;
@@ -464,12 +572,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       flashBanner();
     });
     openCurrent();
+    remember();
   }
 
   @override
   void dispose() {
     retryTimer?.cancel();
     bannerTimer?.cancel();
+    numberTimer?.cancel();
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -486,9 +596,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onPause: () => unawaited(player.pause()),
       onChannelUp: hasChannels ? () => switchChannel(-1) : null,
       onChannelDown: hasChannels ? () => switchChannel(1) : null,
+      onPreviousChannel: hasChannels ? previousChannel : null,
+      onInfo: widget.live
+          ? () => setState(() => flashBanner(const Duration(seconds: 5)))
+          : null,
+      onDigit: hasChannels ? onDigit : null,
       child: Stack(
         alignment: Alignment.center,
         children: [
+          if (typedNumber.isNotEmpty)
+            Positioned(
+              right: 32,
+              top: 24,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xdd090e1c),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xffff9800)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      typedNumber,
+                      style: const TextStyle(
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (failed)
             Center(
               child: Padding(

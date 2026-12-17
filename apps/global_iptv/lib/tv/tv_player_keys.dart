@@ -13,7 +13,26 @@ class TvPlayerKeys extends StatelessWidget {
     this.onPause,
     this.onChannelUp,
     this.onChannelDown,
+    this.onPreviousChannel,
+    this.onInfo,
+    this.onDigit,
   });
+
+  /// Tecla "canal anterior" (LAST) ou seta esquerda.
+  final VoidCallback? onPreviousChannel;
+
+  /// Tecla Info/Guia: mostra o mini-guia.
+  final VoidCallback? onInfo;
+
+  /// Teclas numéricas 0-9 (marcação direta do canal).
+  final ValueChanged<int>? onDigit;
+
+  static final _digits = {
+    for (var d = 0; d <= 9; d++) ...{
+      LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + d): d,
+      LogicalKeyboardKey(LogicalKeyboardKey.numpad0.keyId + d): d,
+    },
+  };
 
   final Widget child;
   final VoidCallback onToggle;
@@ -48,6 +67,22 @@ class TvPlayerKeys extends StatelessWidget {
             key == LogicalKeyboardKey.channelDown) &&
         onChannelDown != null) {
       onChannelDown!();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.mediaLast ||
+            key == LogicalKeyboardKey.arrowLeft) &&
+        onPreviousChannel != null) {
+      onPreviousChannel!();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.info || key == LogicalKeyboardKey.guide) &&
+        onInfo != null) {
+      onInfo!();
+      return KeyEventResult.handled;
+    }
+    final digit = _digits[key];
+    if (digit != null && onDigit != null) {
+      onDigit!(digit);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.mediaPlay && onPlay != null) {
