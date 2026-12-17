@@ -275,6 +275,59 @@ class _XtreamScreenState extends State<XtreamScreen> {
   }
 
   StreamSubscription<String>? _refreshSub;
+  bool refreshing = false;
+
+  Widget refreshButton(int index, {bool compact = false}) {
+    final at = client?.updatedAt(XtreamKind.values[index]);
+    if (compact) {
+      return IconButton(
+        key: const ValueKey('atualizar-agora'),
+        tooltip: at == null
+            ? 'Atualizar agora'
+            : '${catalogUpdatedLabel(at)} · Atualizar agora',
+        onPressed: refreshing ? null : () => refreshNow(index),
+        icon: const Icon(Icons.refresh),
+      );
+    }
+    return TextButton.icon(
+      key: const ValueKey('atualizar-agora'),
+      onPressed: refreshing ? null : () => refreshNow(index),
+      icon: refreshing
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.refresh),
+      label: Text(
+        refreshing
+            ? 'A atualizar...'
+            : at == null
+            ? 'Atualizar agora'
+            : catalogUpdatedLabel(at),
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+
+  Future<void> refreshNow(int index) async {
+    final active = client;
+    if (active == null) return;
+    setState(() => refreshing = true);
+    try {
+      await active.refreshNow(
+        XtreamKind.values[index],
+        categoryId: index == tab ? categoryId : null,
+      );
+    } on XtreamException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => refreshing = false);
+    }
+  }
 
   /// A cópia local de um catálogo foi atualizada em segundo plano: mostra
   /// os dados novos sem apagar o ecrã.
@@ -1101,6 +1154,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
               onPressed: () => setState(() => tab = null),
               child: const Text('Escolher conteúdo'),
             ),
+            if (wide)
+              Flexible(child: refreshButton(currentTab))
+            else
+              refreshButton(currentTab, compact: true),
           ],
         ),
         const SizedBox(height: 16),

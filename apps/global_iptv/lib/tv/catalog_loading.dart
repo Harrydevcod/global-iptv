@@ -38,3 +38,15 @@ class CatalogLoading extends StatelessWidget {
     );
   }
 }
+
+/// Quando a lista desta secção veio do servidor, em palavras simples.
+String catalogUpdatedLabel(DateTime at, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final time = '${two(at.hour)}:${two(at.minute)}';
+  final sameDay =
+      at.year == today.year && at.month == today.month && at.day == today.day;
+  return sameDay
+      ? 'Atualizado às $time'
+      : 'Atualizado a ${two(at.day)}/${two(at.month)} às $time';
+}

@@ -109,4 +109,31 @@ void main() {
     await tester.pump();
     expect(find.textContaining('3.0 MB'), findsOneWidget);
   });
+
+  test('Atualizar agora vai ao servidor mesmo com cópia fresca', () async {
+    final client = newClient();
+    addTearDown(client.close);
+    await client.load(XtreamKind.series);
+    expect(requests, 1);
+    final events = <String>[];
+    final sub = client.refreshed.listen(events.add);
+    addTearDown(sub.cancel);
+    await client.refreshNow(XtreamKind.series);
+    await Future<void>.delayed(Duration.zero);
+    expect(requests, 3);
+    expect(events, ['get_series_categories', 'get_series']);
+    expect(client.updatedAt(XtreamKind.series), isNotNull);
+  });
+
+  test('texto da última atualização', () {
+    final now = DateTime(2026, 12, 17, 12);
+    expect(
+      catalogUpdatedLabel(DateTime(2026, 12, 17, 9, 5), now: now),
+      'Atualizado às 09:05',
+    );
+    expect(
+      catalogUpdatedLabel(DateTime(2026, 12, 16, 23, 40), now: now),
+      'Atualizado a 16/12 às 23:40',
+    );
+  });
 }

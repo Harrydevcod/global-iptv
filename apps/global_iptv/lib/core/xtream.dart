@@ -420,13 +420,33 @@ class XtreamClient {
     );
   }
 
-  Future<List<XtreamCategory>> categories(XtreamKind kind) async {
-    final action = switch (kind) {
-      XtreamKind.live => 'get_live_categories',
-      XtreamKind.movie => 'get_vod_categories',
-      XtreamKind.series => 'get_series_categories',
-    };
-    return _api(action, const {}, _parseCategories, cached: true);
+  Future<List<XtreamCategory>> categories(XtreamKind kind) =>
+      _api(_groupsAction(kind), const {}, _parseCategories, cached: true);
+
+  static String _groupsAction(XtreamKind kind) => switch (kind) {
+    XtreamKind.live => 'get_live_categories',
+    XtreamKind.movie => 'get_vod_categories',
+    XtreamKind.series => 'get_series_categories',
+  };
+
+  static Object? _ignore(dynamic _) => null;
+
+  /// "Atualizar agora": vai ao servidor buscar as categorias e a lista
+  /// (de [categoryId] ou toda) e avisa em [refreshed].
+  Future<void> refreshNow(XtreamKind kind, {String? categoryId}) async {
+    final groups = _groupsAction(kind), list = _listAction(kind);
+    await _api(groups, const {}, _ignore, cached: true, refresh: true);
+    await _api(
+      list,
+      {'category_id': ?categoryId},
+      _ignore,
+      cached: true,
+      refresh: true,
+    );
+    if (_closed) return;
+    _refreshed
+      ..add(groups)
+      ..add(list);
   }
 
   static List<XtreamCategory> _parseCategories(dynamic data) {
