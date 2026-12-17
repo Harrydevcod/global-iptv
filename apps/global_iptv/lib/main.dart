@@ -30,6 +30,8 @@ import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/mini_window.dart';
+import 'tv/monitor_window.dart';
+import 'tv/multiview.dart';
 import 'tv/next_episode.dart';
 import 'tv/player_options.dart';
 import 'tv/poster_grid.dart';
@@ -42,10 +44,27 @@ import 'tv/tv_player_keys.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await initMiniWindow();
+  // PC: janela de um canal aberta noutro monitor (a partir do multiview).
+  final request = MiniWindow.isDesktopWindow
+      ? readChannelWindowArgs(args)
+      : null;
+  if (request != null) {
+    await placeChannelWindow(request);
+    runApp(
+      GlobalIptv(
+        home: PlayerScreen.live(
+          channels: request.channels,
+          index: request.index,
+          epg: epgFromUrl,
+        ),
+      ),
+    );
+    return;
+  }
   runApp(const GlobalIptv());
 }
 
@@ -53,7 +72,11 @@ Future<void> main() async {
 final appNavigator = GlobalKey<NavigatorState>();
 
 class GlobalIptv extends StatelessWidget {
-  const GlobalIptv({super.key});
+  const GlobalIptv({super.key, this.home});
+
+  /// Outro ecrã inicial (janela de canal noutro monitor: sem lembretes,
+  /// que já aparecem na janela principal).
+  final Widget? home;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
@@ -69,9 +92,11 @@ class GlobalIptv extends StatelessWidget {
     ),
     navigatorKey: appNavigator,
     builder: (context, child) => TvNavigation(
-      child: ReminderWatcher(onWatch: openReminder, child: child!),
+      child: home != null
+          ? child!
+          : ReminderWatcher(onWatch: openReminder, child: child!),
     ),
-    home: const HomeScreen(),
+    home: home ?? const HomeScreen(),
   );
 }
 
@@ -842,6 +867,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!inMini) refocusPlayer();
   }
 
+  /// Troca o leitor pelo multiview (fecha esta ligação primeiro).
+  void openMultiView() {
+    final channels = widget.channels, epg = widget.epg;
+    final initial = [
+      index,
+      if (previousIndex != null && previousIndex != index) previousIndex!,
+    ];
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (context) => MultiViewScreen(
+            channels: channels,
+            initial: initial,
+            maxConnections: xtreamMaxConnections,
+            onFullScreen: (i) => unawaited(
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      PlayerScreen.live(channels: channels, index: i, epg: epg),
+                ),
+              ),
+            ),
+            onOtherMonitor: otherMonitorOpener(channels),
+          ),
+        ),
+      ),
+    );
+  }
+
   void enterMini() {
     closeOptions();
     unawaited(miniWindow.enter());
@@ -1178,6 +1232,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onTranslateSubtitle: lastSubtitle == null ? null : translateSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
+      onOtherMonitor: widget.live && hasChannels && MiniWindow.isDesktopWindow
+          ? () {
+              closeOptions();
+              unawaited(openChannelWindow(widget.channels, index));
+            }
+          : null,
+      onMultiView: widget.live && widget.channels.length > 1
+          ? openMultiView
+          : null,
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),

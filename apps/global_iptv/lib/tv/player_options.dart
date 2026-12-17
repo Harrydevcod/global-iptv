@@ -43,9 +43,17 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.subtitleDelay = 0,
     this.onSubtitleDelay,
     this.onPictureInPicture,
+    this.onMultiView,
+    this.onOtherMonitor,
     this.pipTitle = 'Imagem sobre imagem',
     this.pipHint = 'Também entra sozinho ao sair da app',
   });
+
+  /// PC: abre este canal numa janela noutro monitor (null esconde).
+  final VoidCallback? onOtherMonitor;
+
+  /// Multiview: vários canais ao mesmo tempo (null esconde).
+  final VoidCallback? onMultiView;
 
   /// Texto da opção de janela pequena (no PC: mini-leitor).
   final String pipTitle, pipHint;
@@ -193,6 +201,24 @@ class PlayerOptionsPanel extends StatelessWidget {
           onTap: onFavorite,
         ),
       ],
+      if (onMultiView != null) ...[
+        header('Vários canais'),
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.grid_view, size: 20),
+          title: const Text('Multiview (2 ou 4 canais)'),
+          subtitle: const Text('Ex.: jogos à mesma hora'),
+          onTap: onMultiView,
+        ),
+      ],
+      if (onOtherMonitor != null)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.desktop_windows_outlined, size: 20),
+          title: const Text('Abrir noutro monitor'),
+          subtitle: const Text('Uma janela por canal, maximizada'),
+          onTap: onOtherMonitor,
+        ),
       if (onPictureInPicture != null) ...[
         header('Janela'),
         ListTile(

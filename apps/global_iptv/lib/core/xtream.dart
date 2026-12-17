@@ -153,6 +153,9 @@ class XtreamClient {
             info['status'].toString().toLowerCase() != 'active')) {
       throw const XtreamException('A conta não foi aceite ou não está ativa.');
     }
+    xtreamMaxConnections = int.tryParse(
+      info['max_connections']?.toString() ?? '',
+    );
   }
 
   /// Guia curto de um canal em direto (agora e os próximos programas).
@@ -339,3 +342,7 @@ class XtreamClient {
 
   void close() => _http.close(force: true);
 }
+
+/// Ligações simultâneas da última conta Xtream que entrou
+/// (user_info.max_connections). Null = desconhecido. Usado no multiview.
+int? xtreamMaxConnections;
