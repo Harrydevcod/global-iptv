@@ -39,6 +39,7 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onFavorite,
     this.onImportSubtitle,
     this.onSearchSubtitle,
+    this.onTranslateSubtitle,
     this.subtitleDelay = 0,
     this.onSubtitleDelay,
   });
@@ -46,6 +47,9 @@ class PlayerOptionsPanel extends StatelessWidget {
   /// "Importar ficheiro…" (.srt/.vtt) e "Procurar online…".
   final VoidCallback? onImportSubtitle;
   final VoidCallback? onSearchSubtitle;
+
+  /// Traduz a última legenda importada/descarregada (null esconde).
+  final VoidCallback? onTranslateSubtitle;
 
   /// Atraso da legenda em segundos (positivo = aparece mais tarde).
   final double subtitleDelay;
@@ -129,6 +133,13 @@ class PlayerOptionsPanel extends StatelessWidget {
           leading: const Icon(Icons.travel_explore, size: 20),
           title: const Text('Procurar legendas online'),
           onTap: onSearchSubtitle,
+        ),
+      if (onTranslateSubtitle != null)
+        ListTile(
+          dense: true,
+          leading: const Icon(Icons.translate, size: 20),
+          title: const Text('Traduzir para português'),
+          onTap: onTranslateSubtitle,
         ),
       if (subtitleSelected >= 0 && onSubtitleDelay != null) ...[
         header('Sincronizar legenda'),

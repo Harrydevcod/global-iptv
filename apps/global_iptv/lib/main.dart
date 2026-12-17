@@ -17,6 +17,7 @@ import 'core/xtream.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
+import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/home_widgets.dart';
@@ -658,7 +659,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ),
     );
     if (!mounted) return;
-    setState(() {});
+    setState(() => lastSubtitle = doc);
     notify('Legenda "${doc.label}" carregada (${doc.cues.length} falas).');
   }
 
@@ -671,6 +672,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (_) {
       notify('Não foi possível abrir o ficheiro.');
     }
+  }
+
+  /// Última legenda externa carregada (a que se pode traduzir).
+  SubtitleDocument? lastSubtitle;
+
+  Future<void> translateSubtitle() async {
+    final doc = lastSubtitle;
+    if (doc == null) return;
+    closeOptions();
+    final translated = await showTranslateDialog(context, doc);
+    if (translated != null && mounted) await loadSubtitle(translated);
+    refocusPlayer();
   }
 
   Future<void> searchSubtitle() async {
@@ -913,6 +926,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : subtitles.indexWhere((t) => t.id == track.subtitle.id),
       onImportSubtitle: importSubtitle,
       onSearchSubtitle: searchSubtitle,
+      onTranslateSubtitle: lastSubtitle == null ? null : translateSubtitle,
       subtitleDelay: subDelay,
       onSubtitleDelay: setSubDelay,
       onSubtitle: (i) async {
