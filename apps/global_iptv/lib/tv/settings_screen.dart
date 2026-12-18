@@ -23,7 +23,7 @@ import 'source_test_screen.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.13.0',
+  defaultValue: '0.14.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).

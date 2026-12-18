@@ -94,6 +94,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
           final poster = data.poster.isNotEmpty ? data.poster : item.cover;
           final trailerUrl = data.trailerUrl;
           final wide = MediaQuery.sizeOf(context).width >= 900;
+          final phone = MediaQuery.sizeOf(context).width < 600;
           final meta = [
             if (data.year.isNotEmpty) data.year,
             if (data.duration.isNotEmpty) data.duration,
@@ -105,9 +106,11 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
             children: [
               Text(
                 item.name,
-                style: Theme.of(
-                  context,
-                ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w900),
+                style:
+                    (phone
+                            ? Theme.of(context).textTheme.headlineMedium
+                            : Theme.of(context).textTheme.displaySmall)
+                        ?.copyWith(fontWeight: FontWeight.w900),
               ),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -121,16 +124,33 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                 ),
               ],
               const SizedBox(height: 18),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  FilledButton.icon(
+              if (phone) ...[
+                // Telemóvel: o botão principal a toda a largura.
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
                     autofocus: true,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                    ),
                     onPressed: () => widget.onPlay(context, item),
                     icon: const Icon(Icons.play_arrow),
                     label: Text(started ? 'Continuar' : widget.playLabel),
                   ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  if (!phone)
+                    FilledButton.icon(
+                      autofocus: true,
+                      onPressed: () => widget.onPlay(context, item),
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text(started ? 'Continuar' : widget.playLabel),
+                    ),
                   if (started && widget.onRestart != null)
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -186,7 +206,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                 ),
               ),
               ListView(
-                padding: const EdgeInsets.fromLTRB(48, 90, 48, 32),
+                padding: phone
+                    ? const EdgeInsets.fromLTRB(16, 84, 16, 24)
+                    : const EdgeInsets.fromLTRB(48, 90, 48, 32),
                 children: [
                   if (wide)
                     Row(

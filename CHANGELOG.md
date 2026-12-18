@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.14.0 — 2026-12-18
+
+- Telemóvel: o leitor abre em ecrã inteiro a sério (sem barras do sistema)
+  e roda sozinho para a horizontal; ao sair volta ao normal. Também no
+  multiview.
+- Destaques de filmes/séries no telemóvel: "Ver" a toda a largura e
+  Trailer, Informações e Seguinte em ícones; título sem cortes.
+- Detalhes no telemóvel: margens mais curtas e botão principal grande.
+
 ## 0.13.0 — 2026-12-18
 
 - Telemóvel com ecrãs novos: TV / Filmes / Séries numa barra em baixo,

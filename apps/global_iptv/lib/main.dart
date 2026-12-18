@@ -29,6 +29,7 @@ import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
+import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
@@ -1902,6 +1903,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(setupPip());
     // PC: "Ecrã inteiro" é mesmo o ecrã todo, não só a janela da app.
     unawaited(desktopFullScreen.hold());
+    // Telemóvel: sem barras do sistema e na horizontal.
+    unawaited(mobileFullScreen.hold());
     // Conta de 1 ligação: as transferências esperam enquanto se vê.
     holdsDownloads = !playingLocal && xtreamMaxConnections == 1;
     if (holdsDownloads) downloads.suspend();
@@ -2306,6 +2309,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       unawaited(desktopFullScreen.release());
     }
+    unawaited(mobileFullScreen.release());
     if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();

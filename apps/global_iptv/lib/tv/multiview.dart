@@ -10,6 +10,7 @@ import '../core/m3u.dart';
 import '../core/player_factory.dart';
 import 'desktop_fullscreen.dart';
 import 'focus_visuals.dart';
+import 'mobile_fullscreen.dart';
 
 /// Vídeo de um quadro do multiview (nos testes troca-se por um falso).
 typedef MultiViewVideoBuilder =
@@ -77,11 +78,13 @@ class MultiViewScreenState extends State<MultiViewScreen> {
   void initState() {
     super.initState();
     unawaited(desktopFullScreen.hold());
+    unawaited(mobileFullScreen.hold());
   }
 
   @override
   void dispose() {
     unawaited(desktopFullScreen.release());
+    unawaited(mobileFullScreen.release());
     for (final node in focusNodes) {
       node.dispose();
     }

@@ -449,10 +449,54 @@ class FeaturedHero extends StatelessWidget {
   final (int, int)? position;
   final bool autofocus;
 
+  /// Telemóvel: "Ver" a toda a largura e o resto em ícones redondos.
+  Widget phoneButtons() => Row(
+    children: [
+      Expanded(
+        child: FilledButton.icon(
+          key: const ValueKey('destaque-ver'),
+          autofocus: autofocus,
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: onPlay,
+          icon: const Icon(Icons.play_arrow),
+          label: Text(playLabel),
+        ),
+      ),
+      if (onTrailer != null) ...[
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          key: const ValueKey('destaque-trailer'),
+          tooltip: 'Trailer',
+          onPressed: onTrailer,
+          icon: const Icon(Icons.smart_display_outlined),
+        ),
+      ],
+      const SizedBox(width: 8),
+      IconButton.outlined(
+        key: const ValueKey('destaque-info'),
+        tooltip: 'Mais informações',
+        onPressed: onDetails,
+        icon: const Icon(Icons.info_outline),
+      ),
+      if (position != null) ...[
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          key: const ValueKey('destaque-seguinte'),
+          tooltip: 'Destaque seguinte',
+          onPressed: onNext,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final height = (size.height * 0.5).clamp(300.0, 520.0);
+    final phone = size.width < 600;
+    final height = phone
+        ? (size.height * 0.52).clamp(380.0, 480.0)
+        : (size.height * 0.5).clamp(300.0, 520.0);
     final image = posterUrl(info?.backdrop ?? '') ?? posterUrl(item.cover);
     final meta = [
       if ((info?.year ?? '').isNotEmpty) info!.year,
@@ -507,7 +551,9 @@ class FeaturedHero extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(36, 28, 36, 32),
+              padding: phone
+                  ? const EdgeInsets.fromLTRB(18, 18, 18, 18)
+                  : const EdgeInsets.fromLTRB(36, 28, 36, 32),
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: ConstrainedBox(
@@ -533,8 +579,11 @@ class FeaturedHero extends StatelessWidget {
                         item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.displaySmall
-                            ?.copyWith(fontWeight: FontWeight.w900),
+                        style:
+                            (phone
+                                    ? Theme.of(context).textTheme.headlineMedium
+                                    : Theme.of(context).textTheme.displaySmall)
+                                ?.copyWith(fontWeight: FontWeight.w900),
                       ),
                       if (meta.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -556,46 +605,49 @@ class FeaturedHero extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 18),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.icon(
-                            key: const ValueKey('destaque-ver'),
-                            autofocus: autofocus,
-                            onPressed: onPlay,
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(playLabel),
-                          ),
-                          if (onTrailer != null)
+                      if (phone)
+                        phoneButtons()
+                      else
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              key: const ValueKey('destaque-ver'),
+                              autofocus: autofocus,
+                              onPressed: onPlay,
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(playLabel),
+                            ),
+                            if (onTrailer != null)
+                              OutlinedButton.icon(
+                                key: const ValueKey('destaque-trailer'),
+                                onPressed: onTrailer,
+                                icon: const Icon(Icons.smart_display_outlined),
+                                label: const Text('Trailer'),
+                              ),
                             OutlinedButton.icon(
-                              key: const ValueKey('destaque-trailer'),
-                              onPressed: onTrailer,
-                              icon: const Icon(Icons.smart_display_outlined),
-                              label: const Text('Trailer'),
+                              key: const ValueKey('destaque-info'),
+                              onPressed: onDetails,
+                              icon: const Icon(Icons.info_outline),
+                              label: const Text('Mais informações'),
                             ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('destaque-info'),
-                            onPressed: onDetails,
-                            icon: const Icon(Icons.info_outline),
-                            label: const Text('Mais informações'),
-                          ),
-                          if (position != null) ...[
-                            IconButton(
-                              key: const ValueKey('destaque-anterior'),
-                              tooltip: 'Destaque anterior',
-                              onPressed: onPrevious,
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            IconButton(
-                              key: const ValueKey('destaque-seguinte'),
-                              tooltip: 'Destaque seguinte',
-                              onPressed: onNext,
-                              icon: const Icon(Icons.chevron_right),
-                            ),
+                            if (position != null) ...[
+                              IconButton(
+                                key: const ValueKey('destaque-anterior'),
+                                tooltip: 'Destaque anterior',
+                                onPressed: onPrevious,
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              IconButton(
+                                key: const ValueKey('destaque-seguinte'),
+                                tooltip: 'Destaque seguinte',
+                                onPressed: onNext,
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
+                        ),
                     ],
                   ),
                 ),
