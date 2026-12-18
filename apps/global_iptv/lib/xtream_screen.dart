@@ -208,6 +208,93 @@ class _XtreamScreenState extends State<XtreamScreen> {
     return _epgRows;
   }
 
+  /// Linha compacta de telemóvel: logótipo num cartão, nome com selo de
+  /// qualidade e o que está a dar agora.
+  Widget phoneTile({
+    required XtreamItem item,
+    required int index,
+    required PlaylistEntry? liveEntry,
+    required Map<String, VideoTier> best,
+    required VoidCallback onTap,
+  }) {
+    final live = item.kind == XtreamKind.live;
+    final rows = epgRows;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Material(
+        color: const Color(0xff121a2e),
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          autofocus: index == 0,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 4, 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xff1c2540),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: live
+                      ? ChannelLogo(url: item.cover, size: 38)
+                      : Icon(
+                          item.kind == XtreamKind.movie
+                              ? Icons.movie_outlined
+                              : Icons.video_library_outlined,
+                          color: const Color(0xffa77cff),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DefaultTextStyle.merge(
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        child: live
+                            ? ChannelTitle(name: item.name, best: best)
+                            : Text(item.name),
+                      ),
+                      if (liveEntry != null && rows != null)
+                        DefaultTextStyle.merge(
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xff9aa5bd),
+                          ),
+                          child: NowNextLine(
+                            channel: liveEntry,
+                            scheduler: rows,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (liveEntry != null)
+                  ExcludeFocus(child: favoriteButton(liveEntry))
+                else
+                  const Padding(
+                    padding: EdgeInsets.only(right: 8),
+                    child: Icon(Icons.chevron_right, color: Color(0xff6b7591)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget favoriteButton(PlaylistEntry entry) {
     final favorite = library.isFavorite(entry);
     return IconButton(
@@ -335,8 +422,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 children: [
                   Text(
                     'Fonte ativa: $catalogName · ${active.base.host}',
-                    style: const TextStyle(
-                      fontSize: 17,
+                    maxLines: phone ? 2 : null,
+                    overflow: phone ? TextOverflow.ellipsis : null,
+                    style: TextStyle(
+                      fontSize: phone ? 15 : 17,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -358,14 +447,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            TextButton.icon(
-              key: const ValueKey('verificar-ligacao'),
-              onPressed: connected == null
-                  ? null
-                  : () => unawaited(checkConnection(active)),
-              icon: const Icon(Icons.network_check),
-              label: const Text('Verificar ligação'),
-            ),
+            if (phone)
+              IconButton(
+                key: const ValueKey('verificar-ligacao'),
+                tooltip: 'Verificar ligação',
+                onPressed: connected == null
+                    ? null
+                    : () => unawaited(checkConnection(active)),
+                icon: const Icon(Icons.network_check),
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('verificar-ligacao'),
+                onPressed: connected == null
+                    ? null
+                    : () => unawaited(checkConnection(active)),
+                icon: const Icon(Icons.network_check),
+                label: const Text('Verificar ligação'),
+              ),
           ],
         ),
       ),
@@ -756,26 +855,77 @@ class _XtreamScreenState extends State<XtreamScreen> {
     child: scaffold(),
   );
 
-  Widget scaffold() => Scaffold(
-    appBar: AppBar(
-      title: Text(client == null ? 'Fontes Xtream' : catalogName),
-      actions: [
-        if (client != null)
-          IconButton(
-            tooltip: 'Pesquisar canais, filmes e séries (Ctrl+F)',
-            icon: const Icon(Icons.search),
-            onPressed: openSearch,
-          ),
-      ],
-    ),
-    body: readingSources
-        ? const Center(child: CircularProgressIndicator())
-        : client != null
-        ? (tab == null ? sectionsView() : catalogView())
-        : showLogin
-        ? loginView()
-        : sourcesView(),
-  );
+  /// Telemóvel na vertical: navegação em baixo e filtros numa folha.
+  bool get phone => MediaQuery.sizeOf(context).width < 600;
+
+  Widget scaffold() {
+    final mobileNav = phone && client != null && tab != null;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(client == null ? 'Fontes Xtream' : catalogName),
+        actions: [
+          if (client != null)
+            IconButton(
+              tooltip: 'Pesquisar canais, filmes e séries (Ctrl+F)',
+              icon: const Icon(Icons.search),
+              onPressed: openSearch,
+            ),
+          if (mobileNav) refreshButton(tab!, compact: true),
+          if (mobileNav)
+            PopupMenuButton<String>(
+              key: const ValueKey('menu-telemovel'),
+              tooltip: 'Mais opções',
+              onSelected: (value) {
+                if (value == 'conteudo') setState(() => tab = null);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'conteudo',
+                  child: ListTile(
+                    leading: Icon(Icons.dashboard_outlined),
+                    title: Text('Escolher conteúdo'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+      bottomNavigationBar: mobileNav
+          ? NavigationBar(
+              key: const ValueKey('nav-telemovel'),
+              height: 64,
+              selectedIndex: tab!,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              onDestinationSelected: (i) => unawaited(openSection(i)),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.live_tv_outlined),
+                  selectedIcon: Icon(Icons.live_tv),
+                  label: 'TV',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.movie_outlined),
+                  selectedIcon: Icon(Icons.movie),
+                  label: 'Filmes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.video_library_outlined),
+                  selectedIcon: Icon(Icons.video_library),
+                  label: 'Séries',
+                ),
+              ],
+            )
+          : null,
+      body: readingSources
+          ? const Center(child: CircularProgressIndicator())
+          : client != null
+          ? (tab == null ? sectionsView() : catalogView())
+          : showLogin
+          ? loginView()
+          : sourcesView(),
+    );
+  }
 
   Widget loginView() => Center(
     child: SingleChildScrollView(
@@ -908,7 +1058,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   );
 
   Widget sectionsView() => ListView(
-    padding: const EdgeInsets.all(24),
+    padding: EdgeInsets.all(phone ? 16 : 24),
     children: [
       Text(
         catalogName,
@@ -928,8 +1078,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
           ].indexed)
             HomeTile(
               autofocus: i == 0,
-              width: 240,
-              height: 130,
+              width: phone ? MediaQuery.sizeOf(context).width - 40 : 240,
+              height: phone ? 104 : 130,
               icon: icon,
               title: label,
               subtitle: hint,
@@ -1144,18 +1294,27 @@ class _XtreamScreenState extends State<XtreamScreen> {
       },
     );
 
-    Widget searchField({bool dense = false}) => TextField(
+    Widget searchField({bool dense = false, bool pill = false}) => TextField(
       key: ValueKey('search-$currentTab'),
       onChanged: (value) => setState(() => query = value.trim().toLowerCase()),
+      textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        isDense: dense,
+        isDense: dense || pill,
         prefixIcon: const Icon(Icons.search),
         hintText: currentTab == 0
             ? 'Pesquisar canais'
             : currentTab == 1
             ? 'Pesquisar filmes'
             : 'Pesquisar séries',
-        border: const OutlineInputBorder(),
+        filled: pill,
+        fillColor: pill ? const Color(0xff1a2136) : null,
+        contentPadding: pill ? const EdgeInsets.symmetric(vertical: 12) : null,
+        border: pill
+            ? OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              )
+            : const OutlineInputBorder(),
       ),
     );
 
@@ -1326,6 +1485,267 @@ class _XtreamScreenState extends State<XtreamScreen> {
       ),
     );
 
+    // Telemóvel: categorias numa folha que sobe de baixo, com os países
+    // em cima (como nas apps de streaming), em vez de dois menus.
+    Future<void> showCategorySheet() async {
+      final picked = await showModalBottomSheet<(String?, String?, bool)>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        backgroundColor: const Color(0xff111729),
+        builder: (sheetContext) {
+          var sheetCountry = country;
+          return StatefulBuilder(
+            builder: (context, setSheet) {
+              final shown = arrangeGroups(
+                groups
+                    .where(
+                      (g) =>
+                          (sheetCountry == null ||
+                              countryForCategory(g.name) == sheetCountry) &&
+                          (!myCountries ||
+                              featuredPrefs.allowsCategory(g.name)),
+                    )
+                    .toList(),
+                groupKey,
+                library,
+              );
+              return DraggableScrollableSheet(
+                expand: false,
+                initialChildSize: 0.8,
+                minChildSize: 0.4,
+                maxChildSize: 0.95,
+                builder: (context, scroll) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Categorias',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => Navigator.pop(sheetContext, (
+                              country,
+                              categoryId,
+                              true,
+                            )),
+                            icon: const Icon(Icons.tune, size: 18),
+                            label: const Text('Organizar grupos'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (countries.length > 1)
+                      SizedBox(
+                        height: 44,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          children: [
+                            for (final value in [null, ...countries])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  avatar: value == null
+                                      ? const Icon(Icons.public, size: 18)
+                                      : null,
+                                  label: Text(value ?? 'Todos os países'),
+                                  selected: sheetCountry == value,
+                                  onSelected: (_) =>
+                                      setSheet(() => sheetCountry = value),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    const Divider(height: 16),
+                    Expanded(
+                      child: ListView(
+                        controller: scroll,
+                        padding: const EdgeInsets.only(bottom: 24),
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.apps),
+                            title: Text(
+                              sheetCountry == null
+                                  ? 'Todas as categorias'
+                                  : 'Tudo de $sheetCountry',
+                            ),
+                            trailing: Text('${shown.length}'),
+                            selected:
+                                categoryId == null && sheetCountry == country,
+                            onTap: () => Navigator.pop(sheetContext, (
+                              sheetCountry,
+                              null,
+                              false,
+                            )),
+                          ),
+                          for (final g in shown)
+                            ListTile(
+                              key: ValueKey('folha-cat-${g.id}'),
+                              dense: true,
+                              leading: CountryBadge(
+                                code: countryNamed(
+                                  countryForCategory(g.name),
+                                ).code,
+                              ),
+                              title: Text(
+                                groupLabel(
+                                  XtreamCategory(
+                                    g.id,
+                                    cleanCategoryName(g.name),
+                                  ),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              selected: categoryId == g.id,
+                              onTap: () => Navigator.pop(sheetContext, (
+                                sheetCountry,
+                                g.id,
+                                false,
+                              )),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+      if (picked == null || !mounted) return;
+      final (newCountry, newCategory, organize) = picked;
+      if (organize) {
+        await organizeGroups();
+        return;
+      }
+      if (newCountry != country) {
+        setState(() {
+          country = newCountry;
+          categoryId = null;
+          if (currentTab != 0) {
+            catalog[currentTab] = null;
+            requestVersion[currentTab]++;
+            sectionLoading[currentTab] = false;
+          }
+        });
+      }
+      if (currentTab == 0) setState(() => liveView = 0);
+      // Só país escolhido em filmes/séries: carrega por categoria depois.
+      if (newCategory == null && newCountry != null && currentTab != 0) return;
+      await chooseCategory(newCategory);
+    }
+
+    List<Widget> phoneHeader() {
+      final group = byId[categoryId];
+      final filterLabel = group != null
+          ? cleanCategoryName(group.name)
+          : country ?? 'Categorias';
+      final filtered = group != null || country != null;
+      Widget gap(Widget child) =>
+          Padding(padding: const EdgeInsets.only(right: 8), child: child);
+      return [
+        searchField(pill: true),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              if (groups.isNotEmpty)
+                gap(
+                  InputChip(
+                    key: const ValueKey('chip-categorias'),
+                    avatar: Icon(
+                      filtered ? Icons.filter_alt : Icons.category_outlined,
+                      size: 18,
+                    ),
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        filterLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    selected: filtered,
+                    showCheckmark: false,
+                    onPressed: showCategorySheet,
+                    onDeleted: filtered
+                        ? () {
+                            setState(() {
+                              if (country != null && currentTab != 0) {
+                                catalog[currentTab] = null;
+                                requestVersion[currentTab]++;
+                                sectionLoading[currentTab] = false;
+                              }
+                              country = null;
+                              categoryId = null;
+                            });
+                          }
+                        : null,
+                    deleteIcon: const Icon(Icons.close, size: 16),
+                  ),
+                ),
+              if (currentTab == 0)
+                for (final (value, label, icon) in const [
+                  (0, 'Todos', Icons.live_tv),
+                  (1, 'Favoritos', Icons.star_rounded),
+                  (2, 'Recentes', Icons.history),
+                ])
+                  gap(
+                    ChoiceChip(
+                      showCheckmark: false,
+                      avatar: Icon(icon, size: 18),
+                      label: Text(label),
+                      selected: liveView == value,
+                      onSelected: (_) => setState(() => liveView = value),
+                    ),
+                  ),
+              if (currentTab == 0 && visible.isNotEmpty)
+                gap(
+                  ActionChip(
+                    avatar: const Icon(Icons.calendar_view_week, size: 18),
+                    label: const Text('Guia de TV'),
+                    onPressed: () => openGuide(visible),
+                  ),
+                ),
+              if (currentTab != 0 && featuredPrefs.filtersContent)
+                gap(countriesChip()),
+              if (currentTab != 0) gap(yearButton()),
+              if (currentTab != 0)
+                IconButton(
+                  key: const ValueKey('vista-telemovel'),
+                  tooltip: catalogViewPrefs.mosaic
+                      ? 'Ver em lista'
+                      : 'Ver em mosaico',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await catalogViewPrefs.setMosaic(!catalogViewPrefs.mosaic);
+                    if (mounted) setState(() {});
+                  },
+                  icon: Icon(
+                    catalogViewPrefs.mosaic ? Icons.view_list : Icons.grid_view,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+      ];
+    }
+
     final wide = MediaQuery.sizeOf(context).width >= 900 && groups.isNotEmpty;
     final selectedGroup = byId[categoryId];
     final kindWord = currentTab == 0
@@ -1442,33 +1862,35 @@ class _XtreamScreenState extends State<XtreamScreen> {
         : const <String, VideoTier>{};
     final main = Column(
       children: [
-        Row(
-          children: [
-            Flexible(
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('TV em direto')),
-                  ButtonSegment(value: 1, label: Text('Filmes')),
-                  ButtonSegment(value: 2, label: Text('Séries')),
-                ],
-                selected: {currentTab},
-                onSelectionChanged: (value) => openSection(value.first),
+        if (phone) ...phoneHeader(),
+        if (!phone)
+          Row(
+            children: [
+              Flexible(
+                child: SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('TV em direto')),
+                    ButtonSegment(value: 1, label: Text('Filmes')),
+                    ButtonSegment(value: 2, label: Text('Séries')),
+                  ],
+                  selected: {currentTab},
+                  onSelectionChanged: (value) => openSection(value.first),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            TextButton(
-              onPressed: () => setState(() => tab = null),
-              child: const Text('Escolher conteúdo'),
-            ),
-            if (wide)
-              Flexible(child: refreshButton(currentTab))
-            else
-              refreshButton(currentTab, compact: true),
-          ],
-        ),
-        const SizedBox(height: 16),
+              const SizedBox(width: 12),
+              TextButton(
+                onPressed: () => setState(() => tab = null),
+                child: const Text('Escolher conteúdo'),
+              ),
+              if (wide)
+                Flexible(child: refreshButton(currentTab))
+              else
+                refreshButton(currentTab, compact: true),
+            ],
+          ),
+        if (!phone) const SizedBox(height: 16),
         if (wide) contentHeader(),
-        if (groups.isNotEmpty && !wide) ...[
+        if (groups.isNotEmpty && !wide && !phone) ...[
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -1543,8 +1965,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        if (!wide) searchField(),
-        if (currentTab == 0 && !wide) ...[
+        if (!wide && !phone) searchField(),
+        if (currentTab == 0 && !wide && !phone) ...[
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
@@ -1568,7 +1990,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             ],
           ),
         ],
-        const SizedBox(height: 12),
+        SizedBox(height: phone ? 4 : 12),
         Expanded(
           child: withPreview(
             sectionLoading[currentTab]
@@ -1620,9 +2042,31 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     inMyList: inMyList,
                   )
                 : catalog[currentTab] == null && groups.isNotEmpty
-                ? const Center(
-                    child: Text(
-                      'Escolha uma categoria para carregar os conteúdos.',
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (phone) ...[
+                          const Icon(
+                            Icons.category_outlined,
+                            size: 48,
+                            color: Color(0xffa77cff),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        const Text(
+                          'Escolha uma categoria para carregar os conteúdos.',
+                          textAlign: TextAlign.center,
+                        ),
+                        if (phone) ...[
+                          const SizedBox(height: 16),
+                          FilledButton.tonalIcon(
+                            onPressed: showCategorySheet,
+                            icon: const Icon(Icons.category_outlined),
+                            label: const Text('Ver categorias'),
+                          ),
+                        ],
+                      ],
                     ),
                   )
                 : visible.isEmpty
@@ -1654,6 +2098,15 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       final item = visible[index];
                       final liveEntry = currentTab == 0 ? entryOf(item) : null;
                       final rows = epgRows;
+                      if (phone) {
+                        return phoneTile(
+                          item: item,
+                          index: index,
+                          liveEntry: liveEntry,
+                          best: liveBest,
+                          onTap: () => tapItem(item, visible, wide),
+                        );
+                      }
                       return ListTile(
                         title: currentTab == 0
                             ? ChannelTitle(name: item.name, best: liveBest)
@@ -1688,7 +2141,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: phone
+          ? const EdgeInsets.fromLTRB(12, 8, 12, 0)
+          : const EdgeInsets.all(24),
       child: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2468,6 +2923,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
     final episodes = widget.groups[season]!;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final wide = screenWidth >= 760;
+    final phone = screenWidth < 600;
     final withPreview = screenWidth >= 1100 && widget.screen.preview;
     final chosen = previewItem;
     final chosenEntry = chosen == null ? null : entryOf(chosen);
@@ -2558,7 +3014,9 @@ class _SeasonsViewState extends State<_SeasonsView> {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: phone
+          ? const EdgeInsets.fromLTRB(12, 8, 12, 0)
+          : const EdgeInsets.all(24),
       child: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -31,7 +31,10 @@ class HomeNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 1100;
+    // Só ícones em janelas médias; no telemóvel a fila desliza, por isso
+    // cabem os nomes (só ícones era difícil de perceber).
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width >= 600 && width < 1100;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

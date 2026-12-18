@@ -12,6 +12,12 @@ import 'tv_navigation.dart';
 /// cima e em baixo), para nada ficar cortado pelo overscan.
 const homeSafePadding = EdgeInsets.fromLTRB(48, 27, 48, 27);
 
+/// Margem do ecrã: a da TV (zona segura) ou uma mais curta no telemóvel.
+EdgeInsets homeSafePaddingOf(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600
+    ? const EdgeInsets.fromLTRB(12, 16, 12, 24)
+    : homeSafePadding;
+
 /// Cartão focável do ecrã inicial: cresce e ganha contorno ao receber foco,
 /// para se ver de longe qual está selecionado.
 class HomeTile extends StatefulWidget {
@@ -201,9 +207,28 @@ class HomeGrid extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: FocusTraversalGroup(
-            child: Row(
-              children: [for (final child in children) Expanded(child: child)],
-            ),
+            // Telemóvel: 2 por linha (4 lado a lado ficavam cortados).
+            child: MediaQuery.sizeOf(context).width < 600
+                ? Column(
+                    children: [
+                      for (var i = 0; i < children.length; i += 2)
+                        Row(
+                          children: [
+                            Expanded(child: children[i]),
+                            Expanded(
+                              child: i + 1 < children.length
+                                  ? children[i + 1]
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      for (final child in children) Expanded(child: child),
+                    ],
+                  ),
           ),
         ),
       ],
@@ -266,9 +291,13 @@ class HomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = program;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final textTheme = Theme.of(context).textTheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(32, 26, 32, 26),
+      padding: narrow
+          ? const EdgeInsets.fromLTRB(20, 20, 20, 20)
+          : const EdgeInsets.fromLTRB(32, 26, 32, 26),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
         gradient: const LinearGradient(
@@ -292,18 +321,19 @@ class HomeHero extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             title,
-            maxLines: 2,
+            maxLines: narrow ? 3 : 2,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              height: 1.1,
-            ),
+            style: (narrow ? textTheme.headlineMedium : textTheme.displaySmall)
+                ?.copyWith(fontWeight: FontWeight.w700, height: 1.1),
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 8),
             Text(
               subtitle!,
-              style: const TextStyle(fontSize: 17, color: Color(0xffb6bfd3)),
+              style: TextStyle(
+                fontSize: narrow ? 15 : 17,
+                color: const Color(0xffb6bfd3),
+              ),
             ),
           ],
           if (p != null) ...[
@@ -316,8 +346,8 @@ class HomeHero extends StatelessWidget {
               style: const TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: 360,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
               child: LinearProgressIndicator(
                 value: p.progress(now ?? DateTime.now()),
                 minHeight: 5,

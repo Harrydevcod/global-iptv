@@ -9,6 +9,18 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.13.0 — 2026-12-18
+
+- Telemóvel com ecrãs novos: TV / Filmes / Séries numa barra em baixo,
+  pesquisa em cima, atalhos (Categorias, Todos, Favoritos, Recentes, Guia)
+  numa fila que desliza e categorias numa folha que sobe de baixo, com os
+  países em cima.
+- Lista de canais em cartões compactos: logótipo, nome com selo de
+  qualidade, o que está a dar e estrela de favorito.
+- Ecrã inicial no telemóvel: destaque sem texto cortado, "Explorar" 2 por
+  linha, menu com nomes e margens mais curtas.
+- Cor secundária roxa em toda a app (botões e seleções verde-água saíram).
+
 ## 0.12.1 — 2026-12-18
 
 - Transferências arrumadas em pastas dentro de GLOBAL IPTV: `Filmes`,

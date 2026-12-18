@@ -109,6 +109,10 @@ class GlobalIptv extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xff090e1c),
         colorScheme: const ColorScheme.dark(
           primary: Color(0xffa77cff),
+          // Secundária roxa (a predefinida era verde-água e destoava).
+          secondary: Color(0xffa77cff),
+          secondaryContainer: Color(0xff3b2f63),
+          onSecondaryContainer: Colors.white,
           surface: Color(0xff151b2d),
         ),
       ),
@@ -408,18 +412,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Image.asset('assets/logo.png', width: 44, height: 44),
                   const SizedBox(width: 10),
-                  const Text(
+                  Text(
                     'GLOBAL',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1,
                     ),
                   ),
-                  const Text(
+                  Text(
                     ' IPTV',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
                       color: Color(0xffa77cff),
                     ),
@@ -434,13 +438,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 16),
-        if (narrow)
-          IconButton(
-            tooltip: 'Adicionar lista',
-            onPressed: addPlaylist,
-            icon: const Icon(Icons.playlist_add),
-          )
-        else
+        // Telemóvel: "Adicionar lista" fica nas Definições.
+        if (!narrow)
           TextButton.icon(
             onPressed: addPlaylist,
             icon: const Icon(Icons.playlist_add),
@@ -486,8 +485,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        const HomeClock(),
+        // O telemóvel já mostra as horas na barra de estado.
+        if (!narrow) ...[const SizedBox(width: 12), const HomeClock()],
       ],
     );
     if (!compactNav) return bar;
@@ -789,7 +788,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   sliver: SliverMainAxisGroup(
                     slivers: [
                       SliverPadding(
-                        padding: homeSafePadding,
+                        padding: homeSafePaddingOf(context),
                         sliver: SliverList.list(
                           children: [
                             Padding(
