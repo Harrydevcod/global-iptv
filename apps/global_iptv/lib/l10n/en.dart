@@ -790,4 +790,21 @@ const enStrings = <String, String>{
       '{0} left to download. You can close the app.',
   'Gravação agendada para as {0}. Pode fechar a app.':
       'Recording scheduled for {0}. You can close the app.',
+  'Entrar na GLOBAL IPTV': 'Sign in to GLOBAL IPTV',
+  'Escreva os dados da conta. Vão diretamente para a TV, pela sua rede Wi-Fi.':
+      'Type your account details. They go straight to the TV over your Wi-Fi network.',
+  'Pronto! Veja a TV: a conta está a ser ligada.':
+      'Done! Look at the TV: the account is being connected.',
+  'Sem rede local: ligue a TV ao Wi-Fi ou ao cabo e tente outra vez.':
+      'No local network: connect the TV to Wi-Fi or cable and try again.',
+  'Entrar com o telemóvel': 'Sign in with your phone',
+  'Ligue o telemóvel à mesma rede Wi-Fi da TV, aponte a câmara para o código e preencha os dados lá.':
+      'Connect your phone to the same Wi-Fi as the TV, point the camera at the code and fill in the details there.',
+  'À espera do telemóvel…': 'Waiting for the phone…',
+  'Registo de erros': 'Error log',
+  'Fica só neste aparelho, sem palavras-passe. Copie-o para enviar ao suporte.':
+      'Stays only on this device, without passwords. Copy it to send to support.',
+  'Sem erros registados.': 'No errors recorded.',
+  'Registo copiado.': 'Log copied.',
+  'Copiar': 'Copy',
 };

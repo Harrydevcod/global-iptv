@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.18.0 — 2026-12-18
+
+- **Entrar com o telemóvel.** No ecrã "Ligue o seu provedor", o botão
+  "Entrar com o telemóvel" mostra um QR: o telemóvel (na mesma rede Wi-Fi)
+  abre uma página, escreve servidor, utilizador e palavra-passe, e a TV liga
+  a conta sozinha. Sem escrever com o comando.
+- **Registo de erros** em Definições > Sobre: os erros da app ficam neste
+  aparelho, sem palavras-passe, e podem ser copiados para o suporte.
+
 ## 0.17.0 — 2026-12-18
 
 - **Episódios com sinopse e imagem.** Cada episódio mostra a descrição e a

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -23,11 +25,12 @@ import 'source_test_screen.dart';
 import '../l10n/strings.dart';
 import '../core/app_update.dart';
 import 'update_dialog.dart';
+import '../core/error_log.dart';
 
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.17.0',
+  defaultValue: '0.18.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -300,6 +303,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
     trailing: const Icon(Icons.chevron_right),
     onTap: on,
   );
+
+  Future<void> showErrorLog() async {
+    final text = await errorLog.read();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Registo de erros')),
+        content: SizedBox(
+          width: 640,
+          height: 400,
+          child: text.isEmpty
+              ? Center(child: Text(tr('Sem erros registados.')))
+              : SingleChildScrollView(
+                  reverse: true,
+                  child: SelectableText(
+                    text,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+        ),
+        actions: [
+          if (text.isNotEmpty) ...[
+            TextButton(
+              onPressed: () async {
+                await errorLog.clear();
+                if (context.mounted) Navigator.of(context).pop();
+              },
+              child: Text(tr('Apagar')),
+            ),
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(text: 'GLOBAL IPTV $appVersionLabel\n\n$text'),
+                );
+                if (context.mounted) Navigator.of(context).pop();
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(content: Text(tr('Registo copiado.'))),
+                  );
+                }
+              },
+              child: Text(tr('Copiar')),
+            ),
+          ],
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Fechar')),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget keyField(TextEditingController c, String label, String help) =>
       Padding(
@@ -762,6 +822,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             [appVersionLabel],
                           ),
                         ),
+                      ),
+                      ListTile(
+                        key: const ValueKey('registo-erros'),
+                        leading: const Icon(Icons.bug_report_outlined),
+                        title: Text(tr('Registo de erros')),
+                        subtitle: Text(
+                          tr(
+                            'Fica só neste aparelho, sem palavras-passe. Copie-o para enviar ao suporte.',
+                          ),
+                        ),
+                        onTap: showErrorLog,
                       ),
                       if (appUpdater.supported)
                         ListTile(

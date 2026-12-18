@@ -64,11 +64,14 @@ import 'l10n/strings.dart';
 import 'l10n/language_screen.dart';
 import 'core/app_update.dart';
 import 'core/background_keeper.dart';
+import 'core/error_log.dart';
 import 'tv/update_dialog.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // Erros ficam num registo local (sem credenciais) para o suporte.
+  errorLog.install(version: appVersion);
   await initMiniWindow();
   // Língua da interface (ou a escolhida no instalador do Windows).
   await loadAppLanguage();

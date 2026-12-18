@@ -33,6 +33,7 @@ import 'tv/catalog_loading.dart';
 import 'tv/movie_browse.dart';
 import 'tv/movie_details.dart';
 import 'tv/poster_grid.dart';
+import 'tv/phone_login_dialog.dart';
 import 'tv/search_screen.dart';
 import 'tv/tv_navigation.dart';
 import 'tv/year_filter.dart';
@@ -939,6 +940,22 @@ class _XtreamScreenState extends State<XtreamScreen> {
     );
   }
 
+  /// TV: os dados escrevem-se no telemóvel (QR) e chegam pela rede local.
+  Future<void> loginWithPhone() async {
+    final data = await showPhoneLogin(
+      context,
+      defaultServer: server.text.trim(),
+    );
+    if (data == null || !mounted) return;
+    setState(() {
+      server.text = data.server;
+      username.text = data.username;
+      password.text = data.password;
+      if (data.name.isNotEmpty) sourceName.text = data.name;
+    });
+    await login();
+  }
+
   Widget loginView() => Center(
     child: SingleChildScrollView(
       child: ConstrainedBox(
@@ -1019,7 +1036,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: loading ? null : login,
-                child: Text(loading ? 'A ligar…' : 'Ligar'),
+                child: Text(loading ? tr('A ligar…') : tr('Ligar')),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const ValueKey('entrar-com-telemovel'),
+                onPressed: loading ? null : loginWithPhone,
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(tr('Entrar com o telemóvel')),
               ),
             ],
           ),
