@@ -47,9 +47,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     if (!item.isRecording) {
       return m.localPathFor(item.entry) == null ? null : item.entry;
     }
-    final dir = folder;
-    if (dir == null) return null;
-    final path = '$dir${Platform.pathSeparator}${item.file}';
+    final path = m.pathOf(item);
+    if (path == null) return null;
     return File(path).existsSync()
         ? PlaylistEntry(title: item.title, url: Uri.file(path))
         : null;

@@ -188,4 +188,32 @@ void main() {
       contains('já acabou'),
     );
   });
+
+  test('arruma por pastas: Filmes, Séries/série/temporada', () async {
+    final m = DownloadManager(
+      directory: () async => dir,
+      retryDelay: const Duration(milliseconds: 10),
+    );
+    cutFirst = false;
+    final ep = PlaylistEntry(
+      title: 'Episódio 1',
+      url: Uri.parse('http://127.0.0.1:${server.port}/series/a/b/31.mkv'),
+    );
+    final film = movie('8');
+    await m.add([
+      DownloadRequest(
+        entry: ep,
+        series: 'Casa: de Papel?',
+        season: 'Temporada 2',
+      ),
+      DownloadRequest(entry: film),
+    ]);
+    await until(m, () => m.items.every((i) => i.state == DownloadState.done));
+    final sep = Platform.pathSeparator;
+    expect(
+      m.localPathFor(ep),
+      contains('${sep}Séries${sep}Casa de Papel${sep}Temporada 2$sep'),
+    );
+    expect(m.localPathFor(film), contains('${sep}Filmes$sep'));
+  });
 }

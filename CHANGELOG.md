@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.12.1 — 2026-12-18
+
+- Transferências arrumadas em pastas dentro de GLOBAL IPTV: `Filmes`,
+  `Séries\<nome da série>\<Temporada N>` e `Gravações`. O que já estava
+  descarregado é movido para o sítio certo ao abrir a app.
+
 ## 0.12.0 — 2026-12-18
 
 - Legendas: procura exata como o VLsub do VLC. A app calcula o "hash"

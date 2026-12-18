@@ -51,7 +51,10 @@ class DownloadItem {
     this.channel,
   }) : added = added ?? DateTime.now().millisecondsSinceEpoch;
 
-  final String key, title, file, cover;
+  final String key, title, cover;
+
+  /// Caminho relativo à pasta da app, com "/" (ex.: "Filmes/x.mkv").
+  String file;
 
   /// Gravação de TV em direto: de [start] a [end] (ms desde 1970).
   final int? start, end;
@@ -145,6 +148,26 @@ String safeFileName(String title, String key, Uri url) {
   return '$name [$hash]$ext';
 }
 
+/// Nome de pasta seguro (série, temporada).
+String safeFolderName(String name) {
+  final clean = name
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'[. ]+$'), '');
+  if (clean.isEmpty) return 'Sem nome';
+  return clean.length > 80 ? clean.substring(0, 80).trim() : clean;
+}
+
+/// Pasta (relativa, com "/") onde fica cada tipo de conteúdo:
+/// `Filmes/`, `Séries/<série>/<temporada>/`, `Gravações/`.
+String folderFor({String? series, String? season, bool recording = false}) {
+  if (recording) return 'Gravações';
+  if (series == null) return 'Filmes';
+  final base = 'Séries/${safeFolderName(series)}';
+  return season == null ? base : '$base/${safeFolderName(season)}';
+}
+
 /// Pasta das transferências: Transferências\GLOBAL IPTV no PC; pasta da
 /// app no Android (não precisa de autorização e sai ao desinstalar).
 Future<Directory> defaultDownloadsDir() async {
@@ -221,12 +244,38 @@ class DownloadManager extends ChangeNotifier {
       // Lista ilegível: começa vazia (os ficheiros ficam na pasta).
     }
     try {
-      await directory();
+      await _organize(await directory());
     } catch (_) {
       // Sem pasta (ex.: testes): só falha ao descarregar.
     }
     notifyListeners();
     _pump();
+  }
+
+  /// Versões antigas guardavam tudo solto na pasta: arruma em
+  /// `Filmes/`, `Séries/<série>/<temporada>/` e `Gravações/`.
+  Future<void> _organize(Directory dir) async {
+    var moved = false;
+    for (final item in _items.values) {
+      if (item.file.contains('/')) continue;
+      final target =
+          '${folderFor(series: item.series, season: item.season, recording: item.isRecording)}'
+          '/${item.file}';
+      for (final suffix in ['', '.part']) {
+        final old = File(pathIn(dir, '${item.file}$suffix'));
+        if (!await old.exists()) continue;
+        final dest = File(pathIn(dir, '$target$suffix'));
+        await dest.parent.create(recursive: true);
+        try {
+          await old.rename(dest.path);
+        } catch (_) {
+          continue;
+        }
+      }
+      item.file = target;
+      moved = true;
+    }
+    if (moved) await _save();
   }
 
   Future<void> _save() async {
@@ -240,6 +289,16 @@ class DownloadManager extends ChangeNotifier {
 
   static String keyOf(PlaylistEntry entry) => vodKey(entry);
 
+  /// Caminho no disco de um nome relativo ("Séries/X/Temporada 1/ep.mkv").
+  static String pathIn(Directory dir, String relative) =>
+      [dir.path, ...relative.split('/')].join(Platform.pathSeparator);
+
+  /// Caminho do ficheiro final de [item] (se a pasta já é conhecida).
+  String? pathOf(DownloadItem item) {
+    final dir = _dir;
+    return dir == null ? null : pathIn(dir, item.file);
+  }
+
   DownloadItem? itemFor(PlaylistEntry entry) => _items[keyOf(entry)];
 
   /// Caminho do ficheiro já descarregado (para ver sem internet).
@@ -249,7 +308,7 @@ class DownloadManager extends ChangeNotifier {
     if (item == null || item.state != DownloadState.done || dir == null) {
       return null;
     }
-    final path = '${dir.path}${Platform.pathSeparator}${item.file}';
+    final path = pathIn(dir, item.file);
     return File(path).existsSync() ? path : null;
   }
 
@@ -274,7 +333,9 @@ class DownloadManager extends ChangeNotifier {
         key: key,
         title: r.entry.title,
         url: r.entry.url,
-        file: safeFileName(r.entry.title, key, r.entry.url),
+        file:
+            '${folderFor(series: r.series, season: r.season)}/'
+            '${safeFileName(r.entry.title, key, r.entry.url)}',
         cover: r.cover,
         series: r.series,
         season: r.season,
@@ -317,7 +378,7 @@ class DownloadManager extends ChangeNotifier {
     final dir = await directory();
     for (final name in [item.file, '${item.file}.part']) {
       try {
-        await File('${dir.path}${Platform.pathSeparator}$name').delete();
+        await File(pathIn(dir, name)).delete();
       } catch (_) {}
     }
     await _save();
@@ -450,7 +511,7 @@ class DownloadManager extends ChangeNotifier {
       key: key,
       title: title,
       url: channel.url,
-      file: safeFileName(title, key, url),
+      file: '${folderFor(recording: true)}/${safeFileName(title, key, url)}',
       cover: channel.logo,
       start: start.millisecondsSinceEpoch,
       end: end.millisecondsSinceEpoch,
@@ -508,7 +569,8 @@ class DownloadManager extends ChangeNotifier {
       ..error = null;
     notifyListeners();
     final dir = await directory();
-    final part = File('${dir.path}${Platform.pathSeparator}${item.file}.part');
+    final part = File(pathIn(dir, '${item.file}.part'));
+    await part.parent.create(recursive: true);
     if (item.isRecording) return _runRecording(item, dir, part);
     var attempts = 0;
     while (identical(_active, item)) {
@@ -517,7 +579,7 @@ class DownloadManager extends ChangeNotifier {
         final done = await _transfer(item, part);
         if (!identical(_active, item)) return;
         if (done) {
-          await part.rename('${dir.path}${Platform.pathSeparator}${item.file}');
+          await part.rename(pathIn(dir, item.file));
           item.state = DownloadState.done;
           _active = null;
           await _save();
@@ -587,7 +649,7 @@ class DownloadManager extends ChangeNotifier {
     _active = null;
     final size = await part.exists() ? await part.length() : 0;
     if (size > 0) {
-      await part.rename('${dir.path}${Platform.pathSeparator}${item.file}');
+      await part.rename(pathIn(dir, item.file));
       item
         ..received = size
         ..total = size
