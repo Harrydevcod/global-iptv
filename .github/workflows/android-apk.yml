@@ -55,8 +55,18 @@ jobs:
           --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }}
           --dart-define=GLOBAL_BUILD=${{ github.run_number }}
 
+      # Nomes claros em vez de app-arm64-v8a-release.apk.
+      - name: Dar nome aos APK
+        run: |
+          v=${{ steps.ver.outputs.name }}
+          src=build/app/outputs/flutter-apk
+          mkdir -p dist
+          cp "$src/app-arm64-v8a-release.apk" "dist/GLOBAL-IPTV-$v-telemovel-e-box-64bits.apk"
+          cp "$src/app-armeabi-v7a-release.apk" "dist/GLOBAL-IPTV-$v-TV-box-32bits.apk"
+          cp "$src/app-x86_64-release.apk" "dist/GLOBAL-IPTV-$v-emulador-PC.apk"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: global-iptv-apk-${{ steps.ver.outputs.name }}-${{ github.run_number }}
-          path: apps/global_iptv/build/app/outputs/flutter-apk/*.apk
+          name: GLOBAL-IPTV-android-${{ steps.ver.outputs.name }}-${{ github.run_number }}
+          path: apps/global_iptv/dist/*.apk
           retention-days: 30
