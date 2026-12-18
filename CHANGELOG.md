@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.14.2 — 2026-12-18
+
+- Transferências e gravações passam a ficar em `Transferências\GLOBAL IPTV -
+  Vídeos` (antes `GLOBAL IPTV`, o mesmo nome da pasta do código no PC). Os
+  vídeos já descarregados mudam sozinhos de pasta ao abrir a app; o resto
+  da pasta antiga não é tocado.
+
 ## 0.14.1 — 2026-12-18
 
 - Definições no telemóvel: os botões de escolha (Trailers, Filmes e séries,

@@ -216,4 +216,36 @@ void main() {
     );
     expect(m.localPathFor(film), contains('${sep}Filmes$sep'));
   });
+
+  test('vídeos da pasta antiga passam para "GLOBAL IPTV - Vídeos"', () async {
+    final legacy = await Directory.systemTemp.createTemp('gi_old');
+    final m = DownloadManager(
+      directory: () async => dir,
+      retryDelay: const Duration(milliseconds: 10),
+    );
+    cutFirst = false;
+    final film = movie('9');
+    await m.add([DownloadRequest(entry: film)]);
+    await until(m, () => m.items.every((i) => i.state == DownloadState.done));
+    final name = m.items.single.file;
+    // Simula a versão antiga: o vídeo estava na pasta antiga, junto de
+    // ficheiros que não são da app (ex.: código).
+    final sep = Platform.pathSeparator;
+    final oldFile = File('${legacy.path}$sep${name.replaceAll('/', sep)}');
+    await oldFile.parent.create(recursive: true);
+    await File(m.localPathFor(film)!).rename(oldFile.path);
+    final code = File('${legacy.path}${sep}pubspec.yaml');
+    await code.writeAsString('name: x');
+
+    final again = DownloadManager(
+      directory: () async => dir,
+      legacyDirectory: () async => legacy,
+    );
+    await again.load();
+    expect(File(again.localPathFor(film)!).existsSync(), isTrue);
+    expect(oldFile.existsSync(), isFalse);
+    expect(Directory('${legacy.path}${sep}Filmes').existsSync(), isFalse);
+    expect(code.existsSync(), isTrue);
+    expect(downloadsFolderName, 'GLOBAL IPTV - Vídeos');
+  });
 }

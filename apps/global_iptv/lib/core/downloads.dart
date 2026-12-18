@@ -168,9 +168,21 @@ String folderFor({String? series, String? season, bool recording = false}) {
   return season == null ? base : '$base/${safeFolderName(season)}';
 }
 
-/// Pasta das transferências: Transferências\GLOBAL IPTV no PC; pasta da
-/// app no Android (não precisa de autorização e sai ao desinstalar).
-Future<Directory> defaultDownloadsDir() async {
+/// Nome da pasta dos vídeos. Antes era "GLOBAL IPTV", que no PC coincidia
+/// com a pasta do código da app em Transferências.
+const downloadsFolderName = 'GLOBAL IPTV - Vídeos';
+const legacyDownloadsFolderName = 'GLOBAL IPTV';
+
+/// Pasta das transferências: Transferências\GLOBAL IPTV - Vídeos no PC;
+/// pasta da app no Android (não precisa de autorização e sai ao
+/// desinstalar).
+Future<Directory> defaultDownloadsDir() => _downloadsBase(downloadsFolderName);
+
+/// Pasta usada até à 0.14.1 (os vídeos que lá estão passam para a nova).
+Future<Directory> legacyDownloadsDir() =>
+    _downloadsBase(legacyDownloadsFolderName);
+
+Future<Directory> _downloadsBase(String name) async {
   Directory? base;
   try {
     if (Platform.isAndroid) {
@@ -182,7 +194,7 @@ Future<Directory> defaultDownloadsDir() async {
     base = null;
   }
   base ??= await getApplicationDocumentsDirectory();
-  return Directory('${base.path}${Platform.pathSeparator}GLOBAL IPTV');
+  return Directory('${base.path}${Platform.pathSeparator}$name');
 }
 
 /// Descarrega filmes e episódios um de cada vez (contas Xtream costumam
@@ -192,13 +204,18 @@ class DownloadManager extends ChangeNotifier {
   DownloadManager({
     FlutterSecureStorage? storage,
     Future<Directory> Function()? directory,
+    Future<Directory> Function()? legacyDirectory,
     this.retryDelay = const Duration(seconds: 5),
     this.idleTimeout = const Duration(seconds: 30),
   }) : _storage = storage ?? const FlutterSecureStorage(),
-       _directory = directory ?? defaultDownloadsDir;
+       _directory = directory ?? defaultDownloadsDir,
+       // Com pasta própria (testes) não mexe na pasta antiga verdadeira.
+       _legacy =
+           legacyDirectory ?? (directory == null ? legacyDownloadsDir : null);
 
   final FlutterSecureStorage _storage;
   final Future<Directory> Function() _directory;
+  final Future<Directory> Function()? _legacy;
   final Duration retryDelay, idleTimeout;
   static const _key = 'global_iptv_downloads_v1';
   static const maxAttempts = 4;
@@ -244,12 +261,56 @@ class DownloadManager extends ChangeNotifier {
       // Lista ilegível: começa vazia (os ficheiros ficam na pasta).
     }
     try {
-      await _organize(await directory());
+      final dir = await directory();
+      await _moveFromLegacy(dir);
+      await _organize(dir);
     } catch (_) {
       // Sem pasta (ex.: testes): só falha ao descarregar.
     }
     notifyListeners();
     _pump();
+  }
+
+  /// Traz os ficheiros desta lista da pasta antiga para a nova (só os da
+  /// lista: o resto da pasta antiga, como código, não é tocado).
+  Future<void> _moveFromLegacy(Directory dir) async {
+    final legacy = _legacy == null ? null : await _legacy();
+    if (legacy == null || legacy.path == dir.path) return;
+    if (!await legacy.exists()) return;
+    for (final item in _items.values) {
+      for (final suffix in ['', '.part']) {
+        final old = File(pathIn(legacy, '${item.file}$suffix'));
+        if (!await old.exists()) continue;
+        final dest = File(pathIn(dir, '${item.file}$suffix'));
+        if (await dest.exists()) continue;
+        await dest.parent.create(recursive: true);
+        try {
+          await old.rename(dest.path);
+        } catch (_) {
+          // Outro disco: copia e apaga.
+          try {
+            await old.copy(dest.path);
+            await old.delete();
+          } catch (_) {}
+        }
+      }
+    }
+    // Pastas que ficaram vazias (Filmes, Séries/…, Gravações).
+    for (final name in ['Gravações', 'Filmes', 'Séries']) {
+      final sub = Directory(pathIn(legacy, name));
+      try {
+        if (await sub.exists() && await _isEmptyTree(sub)) {
+          await sub.delete(recursive: true);
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Future<bool> _isEmptyTree(Directory dir) async {
+    await for (final entity in dir.list(recursive: true)) {
+      if (entity is File) return false;
+    }
+    return true;
   }
 
   /// Versões antigas guardavam tudo solto na pasta: arruma em
