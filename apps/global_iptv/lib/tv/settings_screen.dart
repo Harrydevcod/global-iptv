@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../core/content_language.dart';
 import '../core/channel_library.dart';
 import '../core/featured_prefs.dart';
 import '../core/stream_quality.dart';
@@ -391,6 +392,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               setState(() {});
                               notify('Filmes e séries atualizados.');
                             }
+                          },
+                        ),
+                      ),
+                    ]),
+                    section('Idioma', [
+                      choiceTile(
+                        key: const ValueKey('lingua-conteudo'),
+                        leading: const Icon(Icons.translate),
+                        title: const Text('Títulos e descrições'),
+                        subtitle: Text(
+                          trailerFinder.tmdbKey.trim().isNotEmpty
+                              ? 'Título, descrição e géneros oficiais do '
+                                    'TMDB nesta língua.'
+                              : subs.aiKey.trim().isNotEmpty
+                              ? 'A descrição é traduzida pela IA das '
+                                    'legendas. Com a chave TMDB (em Trailers) '
+                                    'também os títulos e géneros.'
+                              : 'Precisa da chave TMDB (em Trailers) ou de '
+                                    'uma chave de IA (em Legendas).',
+                        ),
+                        control: DropdownButton<String>(
+                          value: contentLanguage.code,
+                          underline: const SizedBox(),
+                          items: [
+                            for (final e in contentLanguages.entries)
+                              DropdownMenuItem(
+                                value: e.key,
+                                child: Text(e.value),
+                              ),
+                          ],
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            await contentLanguage.setCode(value);
+                            if (mounted) setState(() {});
                           },
                         ),
                       ),

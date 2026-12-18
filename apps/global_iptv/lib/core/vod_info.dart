@@ -11,8 +11,16 @@ class VodInfo {
     this.backdrop = '',
     this.poster = '',
     this.trailer = '',
+    this.title = '',
+    this.tmdbId = '',
   });
   final String plot, cast, director, genre, year, duration, rating;
+
+  /// Título na língua escolhida (vazio = usar o nome do catálogo).
+  final String title;
+
+  /// ID do filme/série no TMDB, quando o painel o envia.
+  final String tmdbId;
 
   /// Imagem larga (fundo do destaque) e cartaz.
   final String backdrop, poster;
@@ -66,8 +74,25 @@ class VodInfo {
         info['movie_image'] ?? info['cover_big'] ?? info['cover'],
       ),
       trailer: _text(info, ['youtube_trailer', 'trailer']),
+      tmdbId: _text(info, ['tmdb_id', 'tmdb']),
     );
   }
+
+  /// Cópia com título, descrição e género noutra língua.
+  VodInfo localized({String? title, String? plot, String? genre}) => VodInfo(
+    plot: plot ?? this.plot,
+    cast: cast,
+    director: director,
+    genre: genre ?? this.genre,
+    year: year,
+    duration: duration,
+    rating: rating,
+    backdrop: backdrop,
+    poster: poster,
+    trailer: trailer,
+    title: title ?? this.title,
+    tmdbId: tmdbId,
+  );
 
   /// Link do trailer no YouTube, ou null.
   Uri? get trailerUrl {

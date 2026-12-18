@@ -105,7 +105,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                item.name,
+                data.title.isNotEmpty ? data.title : item.name,
                 style:
                     (phone
                             ? Theme.of(context).textTheme.headlineMedium

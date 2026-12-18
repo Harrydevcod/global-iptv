@@ -60,6 +60,9 @@ class TrailerFinder {
   static const _key = 'global_iptv_trailers_v1';
   final FlutterSecureStorage _storage;
   final TrailerHttp _http;
+
+  /// Pedidos HTTP (partilhados com a língua do conteúdo, para testes).
+  TrailerHttp get http => _http;
   Future<void>? _loading;
   final _cache = <String, Uri?>{};
 

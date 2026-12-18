@@ -576,7 +576,9 @@ class FeaturedHero extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        item.name,
+                        (info?.title ?? '').isNotEmpty
+                            ? info!.title
+                            : item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style:

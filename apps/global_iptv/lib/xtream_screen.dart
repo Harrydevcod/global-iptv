@@ -4,6 +4,7 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'core/catchup.dart';
+import 'core/content_language.dart';
 import 'core/channel_library.dart';
 import 'core/downloads.dart';
 import 'core/epg.dart';
@@ -2030,7 +2031,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                             !parental.hides(groupKey(g.id), g.name))
                           g,
                     ],
-                    loadInfo: client!.vodInfo,
+                    loadInfo: contentLanguage.wrap(client!.vodInfo),
                     progressOf: progressOf,
                     onPlay: (item) => item.kind == XtreamKind.series
                         ? openItem(item, const [])
@@ -2336,7 +2337,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       MaterialPageRoute<void>(
         builder: (_) => MovieDetailsScreen(
           item: item,
-          loadInfo: active.vodInfo,
+          loadInfo: contentLanguage.wrap(active.vodInfo),
           progressOf: progressOf,
           similar: similar,
           playLabel: item.kind == XtreamKind.series ? 'Episódios' : 'Ver',

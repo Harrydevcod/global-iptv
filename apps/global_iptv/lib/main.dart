@@ -11,6 +11,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'core/backup_sources.dart';
 import 'core/catchup.dart';
 import 'core/channel_library.dart';
+import 'core/content_language.dart';
 import 'core/downloads.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
@@ -23,8 +24,10 @@ import 'core/reminders.dart';
 import 'core/watch_progress.dart';
 import 'core/catalog_cache.dart';
 import 'core/stream_quality.dart';
+import 'core/trailer_finder.dart';
 import 'core/xtream.dart';
 import 'subtitles/movie_hash.dart';
+import 'subtitles/subtitle_settings.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
@@ -68,6 +71,10 @@ Future<void> main(List<String> args) async {
   unawaited(qualityPrefs.load());
   // Retoma transferências e gravações agendadas.
   unawaited(downloads.load());
+  // Língua dos títulos/descrições e chaves (TMDB, IA) que ela usa.
+  unawaited(contentLanguage.load());
+  unawaited(trailerFinder.load());
+  unawaited(subtitleSettings.load());
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)
