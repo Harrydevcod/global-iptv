@@ -1641,6 +1641,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(setupPip());
     // PC: "Ecrã inteiro" é mesmo o ecrã todo, não só a janela da app.
     unawaited(desktopFullScreen.hold());
+    wakeTopBar();
     watchLatency();
     subscriptions
       ..add(player.stream.error.listen((_) => onDrop()))
@@ -1731,7 +1732,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       reconnecting = false;
       showOptions = false;
     });
-    unawaited(player.stop().catchError((Object _) {}));
+    // Muitas contas só aceitam uma ligação: fecha a daqui e dá tempo ao
+    // servidor para a libertar antes de a TV pedir o vídeo.
+    try {
+      await player.stop();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!mounted || !identical(casting, target)) return;
     String? error;
     try {
       await target.play(playingUrl, title: current.title, live: widget.live);
@@ -2005,6 +2012,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    topBarTimer?.cancel();
     latencyTimer?.cancel();
     retryTimer?.cancel();
     stallTimer?.cancel();
@@ -2065,252 +2073,302 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ),
   );
 
+  /// Barra de cima (nome do canal + voltar): por cima do vídeo e some
+  /// sozinha, como noutros leitores; volta ao mexer o rato ou tocar.
+  bool showTopBar = true;
+  Timer? topBarTimer;
+
+  void wakeTopBar() {
+    topBarTimer?.cancel();
+    topBarTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && showTopBar && !showOptions) {
+        setState(() => showTopBar = false);
+      }
+    });
+    if (!showTopBar && mounted) setState(() => showTopBar = true);
+  }
+
+  Widget topBar() => Positioned(
+    key: const ValueKey('barra-leitor'),
+    top: 0,
+    left: 0,
+    right: 0,
+    child: IgnorePointer(
+      ignoring: !showTopBar,
+      child: AnimatedOpacity(
+        opacity: showTopBar ? 1 : 0,
+        duration: const Duration(milliseconds: 250),
+        child: AppBar(
+          title: Text(current.title),
+          backgroundColor: const Color(0xb3090e1c),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+      ),
+    ),
+  );
+
   Widget fullPlayer() => Scaffold(
-    appBar: AppBar(title: Text(current.title)),
-    body: TvPlayerKeys(
-      onToggle: casting != null
-          ? () {}
-          : widget.live
-          ? onOk
-          : () => unawaited(player.playOrPause()),
-      onFullScreen: desktopFullScreen.enabled
-          ? () => unawaited(desktopFullScreen.toggle())
-          : null,
-      onPlay: () => unawaited(player.play()),
-      onPause: () => unawaited(player.pause()),
-      onChannelUp: hasChannels ? () => switchChannel(-1) : null,
-      onChannelDown: hasChannels ? () => switchChannel(1) : null,
-      onPreviousChannel: hasChannels ? previousChannel : null,
-      onInfo: widget.live
-          ? () => setState(() => flashBanner(const Duration(seconds: 5)))
-          : null,
-      onDigit: hasChannels ? onDigit : null,
-      onOptions: openOptions,
-      // PC: setas saltam 10 s em filmes/séries; opções no clique direito.
-      onSeek: !widget.live && desktopPlayer
-          ? (dir) => seekBy(Duration(seconds: 10 * dir))
-          : null,
-      onGuide: widget.live && currentGuideContext != null ? openGuide : null,
-      enabled: !showOptions && !failed && nextCountdown == null,
-      focusNode: keysFocus,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (typedNumber.isNotEmpty)
-            Positioned(
-              right: 32,
-              top: 24,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xdd090e1c),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xffff9800)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      typedNumber,
-                      style: const TextStyle(
-                        fontSize: 40,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (failed)
-            PlaybackErrorCard(
-              offline: offline,
-              live: widget.live,
-              onRetry: retry,
-              onPrevious: hasChannels && previousIndex != null
-                  ? previousChannel
-                  : null,
-              onLeave: () => unawaited(Navigator.of(context).maybePop()),
-            )
-          else
-            PlayerGestures(
-              onTap: onTouchTap,
-              onDoubleTap: onTouchDoubleTap,
-              onSwipe: onTouchSwipe,
-              onLongPress: showOptions ? null : openOptions,
-              onSecondaryClick: showOptions ? closeOptions : openOptions,
-              onWheel: showOptions ? null : onWheel,
-              child: Center(
-                child: Video(
-                  controller: controller,
-                  fit: aspect.boxFit,
-                  aspectRatio: aspect.ratio,
-                  // Em direto, o clique é da app (mostra agora/a seguir);
-                  // os controlos do media_kit pausavam o canal no PC.
-                  controls: widget.live
-                      ? NoVideoControls
-                      : AdaptiveVideoControls,
-                ),
-              ),
-            ),
-          if (seekHint != null && !failed)
-            IgnorePointer(
+    backgroundColor: Colors.black,
+    body: MouseRegion(
+      // Rato parado com a barra escondida: esconde também o ponteiro.
+      cursor: showTopBar || showOptions
+          ? MouseCursor.defer
+          : SystemMouseCursors.none,
+      onHover: (_) => wakeTopBar(),
+      child: Listener(
+        onPointerDown: (_) => wakeTopBar(),
+        child: Stack(
+          children: [
+            Positioned.fill(child: playerBody()),
+            topBar(),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget playerBody() => TvPlayerKeys(
+    onToggle: casting != null
+        ? () {}
+        : widget.live
+        ? onOk
+        : () => unawaited(player.playOrPause()),
+    onFullScreen: desktopFullScreen.enabled
+        ? () => unawaited(desktopFullScreen.toggle())
+        : null,
+    onPlay: () => unawaited(player.play()),
+    onPause: () => unawaited(player.pause()),
+    onChannelUp: hasChannels ? () => switchChannel(-1) : null,
+    onChannelDown: hasChannels ? () => switchChannel(1) : null,
+    onPreviousChannel: hasChannels ? previousChannel : null,
+    onInfo: widget.live
+        ? () => setState(() => flashBanner(const Duration(seconds: 5)))
+        : null,
+    onDigit: hasChannels ? onDigit : null,
+    onOptions: openOptions,
+    // PC: setas saltam 10 s em filmes/séries; opções no clique direito.
+    onSeek: !widget.live && desktopPlayer
+        ? (dir) => seekBy(Duration(seconds: 10 * dir))
+        : null,
+    onGuide: widget.live && currentGuideContext != null ? openGuide : null,
+    enabled: !showOptions && !failed && nextCountdown == null,
+    focusNode: keysFocus,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        if (typedNumber.isNotEmpty)
+          Positioned(
+            right: 32,
+            top: 24,
+            child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: const Color(0xdd090e1c),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xffff9800)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
+                    horizontal: 20,
+                    vertical: 8,
                   ),
                   child: Text(
-                    seekHint!,
+                    typedNumber,
                     style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ),
             ),
-          // Indicador de pausa visível de longe quando se usa o comando.
-          if (!failed)
-            StreamBuilder<bool>(
-              stream: player.stream.playing,
-              initialData: adopted == null || player.state.playing,
-              builder: (context, snapshot) =>
-                  snapshot.data == false && !reconnecting
-                  ? const IgnorePointer(
-                      child: Icon(
-                        Icons.pause_circle_filled,
-                        size: 96,
-                        color: Color(0xccffffff),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          if (reconnecting && !failed)
-            const IgnorePointer(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('Sinal perdido. A religar…'),
-                ],
+          ),
+        if (failed)
+          PlaybackErrorCard(
+            offline: offline,
+            live: widget.live,
+            onRetry: retry,
+            onPrevious: hasChannels && previousIndex != null
+                ? previousChannel
+                : null,
+            onLeave: () => unawaited(Navigator.of(context).maybePop()),
+          )
+        else
+          PlayerGestures(
+            onTap: onTouchTap,
+            onDoubleTap: onTouchDoubleTap,
+            onSwipe: onTouchSwipe,
+            onLongPress: showOptions ? null : openOptions,
+            onSecondaryClick: showOptions ? closeOptions : openOptions,
+            onWheel: showOptions ? null : onWheel,
+            child: Center(
+              child: Video(
+                controller: controller,
+                fit: aspect.boxFit,
+                aspectRatio: aspect.ratio,
+                // Em direto, o clique é da app (mostra agora/a seguir);
+                // os controlos do media_kit pausavam o canal no PC.
+                controls: widget.live ? NoVideoControls : AdaptiveVideoControls,
               ),
             ),
-          if (showBanner)
-            Positioned(
-              left: 24,
-              top: 24,
-              child: IgnorePointer(
-                child: MiniGuide(
-                  number: hasChannels ? index + 1 : null,
-                  title: current.title,
-                  logo: current.logo,
-                  programs: programs,
-                  now: DateTime.now(),
+          ),
+        if (seekHint != null && !failed)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xdd090e1c),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
                 ),
-              ),
-            ),
-          if (onBackup && !failed)
-            const Positioned(
-              right: 24,
-              bottom: 32,
-              child: IgnorePointer(
-                child: Chip(
-                  avatar: Icon(Icons.swap_horiz, size: 18),
-                  label: Text('Fonte de reserva'),
-                ),
-              ),
-            ),
-          if (widget.live &&
-              !failed &&
-              (steppedDown || (showBanner && version != null)))
-            Positioned(
-              right: 24,
-              bottom: onBackup ? 80 : 32,
-              child: IgnorePointer(
-                child: Chip(
-                  key: const ValueKey('versao-canal'),
-                  avatar: Icon(
-                    steppedDown ? Icons.network_check : Icons.hd,
-                    size: 18,
+                child: Text(
+                  seekHint!,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
                   ),
-                  label: Text(versionLabel),
                 ),
               ),
             ),
-          if (widget.live && weakNetwork && !failed)
-            Positioned(
-              left: 24,
-              right: 24,
-              top: 24,
-              child: IgnorePointer(
-                child: Center(
-                  child: Card(
-                    key: const ValueKey('aviso-rede'),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: Text(
-                        tierOf(playing.title) == null
-                            ? 'A rede não está a chegar para este canal. '
-                                  'Liga por cabo ou Wi-Fi de 5 GHz.'
-                            : 'A rede não está a chegar para '
-                                  '${tierOf(playing.title)!.label}. '
-                                  'Liga por cabo, Wi-Fi de 5 GHz ou escolhe '
-                                  'Poupar dados em Definições.',
-                        textAlign: TextAlign.center,
-                      ),
+          ),
+        // Indicador de pausa visível de longe quando se usa o comando.
+        if (!failed)
+          StreamBuilder<bool>(
+            stream: player.stream.playing,
+            initialData: adopted == null || player.state.playing,
+            builder: (context, snapshot) =>
+                snapshot.data == false && !reconnecting
+                ? const IgnorePointer(
+                    child: Icon(
+                      Icons.pause_circle_filled,
+                      size: 96,
+                      color: Color(0xccffffff),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        if (reconnecting && !failed)
+          const IgnorePointer(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Sinal perdido. A religar…'),
+              ],
+            ),
+          ),
+        if (showBanner)
+          Positioned(
+            left: 24,
+            top: 24,
+            child: IgnorePointer(
+              child: MiniGuide(
+                number: hasChannels ? index + 1 : null,
+                title: current.title,
+                logo: current.logo,
+                programs: programs,
+                now: DateTime.now(),
+              ),
+            ),
+          ),
+        if (onBackup && !failed)
+          const Positioned(
+            right: 24,
+            bottom: 32,
+            child: IgnorePointer(
+              child: Chip(
+                avatar: Icon(Icons.swap_horiz, size: 18),
+                label: Text('Fonte de reserva'),
+              ),
+            ),
+          ),
+        if (widget.live &&
+            !failed &&
+            (steppedDown || (showBanner && version != null)))
+          Positioned(
+            right: 24,
+            bottom: onBackup ? 80 : 32,
+            child: IgnorePointer(
+              child: Chip(
+                key: const ValueKey('versao-canal'),
+                avatar: Icon(
+                  steppedDown ? Icons.network_check : Icons.hd,
+                  size: 18,
+                ),
+                label: Text(versionLabel),
+              ),
+            ),
+          ),
+        if (widget.live && weakNetwork && !failed)
+          Positioned(
+            left: 24,
+            right: 24,
+            top: 24,
+            child: IgnorePointer(
+              child: Center(
+                child: Card(
+                  key: const ValueKey('aviso-rede'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Text(
+                      tierOf(playing.title) == null
+                          ? 'A rede não está a chegar para este canal. '
+                                'Liga por cabo ou Wi-Fi de 5 GHz.'
+                          : 'A rede não está a chegar para '
+                                '${tierOf(playing.title)!.label}. '
+                                'Liga por cabo, Wi-Fi de 5 GHz ou escolhe '
+                                'Poupar dados em Definições.',
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
               ),
             ),
-          if (casting != null) castOverlay(),
-          if (resumedAt != null && !failed)
-            Positioned(
-              left: 24,
-              bottom: 32,
-              child: IgnorePointer(
-                child: Chip(
-                  avatar: const Icon(Icons.history, size: 18),
-                  label: Text('A continuar de ${formatPosition(resumedAt!)}'),
-                ),
+          ),
+        if (casting != null) castOverlay(),
+        if (resumedAt != null && !failed)
+          Positioned(
+            left: 24,
+            bottom: 32,
+            child: IgnorePointer(
+              child: Chip(
+                avatar: const Icon(Icons.history, size: 18),
+                label: Text('A continuar de ${formatPosition(resumedAt!)}'),
               ),
             ),
-          if (nextCountdown != null && hasNextEpisode)
-            Positioned(
-              right: 32,
-              bottom: 32,
-              child: NextEpisodeCard(
-                title: widget.episodes[episode + 1].title,
-                seconds: nextCountdown!,
-                onPlay: playNextEpisode,
-                onCancel: cancelNext,
-              ),
+          ),
+        if (nextCountdown != null && hasNextEpisode)
+          Positioned(
+            right: 32,
+            bottom: 32,
+            child: NextEpisodeCard(
+              title: widget.episodes[episode + 1].title,
+              seconds: nextCountdown!,
+              onPlay: playNextEpisode,
+              onCancel: cancelNext,
             ),
-          if (showStats)
-            Positioned(
-              top: 16,
-              left: 16,
-              child: PlayerStatsOverlay(
-                player: player,
-                firstFrame: firstFrame,
-                fromPreview: adopted != null,
-                onClose: () => setState(() => showStats = false),
-              ),
+          ),
+        if (showStats)
+          Positioned(
+            top: 16,
+            left: 16,
+            child: PlayerStatsOverlay(
+              player: player,
+              firstFrame: firstFrame,
+              fromPreview: adopted != null,
+              onClose: () => setState(() => showStats = false),
             ),
-          if (showOptions) Positioned.fill(child: optionsPanel()),
-        ],
-      ),
+          ),
+        if (showOptions) Positioned.fill(child: optionsPanel()),
+      ],
     ),
   );
 }

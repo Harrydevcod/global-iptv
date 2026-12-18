@@ -9,6 +9,22 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.9.1 — 2026-12-18 (correções)
+
+- Enviar para a TV (DLNA): a app pergunta à TV que formatos aceita
+  (GetProtocolInfo) e usa esse tipo; as Samsung não aceitam
+  `video/mp2t` nem HLS e recusavam o envio. Também liberta a ligação
+  ao servidor antes de a TV pedir o canal (contas de 1 ligação) e
+  encontra TVs que anunciam um endereço de outra rede.
+- Leitor (Windows): o vídeo deixa de piscar ao mexer o rato ou rolar o
+  painel de opções. Causa no media_kit_video (cópia da textura sem esperar
+  pela GPU a cada repintura); cópia corrigida em
+  `apps/global_iptv/third_party/media_kit_video` (ver PATCHED.md). Painel de
+  opções opaco e sem escurecer o vídeo.
+- Leitor: o nome do canal e o "voltar" ficam por cima do vídeo e somem ao
+  fim de 3 s (com o ponteiro do rato); voltam ao mexer o rato ou tocar.
+  O ecrã inteiro passa a ser só vídeo.
+
 ## 0.9.0 — 2026-12-17 (beta)
 
 **Leitor e direto**

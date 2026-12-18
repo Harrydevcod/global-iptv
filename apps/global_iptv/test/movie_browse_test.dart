@@ -142,8 +142,9 @@ void main() {
             ]),
             groups: const [],
             rotate: const Duration(seconds: 5),
-            loadInfo: (item) async =>
-                VodInfo(trailer: item.id == 'a' ? 'abc123' : ''),
+            // O início dos destaques roda por dia: os dois têm trailer
+            // para o teste não depender da data.
+            loadInfo: (item) async => VodInfo(trailer: 'abc123'),
             openTrailer: (url) async => trailers.add(url),
             onPlay: (_) {},
             onDetails: (_) {},
@@ -154,15 +155,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('1 / 2'), findsOneWidget);
-    final first = find.descendant(
-      of: find.byType(FeaturedHero),
-      matching: find.text('Primeiro'),
+    final heroTitles = ['Primeiro', 'Segundo'].where(
+      (t) => find
+          .descendant(of: find.byType(FeaturedHero), matching: find.text(t))
+          .evaluate()
+          .isNotEmpty,
     );
-    expect(first, findsOneWidget);
+    expect(heroTitles, hasLength(1));
     await tester.tap(find.byKey(const ValueKey('destaque-trailer')));
-    expect(trailers.single.toString(), contains('abc123'));
+    expect(trailers.single.toString(), contains('abc'));
 
-    // Passa sozinho ao seguinte; o segundo não tem trailer.
+    // Passa sozinho ao seguinte.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 / 2'), findsOneWidget);

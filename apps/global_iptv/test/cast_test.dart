@@ -262,4 +262,27 @@ void main() {
     expect(find.byKey(const ValueKey('tv-nenhuma')), findsOneWidget);
     expect(find.byKey(const ValueKey('tv-procurar')), findsOneWidget);
   });
+
+  test('Samsung: escolhe o tipo que a TV anuncia em GetProtocolInfo', () {
+    const body =
+        '<s:Envelope><s:Body><u:GetProtocolInfoResponse>'
+        '<Source></Source><Sink>http-get:*:video/mpeg:*,'
+        'http-get:*:video/vnd.dlna.mpeg-tts:DLNA.ORG_PN=MPEG_TS_HD_NA,'
+        'http-get:*:video/x-mkv:*,http-get:*:video/mp4:*</Sink>'
+        '</u:GetProtocolInfoResponse></s:Body></s:Envelope>';
+    final accepted = parseSinkMimes(body);
+    expect(accepted, contains('video/mpeg'));
+    expect(accepted, isNot(contains('video/mp2t')));
+    expect(
+      mimeFor(Uri.parse('http://x:8080/live/1.ts'), accepted: accepted),
+      'video/mpeg',
+    );
+    expect(
+      mimeFor(Uri.parse('http://x:8080/movie/1.mkv'), accepted: accepted),
+      'video/x-mkv',
+    );
+    // Sem informação da TV fica o tipo mais comum.
+    expect(mimeFor(Uri.parse('http://x:8080/live/1.ts')), 'video/mp2t');
+    expect(parseSinkMimes('<x/>'), isEmpty);
+  });
 }

@@ -313,22 +313,28 @@ class PlayerOptionsPanel extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: onClose,
               onSecondaryTap: onClose,
-              child: const ColoredBox(color: Color(0x33000000)),
+              // Transparente: escurecer o vídeo todo obrigava a recompor a
+              // imagem a cada passo da rolagem (piscava no Windows).
+              child: const SizedBox.expand(),
             ),
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: Material(
-              color: const Color(0xee090e1c),
-              child: SizedBox(
-                width: 340,
-                // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor
-                // focado, e as setas não saem do painel.
-                child: FocusScope(
-                  autofocus: true,
-                  child: ListView(
-                    padding: const EdgeInsets.only(top: 8),
-                    children: children,
+            // Camada própria e opaca: rolar o painel não volta a pintar o
+            // vídeo que está por trás.
+            child: RepaintBoundary(
+              child: Material(
+                color: const Color(0xff090e1c),
+                child: SizedBox(
+                  width: 340,
+                  // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor
+                  // focado, e as setas não saem do painel.
+                  child: FocusScope(
+                    autofocus: true,
+                    child: ListView(
+                      padding: const EdgeInsets.only(top: 8),
+                      children: children,
+                    ),
                   ),
                 ),
               ),

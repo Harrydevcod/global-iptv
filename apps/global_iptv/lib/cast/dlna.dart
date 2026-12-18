@@ -47,25 +47,34 @@ DlnaRenderer? parseRendererDescription(String body, Uri location) {
   String? text(XmlElement e, String name) =>
       e.findAllElements(name).firstOrNull?.innerText.trim();
   final base = Uri.tryParse(text(doc.rootElement, 'URLBase') ?? '');
+  final root = base != null && base.hasScheme ? base : location;
   for (final device in doc.findAllElements('device')) {
+    Uri? control, manager;
+    var avType = _avTransport;
     for (final service
         in device
             .findElements('serviceList')
             .expand((l) => l.findElements('service'))) {
       final type = text(service, 'serviceType') ?? '';
-      if (!type.startsWith('urn:schemas-upnp-org:service:AVTransport:')) {
-        continue;
+      final url = text(service, 'controlURL');
+      if (url == null || url.isEmpty) continue;
+      if (type.startsWith('urn:schemas-upnp-org:service:AVTransport:')) {
+        control = root.resolve(url);
+        avType = type;
+      } else if (type.startsWith(
+        'urn:schemas-upnp-org:service:ConnectionManager:',
+      )) {
+        manager = root.resolve(url);
       }
-      final control = text(service, 'controlURL');
-      if (control == null || control.isEmpty) continue;
-      final name = text(device, 'friendlyName') ?? location.host;
-      final root = base != null && base.hasScheme ? base : location;
-      return DlnaRenderer(
-        name: name.isEmpty ? location.host : name,
-        control: root.resolve(control),
-        serviceType: type,
-      );
     }
+    if (control == null) continue;
+    final name = text(device, 'friendlyName') ?? location.host;
+    return DlnaRenderer(
+      name: name.isEmpty ? location.host : name,
+      control: control,
+      serviceType: avType,
+      connectionManager: manager,
+    );
   }
   return null;
 }
@@ -77,15 +86,49 @@ Uri hlsVariant(Uri media) {
   return media.replace(path: '${path.substring(0, path.length - 3)}.m3u8');
 }
 
-/// Tipo do vídeo para a TV (algumas recusam sem isto).
-String mimeFor(Uri media) {
+/// Nomes possíveis do tipo do vídeo, do mais comum para o menos comum.
+/// Cada marca usa o seu (a Samsung quer `video/mpeg` para .ts e
+/// `video/x-mkv` para .mkv; não conhece `video/mp2t`).
+List<String> mimeCandidates(Uri media) {
   final path = media.path.toLowerCase();
-  if (path.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl';
-  if (path.endsWith('.ts')) return 'video/mp2t';
-  if (path.endsWith('.mp4') || path.endsWith('.m4v')) return 'video/mp4';
-  if (path.endsWith('.mkv')) return 'video/x-matroska';
-  if (path.endsWith('.avi')) return 'video/x-msvideo';
-  return 'video/mpeg';
+  if (path.endsWith('.m3u8')) {
+    return ['application/vnd.apple.mpegurl', 'application/x-mpegURL'];
+  }
+  if (path.endsWith('.ts')) {
+    return ['video/mp2t', 'video/mpeg', 'video/vnd.dlna.mpeg-tts'];
+  }
+  if (path.endsWith('.mp4') || path.endsWith('.m4v')) return ['video/mp4'];
+  if (path.endsWith('.mkv')) return ['video/x-matroska', 'video/x-mkv'];
+  if (path.endsWith('.avi')) {
+    return ['video/x-msvideo', 'video/avi', 'video/x-avi'];
+  }
+  return ['video/mpeg', 'video/mp4'];
+}
+
+/// Tipo do vídeo para a TV: o 1.º da lista que a TV diz aceitar
+/// ([accepted], de GetProtocolInfo); sem lista, o mais comum.
+String mimeFor(Uri media, {Set<String>? accepted}) {
+  final candidates = mimeCandidates(media);
+  if (accepted != null && accepted.isNotEmpty) {
+    for (final mime in candidates) {
+      if (accepted.contains(mime.toLowerCase())) return mime;
+    }
+  }
+  return candidates.first;
+}
+
+/// Tipos aceites na resposta GetProtocolInfo (campo Sink).
+Set<String> parseSinkMimes(String body) {
+  final sink = RegExp(
+    r'<Sink>(.*?)</Sink>',
+    dotAll: true,
+  ).firstMatch(body)?.group(1);
+  if (sink == null) return {};
+  return {
+    for (final entry in sink.split(','))
+      if (entry.split(':').length >= 3)
+        entry.split(':')[2].trim().toLowerCase(),
+  };
 }
 
 String _escape(String text) => text
@@ -101,14 +144,19 @@ const dlnaStreamingFlags =
     'DLNA.ORG_FLAGS=01700000000000000000000000000000';
 
 /// Metadados DIDL-Lite (título e tipo) enviados com o endereço.
-String didlFor(Uri media, String title, {bool dlnaFlags = true}) =>
+String didlFor(
+  Uri media,
+  String title, {
+  bool dlnaFlags = true,
+  String? mime,
+}) =>
     '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
     'xmlns:dc="http://purl.org/dc/elements/1.1/" '
     'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
     '<item id="0" parentID="-1" restricted="1">'
     '<dc:title>${_escape(title)}</dc:title>'
     '<upnp:class>object.item.videoItem</upnp:class>'
-    '<res protocolInfo="http-get:*:${mimeFor(media)}:'
+    '<res protocolInfo="http-get:*:${mime ?? mimeFor(media)}:'
     '${dlnaFlags ? dlnaStreamingFlags : '*'}">'
     '${_escape(media.toString())}</res>'
     '</item></DIDL-Lite>';
@@ -133,10 +181,41 @@ class DlnaRenderer extends CastTarget {
     required super.name,
     required this.control,
     this.serviceType = _avTransport,
+    this.connectionManager,
   });
 
   final Uri control;
   final String serviceType;
+
+  /// ConnectionManager: diz que formatos a TV aceita (GetProtocolInfo).
+  final Uri? connectionManager;
+  Set<String>? _accepted;
+
+  /// Tipos que a TV aceita (pedido uma vez; vazio se não disser).
+  Future<Set<String>> acceptedMimes() async {
+    final cached = _accepted;
+    if (cached != null) return cached;
+    final manager = connectionManager;
+    if (manager == null) return _accepted = {};
+    final http = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      const type = 'urn:schemas-upnp-org:service:ConnectionManager:1';
+      final request = await http.postUrl(manager);
+      request.headers
+        ..set('Content-Type', 'text/xml; charset="utf-8"')
+        ..set('SOAPACTION', '"$type#GetProtocolInfo"');
+      request.add(utf8.encode(soapEnvelope(type, 'GetProtocolInfo', {})));
+      final response = await request.close().timeout(
+        const Duration(seconds: 5),
+      );
+      final body = await response.transform(utf8.decoder).join();
+      return _accepted = parseSinkMimes(body);
+    } catch (_) {
+      return _accepted = {};
+    } finally {
+      http.close(force: true);
+    }
+  }
 
   @override
   String get kind => 'DLNA';
@@ -185,14 +264,22 @@ class DlnaRenderer extends CastTarget {
     } catch (_) {
       // Algumas TVs dão erro se nada estiver a tocar.
     }
-    // Cada marca aceita coisas diferentes: tenta da mais completa para a
-    // mais simples, e no direto Xtream também a versão HLS (.m3u8).
+    // Cada marca aceita coisas diferentes: usa o tipo que a TV anuncia,
+    // tenta da forma mais completa para a mais simples e, no direto
+    // Xtream, também a versão HLS (.m3u8) se a TV a aceitar.
+    final accepted = await acceptedMimes();
+    final mime = mimeFor(media, accepted: accepted);
+    final hls = hlsVariant(media);
+    final tryHls =
+        live &&
+        hls != media &&
+        (accepted.isEmpty ||
+            mimeCandidates(hls).any((m) => accepted.contains(m.toLowerCase())));
     final attempts = <(Uri, String)>[
-      (media, didlFor(media, title)),
-      (media, didlFor(media, title, dlnaFlags: false)),
+      (media, didlFor(media, title, mime: mime)),
+      (media, didlFor(media, title, mime: mime, dlnaFlags: false)),
       (media, ''),
-      if (live && media.path.toLowerCase().endsWith('.ts'))
-        for (final hls in [hlsVariant(media)]) (hls, didlFor(hls, title)),
+      if (tryHls) (hls, didlFor(hls, title)),
     ];
     CastException? last;
     for (final (url, meta) in attempts) {
@@ -235,10 +322,16 @@ Stream<DlnaRenderer> discoverDlna({
     if (closing && pending == 0 && !found.isClosed) found.close();
   }
 
-  Future<void> describe(Uri location) async {
+  Future<void> describe(Uri location, [InternetAddress? from]) async {
     pending++;
     try {
-      final request = await http.getUrl(location);
+      final request = await http.getUrl(location).catchError((Object e) {
+        // Alguns aparelhos anunciam um IP de outra rede (ex.: 192.168.0.x
+        // quando estão em 192.168.2.x): tenta o endereço de onde responderam.
+        if (from == null || from.address == location.host) throw e;
+        location = location.replace(host: from.address);
+        return http.getUrl(location);
+      });
       final response = await request.close().timeout(
         const Duration(seconds: 3),
       );
@@ -263,7 +356,9 @@ Stream<DlnaRenderer> discoverDlna({
     final location = ssdpLocation(
       utf8.decode(packet.data, allowMalformed: true),
     );
-    if (location != null && seen.add(location)) unawaited(describe(location));
+    if (location != null && seen.add(location)) {
+      unawaited(describe(location, packet.address));
+    }
   });
   final search = utf8.encode(ssdpSearch());
   final target = InternetAddress(_ssdpAddress);
