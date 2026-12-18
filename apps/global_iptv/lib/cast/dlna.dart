@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:xml/xml.dart';
 
 import 'cast_target.dart';
+import 'dlna_relay.dart';
 
 /// Enviar para a TV por DLNA/UPnP: Samsung, LG, Sony, Philips, Hisense e
 /// muitas boxes. A TV recebe o endereço do vídeo e vai buscá-lo sozinha
@@ -182,7 +183,11 @@ class DlnaRenderer extends CastTarget {
     required this.control,
     this.serviceType = _avTransport,
     this.connectionManager,
+    this.useRelay = true,
   });
+
+  /// Passar o vídeo pela app (servidor local) antes de dar o URL direto.
+  final bool useRelay;
 
   final Uri control;
   final String serviceType;
@@ -275,7 +280,23 @@ class DlnaRenderer extends CastTarget {
         hls != media &&
         (accepted.isEmpty ||
             mimeCandidates(hls).any((m) => accepted.contains(m.toLowerCase())));
+    // 1.º pela própria app (como o Win+K): a TV abre um endereço simples na
+    // rede de casa, sem redirecionamentos nem credenciais no URL.
+    Uri? relayed;
+    if (useRelay) {
+      try {
+        final local = await localAddressFor(control.host, control.port);
+        if (local != null) {
+          relayed = (await DlnaRelay.instance()).publish(media, mime, local);
+        }
+      } catch (_) {
+        relayed = null;
+      }
+    }
     final attempts = <(Uri, String)>[
+      if (relayed != null) (relayed, didlFor(relayed, title, mime: mime)),
+      if (relayed != null)
+        (relayed, didlFor(relayed, title, mime: mime, dlnaFlags: false)),
       (media, didlFor(media, title, mime: mime)),
       (media, didlFor(media, title, mime: mime, dlnaFlags: false)),
       (media, ''),
@@ -300,7 +321,13 @@ class DlnaRenderer extends CastTarget {
   }
 
   @override
-  Future<void> stop() => _call('Stop', {'InstanceID': '0'});
+  Future<void> stop() async {
+    try {
+      await _call('Stop', {'InstanceID': '0'});
+    } finally {
+      DlnaRelay.current?.clear();
+    }
+  }
 }
 
 /// Procura TVs/aparelhos DLNA na rede durante [timeout].

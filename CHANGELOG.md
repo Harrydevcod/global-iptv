@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.9.2 — 2026-12-18 (correções)
+
+- Enviar para a TV (DLNA): o vídeo passa pela própria app, como no
+  "Transmitir" do Windows (Win+K). A TV recebe um endereço simples na rede
+  de casa (`http://<IP do PC>:<porta>/m/<código>.ts`), sem
+  redirecionamentos nem credenciais; a app liga-se ao fornecedor (uma só
+  ligação). Corrige o erro 716 da Samsung. Na 1.ª vez o Windows pergunta
+  se a app pode usar a rede: escolher "Permitir" em redes privadas.
+
 ## 0.9.1 — 2026-12-18 (correções)
 
 - Enviar para a TV (DLNA): a app pergunta à TV que formatos aceita

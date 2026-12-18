@@ -96,13 +96,48 @@ void main() {
       request.response.statusCode = 200;
       await request.response.close();
     });
+    // Fornecedor falso: redireciona (como muitos Xtream) e envia o vídeo.
+    final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    source.listen((request) async {
+      if (request.uri.path.startsWith('/live/')) {
+        await request.response.redirect(Uri.parse('/stream/1.ts'));
+        return;
+      }
+      request.response.headers.contentType = ContentType.binary;
+      request.response.add(List.filled(1000, 7));
+      await request.response.close();
+    });
     final tv = DlnaRenderer(
       name: 'TV',
       control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
     );
-    await tv.play(Uri.parse('http://srv/live/u/p/1.ts'), title: 'RTC');
+    await tv.play(
+      Uri.parse('http://127.0.0.1:${source.port}/live/u/p/1.ts'),
+      title: 'RTC',
+    );
     expect(actions, ['Stop"', 'SetAVTransportURI"', 'Play"']);
-    expect(sentUri, 'http://srv/live/u/p/1.ts');
+    // A TV recebe o endereço da app (sem credenciais), não o do fornecedor.
+    final relayed = Uri.parse(sentUri!);
+    expect(relayed.path, startsWith('/m/'));
+    expect(relayed.path, endsWith('.ts'));
+    expect(sentUri, isNot(contains('/u/p/')));
+    final client = HttpClient();
+    final head = await (await client.headUrl(relayed)).close();
+    expect(head.headers.contentType?.mimeType, 'video/mp2t');
+    expect(head.headers.value('transferMode.dlna.org'), 'Streaming');
+    await head.drain<void>();
+    final reply = await (await client.getUrl(relayed)).close();
+    final bytes = await reply.fold<int>(0, (n, chunk) => n + chunk.length);
+    expect(bytes, 1000);
+    // Endereço desconhecido: 404.
+    final missing = await (await client.getUrl(
+      relayed.replace(path: '/m/nada.ts'),
+    )).close();
+    expect(missing.statusCode, 404);
+    await missing.drain<void>();
+    client.close(force: true);
+    await tv.stop();
+    await source.close(force: true);
     await server.close(force: true);
   });
 
@@ -135,6 +170,7 @@ void main() {
       final tv = DlnaRenderer(
         name: 'TV',
         control: Uri.parse('http://127.0.0.1:${server.port}/ctl'),
+        useRelay: false,
       );
       await tv.play(Uri.parse('http://srv/live/u/p/1.ts'), live: true);
       expect(uris.last, 'http://srv/live/u/p/1.m3u8');
