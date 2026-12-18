@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.10.1 — 2026-12-18 (correções)
+
+- Enviar para a TV: a app dava à TV o IP da própria TV em vez do IP do PC
+  (por isso o 716 continuava). Agora escolhe o IP do PC na mesma rede da TV
+  (ignora VPN como Tailscale/Radmin). O pedido HEAD da Samsung é
+  respondido logo, sem abrir ligação ao fornecedor. Testado na Samsung
+  UN43TU700: a TV pede o vídeo ao PC e aceita o envio.
+
 ## 0.10.0 — 2026-12-18
 
 **Continuar como estava**

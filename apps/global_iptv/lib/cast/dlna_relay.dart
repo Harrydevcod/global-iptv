@@ -84,6 +84,19 @@ class DlnaRelay {
       await response.close().catchError((Object _) {});
       return;
     }
+    final headers = response.headers;
+    headers
+      ..set(HttpHeaders.contentTypeHeader, route.mime)
+      ..set('transferMode.dlna.org', 'Streaming')
+      ..set('contentFeatures.dlna.org', dlnaStreamingFlags)
+      ..persistentConnection = false;
+    // A Samsung pergunta primeiro com HEAD: responde já, sem abrir uma
+    // ligação ao fornecedor (num direto ela nunca acabaria).
+    if (request.method == 'HEAD') {
+      headers.chunkedTransferEncoding = false;
+      await response.close().catchError((Object _) {});
+      return;
+    }
     // Só uma ligação ao fornecedor de cada vez.
     _upstream?.close(force: true);
     final client = HttpClient()
@@ -102,12 +115,6 @@ class DlnaRelay {
           : reply.statusCode < 300
           ? HttpStatus.ok
           : HttpStatus.badGateway;
-      final headers = response.headers;
-      headers
-        ..set(HttpHeaders.contentTypeHeader, route.mime)
-        ..set('transferMode.dlna.org', 'Streaming')
-        ..set('contentFeatures.dlna.org', dlnaStreamingFlags)
-        ..persistentConnection = false;
       final contentRange = reply.headers.value(HttpHeaders.contentRangeHeader);
       if (contentRange != null) {
         headers.set(HttpHeaders.contentRangeHeader, contentRange);
@@ -119,8 +126,7 @@ class DlnaRelay {
       // a ligação fecha no fim.
       headers.chunkedTransferEncoding = false;
       headers.contentLength = reply.contentLength;
-      if (request.method == 'HEAD' || response.statusCode >= 300) {
-        await reply.drain<void>().catchError((Object _) {});
+      if (response.statusCode >= 300) {
         client.close(force: true);
         await response.close();
         return;
@@ -147,18 +153,54 @@ class _Route {
   final String mime;
 }
 
-/// IP deste aparelho na rede onde está [host] (o da TV).
-Future<InternetAddress?> localAddressFor(String host, int port) async {
+/// IP deste aparelho na rede onde está [host] (o da TV): o endereço com
+/// mais dígitos iniciais em comum (evita VPN como Tailscale/Radmin).
+/// Nota: `Socket.address` dá o IP da TV, não o nosso.
+Future<InternetAddress?> localAddressFor(String host, [int port = 0]) async {
   try {
-    final socket = await Socket.connect(
-      host,
-      port,
-      timeout: const Duration(seconds: 3),
+    final target = InternetAddress.tryParse(host);
+    final interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
     );
-    final address = socket.address;
-    socket.destroy();
-    return address;
+    final addresses = [
+      for (final i in interfaces)
+        for (final a in i.addresses)
+          if ((target?.isLoopback ?? false) || !a.isLoopback)
+            if (!a.isLinkLocal) a,
+    ];
+    return pickLocalAddress(addresses, target);
   } catch (_) {
     return null;
   }
+}
+
+/// Escolhe, entre [mine], o da mesma rede que [target].
+InternetAddress? pickLocalAddress(
+  List<InternetAddress> mine,
+  InternetAddress? target,
+) {
+  if (mine.isEmpty) return null;
+  if (target == null) return mine.first;
+  final t = target.rawAddress;
+  int common(InternetAddress a) {
+    final r = a.rawAddress;
+    var bits = 0;
+    for (var i = 0; i < r.length && i < t.length; i++) {
+      final x = r[i] ^ t[i];
+      if (x == 0) {
+        bits += 8;
+        continue;
+      }
+      var mask = 0x80;
+      while (mask > 0 && x & mask == 0) {
+        bits++;
+        mask >>= 1;
+      }
+      break;
+    }
+    return bits;
+  }
+
+  final sorted = [...mine]..sort((a, b) => common(b).compareTo(common(a)));
+  return sorted.first;
 }

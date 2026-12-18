@@ -10,6 +10,7 @@ import 'package:global_iptv/cast/cast_dialog.dart';
 import 'package:global_iptv/cast/cast_target.dart';
 import 'package:global_iptv/cast/chromecast.dart';
 import 'package:global_iptv/cast/dlna.dart';
+import 'package:global_iptv/cast/dlna_relay.dart';
 
 const description = '''<?xml version="1.0"?>
 <root xmlns="urn:schemas-upnp-org:device-1-0">
@@ -320,5 +321,18 @@ void main() {
     // Sem informação da TV fica o tipo mais comum.
     expect(mimeFor(Uri.parse('http://x:8080/live/1.ts')), 'video/mp2t');
     expect(parseSinkMimes('<x/>'), isEmpty);
+  });
+
+  test('IP do PC na rede da TV (não a VPN nem o IP da TV)', () {
+    final mine = [
+      InternetAddress('100.101.5.7'), // Tailscale
+      InternetAddress('26.10.0.3'), // Radmin VPN
+      InternetAddress('192.168.2.250'), // Wi-Fi
+    ];
+    expect(
+      pickLocalAddress(mine, InternetAddress('192.168.2.189'))?.address,
+      '192.168.2.250',
+    );
+    expect(pickLocalAddress([], InternetAddress('192.168.2.189')), isNull);
   });
 }
