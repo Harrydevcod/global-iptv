@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.14.1 — 2026-12-18
+
+- Definições no telemóvel: os botões de escolha (Trailers, Filmes e séries,
+  Tradução por IA) passam para baixo do texto; antes esmagavam o texto,
+  uma letra por linha. Qualidade e atraso deslizam se não couberem.
+- Leitor: botões "Enviar para a TV" e "Opções" na barra de cima, para
+  quem usa o toque.
+
 ## 0.14.0 — 2026-12-18
 
 - Telemóvel: o leitor abre em ecrã inteiro a sério (sem barras do sistema)

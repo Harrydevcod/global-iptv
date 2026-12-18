@@ -23,7 +23,7 @@ import 'source_test_screen.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.14.0',
+  defaultValue: '0.14.1',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -218,6 +218,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     notify('"Continuar a ver" apagado.');
   }
 
+  /// Opção com botões de escolha: ao lado do texto em ecrãs largos, por
+  /// baixo no telemóvel (ao lado esmagava o texto, uma letra por linha).
+  Widget choiceTile({
+    Key? key,
+    Widget? leading,
+    required Widget title,
+    Widget? subtitle,
+    required Widget control,
+  }) {
+    if (MediaQuery.sizeOf(context).width >= 600) {
+      return ListTile(
+        key: key,
+        leading: leading,
+        title: title,
+        subtitle: subtitle,
+        trailing: control,
+      );
+    }
+    return ListTile(
+      key: key,
+      leading: leading,
+      title: title,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ?subtitle,
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: control,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget section(String title, List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 24),
     child: Card(
@@ -317,10 +353,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ]),
                     section('Aparência', [
-                      ListTile(
+                      choiceTile(
                         leading: const Icon(Icons.grid_view),
                         title: const Text('Filmes e séries'),
-                        trailing: SegmentedButton<bool>(
+                        control: SegmentedButton<bool>(
                           segments: const [
                             ButtonSegment(value: true, label: Text('Mosaico')),
                             ButtonSegment(value: false, label: Text('Lista')),
@@ -396,9 +432,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'Chave SubDL',
                         'Grátis em subdl.com, no painel da conta.',
                       ),
-                      ListTile(
+                      choiceTile(
                         title: const Text('Tradução por IA'),
-                        trailing: SegmentedButton<String>(
+                        control: SegmentedButton<String>(
                           segments: const [
                             ButtonSegment(
                               value: 'gemini',
@@ -437,8 +473,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
                           child: SegmentedButton<QualityMode>(
                             key: const ValueKey('modo-qualidade'),
                             segments: [
@@ -466,8 +502,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
                           child: SegmentedButton<LatencyMode>(
                             key: const ValueKey('modo-latencia'),
                             segments: [
@@ -486,14 +522,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ]),
                     section('Trailers', [
-                      ListTile(
+                      choiceTile(
                         leading: const Icon(Icons.smart_display_outlined),
                         title: const Text('Abrir trailers'),
                         subtitle: const Text(
                           'Tocam sempre dentro da app. Pode alternar no '
                           'próprio trailer.',
                         ),
-                        trailing: SegmentedButton<TrailerMode>(
+                        control: SegmentedButton<TrailerMode>(
                           key: const ValueKey('modo-trailer'),
                           segments: const [
                             ButtonSegment(

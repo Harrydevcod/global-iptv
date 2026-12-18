@@ -2385,6 +2385,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
           backgroundColor: const Color(0xb3090e1c),
           elevation: 0,
           scrolledUnderElevation: 0,
+          // Toque (telemóvel/PC): enviar para a TV e opções à vista. Fora
+          // do caminho do comando, que usa as teclas do leitor.
+          actions: [
+            ExcludeFocus(
+              child: IconButton(
+                key: const ValueKey('barra-transmitir'),
+                tooltip: casting == null
+                    ? 'Enviar para a TV'
+                    : 'A enviar para ${casting!.name}',
+                color: casting == null ? null : const Color(0xffff9800),
+                icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
+                onPressed: () => unawaited(startCast()),
+              ),
+            ),
+            ExcludeFocus(
+              child: IconButton(
+                key: const ValueKey('barra-opcoes'),
+                tooltip: 'Opções (áudio, legendas, qualidade…)',
+                icon: const Icon(Icons.tune),
+                onPressed: openOptions,
+              ),
+            ),
+          ],
         ),
       ),
     ),
