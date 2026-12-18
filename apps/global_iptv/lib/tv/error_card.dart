@@ -2,6 +2,7 @@ import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 
 /// Verifica se há internet resolvendo o nome do servidor da emissão (sem
 /// contactar terceiros). Com um IP no URL, resolve um nome público.
@@ -40,16 +41,16 @@ class PlaybackErrorCard extends StatelessWidget {
   final bool live;
 
   String get title => offline == true
-      ? 'Sem ligação à internet'
+      ? tr('Sem ligação à internet')
       : live
-      ? 'Este canal não está a responder'
-      : 'Não foi possível reproduzir este conteúdo';
+      ? tr('Este canal não está a responder')
+      : tr('Não foi possível reproduzir este conteúdo');
 
   String get hint => offline == true
-      ? 'Verifique o router ou o cabo de rede e tente outra vez.'
+      ? tr('Verifique o router ou o cabo de rede e tente outra vez.')
       : live
-      ? 'Pode estar fora do ar. Tente outra vez ou veja outro canal.'
-      : 'Tente outra vez daqui a pouco.';
+      ? tr('Pode estar fora do ar. Tente outra vez ou veja outro canal.')
+      : tr('Tente outra vez daqui a pouco.');
 
   @override
   Widget build(BuildContext context) => Center(
@@ -74,12 +75,12 @@ class PlaybackErrorCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              title,
+              tr(title),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            Text(hint, textAlign: TextAlign.center),
+            Text(tr(hint), textAlign: TextAlign.center),
             const SizedBox(height: 20),
             Wrap(
               spacing: 12,
@@ -90,12 +91,12 @@ class PlaybackErrorCard extends StatelessWidget {
                   autofocus: true,
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Tentar outra vez'),
+                  label: Text(tr('Tentar outra vez')),
                 ),
                 if (onPrevious != null)
                   OutlinedButton(
                     onPressed: onPrevious,
-                    child: const Text('Canal anterior'),
+                    child: Text(tr('Canal anterior')),
                   ),
                 OutlinedButton(
                   onPressed: onLeave,

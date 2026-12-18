@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
 import 'subtitle_settings.dart';
+import '../l10n/strings.dart';
 
 /// Abre a pesquisa de legendas online. Devolve a legenda descarregada, ou
 /// null se o utilizador fechar.
@@ -172,15 +173,16 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Text(
-        'Para procurar legendas, cole a chave gratuita de pelo menos um '
-        'fornecedor. Fica guardada só neste aparelho.',
+      Text(
+        tr(
+          'Para procurar legendas, cole a chave gratuita de pelo menos um fornecedor. Fica guardada só neste aparelho.',
+        ),
       ),
       const SizedBox(height: 12),
       TextField(
         controller: osKey,
         decoration: InputDecoration(
-          labelText: 'Chave OpenSubtitles',
+          labelText: tr('Chave OpenSubtitles'),
           helperText: OpenSubtitlesProvider(apiKey: '').keyHelp,
           helperMaxLines: 2,
         ),
@@ -189,7 +191,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       TextField(
         controller: subdlKey,
         decoration: InputDecoration(
-          labelText: 'Chave SubDL',
+          labelText: tr('Chave SubDL'),
           helperText: SubDlProvider(apiKey: '').keyHelp,
           helperMaxLines: 2,
         ),
@@ -197,7 +199,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       const SizedBox(height: 16),
       Align(
         alignment: Alignment.centerRight,
-        child: FilledButton(onPressed: saveKeys, child: const Text('Guardar')),
+        child: FilledButton(onPressed: saveKeys, child: Text(tr('Guardar'))),
       ),
     ],
   );
@@ -216,9 +218,12 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => search(),
                 decoration: InputDecoration(
-                  labelText: 'Título',
+                  labelText: tr('Título'),
                   helperText: query.season != null
-                      ? 'Temporada ${query.season}, episódio ${query.episode}'
+                      ? tr('Temporada {0}, episódio {1}', [
+                          query.season,
+                          query.episode,
+                        ])
                       : null,
                 ),
               ),
@@ -227,7 +232,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
             FilledButton.icon(
               onPressed: busy ? null : search,
               icon: const Icon(Icons.search),
-              label: const Text('Procurar'),
+              label: Text(tr('Procurar')),
             ),
           ],
         ),
@@ -238,7 +243,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
           children: [
             for (final e in subtitleLanguages.entries)
               FilterChip(
-                label: Text(e.value),
+                label: Text(tr(e.value)),
                 selected: languages.contains(e.key),
                 onSelected: (on) => setState(
                   () => on ? languages.add(e.key) : languages.remove(e.key),
@@ -252,9 +257,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
         if (busy) const LinearProgressIndicator(),
         Expanded(
           child: list == null
-              ? const Center(child: Text('Escreva o título e procure.'))
+              ? Center(child: Text(tr('Escreva o título e procure.')))
               : list.isEmpty
-              ? const Center(child: Text('Nenhuma legenda encontrada.'))
+              ? Center(child: Text(tr('Nenhuma legenda encontrada.')))
               : ListView.builder(
                   itemCount: list.length,
                   itemBuilder: (context, i) {
@@ -274,7 +279,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                       ),
                       subtitle: Text(
                         [
-                          if (r.exactMatch) 'Sincronizada com este vídeo',
+                          if (r.exactMatch) tr('Sincronizada com este vídeo'),
                           r.language,
                           r.provider.name,
                           if (r.downloads > 0) '${r.downloads} descargas',
@@ -302,7 +307,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    'Procurar legendas',
+                    tr('Procurar legendas'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -310,10 +315,10 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                   TextButton.icon(
                     onPressed: () => setState(() => editingKeys = true),
                     icon: const Icon(Icons.key, size: 18),
-                    label: const Text('Chaves'),
+                    label: Text(tr('Chaves')),
                   ),
                 IconButton(
-                  tooltip: 'Fechar',
+                  tooltip: tr('Fechar'),
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),

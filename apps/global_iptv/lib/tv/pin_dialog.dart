@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/strings.dart';
 
 /// Pede um PIN de 4 algarismos com teclado no ecrã (funciona com o comando,
 /// com as teclas numéricas do comando e com toque). Devolve null se cancelar.
@@ -64,18 +65,18 @@ class _PinDialogState extends State<PinDialog> {
           child: OutlinedButton(
             autofocus: autofocus,
             onPressed: onTap,
-            child: Text(label, style: const TextStyle(fontSize: 22)),
+            child: Text(tr(label), style: const TextStyle(fontSize: 22)),
           ),
         );
     return Focus(
       onKeyEvent: onKey,
       child: AlertDialog(
-        title: Text(widget.title),
+        title: Text(tr(widget.title)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (widget.message != null) ...[
-              Text(widget.message!),
+              Text(tr(widget.message!)),
               const SizedBox(height: 12),
             ],
             Row(

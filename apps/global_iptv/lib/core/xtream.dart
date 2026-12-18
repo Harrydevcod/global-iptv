@@ -10,6 +10,7 @@ import 'catalog_cache.dart';
 import 'catchup.dart';
 import 'epg.dart';
 import 'vod_info.dart';
+import '../l10n/strings.dart';
 
 export 'category_info.dart' show countryForCategory;
 export 'vod_info.dart';
@@ -133,15 +134,18 @@ class AccountStatus {
 
   List<String> describe(DateTime now) => [
     if (expiresAt == null)
-      'conta sem data de fim'
+      tr('conta sem data de fim')
     else if (!expiresAt!.isAfter(now))
-      'conta terminou a ${_date(expiresAt!)}'
+      tr('conta terminou a {0}', [_date(expiresAt!)])
     else
-      'conta ativa até ${_date(expiresAt!)}',
+      tr('conta ativa até {0}', [_date(expiresAt!)]),
     if (maxConnections != null && maxConnections! > 0)
-      '${activeConnections ?? 0} de $maxConnections '
-          '${maxConnections == 1 ? 'ligação' : 'ligações'} em uso',
-    if (trial) 'conta de teste',
+      tr('{0} de {1} {2} em uso', [
+        activeConnections ?? 0,
+        maxConnections,
+        maxConnections == 1 ? 'ligação' : 'ligações',
+      ]),
+    if (trial) tr('conta de teste'),
   ];
 }
 
@@ -193,8 +197,8 @@ class XtreamClient {
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment) {
-      throw const XtreamException(
-        'Introduza um endereço de servidor HTTP ou HTTPS válido.',
+      throw XtreamException(
+        tr('Introduza um endereço de servidor HTTP ou HTTPS válido.'),
       );
     }
     return uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
@@ -342,8 +346,10 @@ class XtreamClient {
     } on XtreamException {
       rethrow;
     } catch (_) {
-      throw const XtreamException(
-        'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
+      throw XtreamException(
+        tr(
+          'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
+        ),
       );
     }
   }
@@ -363,16 +369,18 @@ class XtreamClient {
       final response = await request.close().timeout(_timeout);
       final server = watch.elapsed;
       if (response.statusCode != 200) {
-        throw const XtreamException(
-          'O servidor recusou o pedido. Confirme a conta em Definições > Contas Xtream.',
+        throw XtreamException(
+          tr(
+            'O servidor recusou o pedido. Confirme a conta em Definições > Contas Xtream.',
+          ),
         );
       }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(_timeout)) {
         byteCount += chunk.length;
         if (byteCount > _maxBytes) {
-          throw const XtreamException(
-            'A resposta do servidor é demasiado grande.',
+          throw XtreamException(
+            tr('A resposta do servidor é demasiado grande.'),
           );
         }
         bytes.add(chunk);
@@ -382,8 +390,10 @@ class XtreamClient {
     } on XtreamException {
       rethrow;
     } catch (_) {
-      throw const XtreamException(
-        'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
+      throw XtreamException(
+        tr(
+          'Não foi possível comunicar com o servidor. Verifique o endereço e a ligação.',
+        ),
       );
     } finally {
       if (progress && !_closed) received.value -= byteCount;
@@ -397,8 +407,10 @@ class XtreamClient {
         info['auth']?.toString() != '1' ||
         (info['status'] != null &&
             info['status'].toString().toLowerCase() != 'active')) {
-      throw const XtreamException(
-        'A conta não foi aceite ou não está ativa. Confirme o utilizador e a palavra-passe, ou fale com o fornecedor.',
+      throw XtreamException(
+        tr(
+          'A conta não foi aceite ou não está ativa. Confirme o utilizador e a palavra-passe, ou fale com o fornecedor.',
+        ),
       );
     }
     xtreamMaxConnections = int.tryParse(
@@ -442,7 +454,7 @@ class XtreamClient {
   /// URL para ver de novo [program] de um canal com arquivo.
   Future<Uri> catchup(XtreamItem item, EpgProgram program) async {
     if (!_validId(item.id) || item.archiveDays <= 0) {
-      throw const XtreamException('Este canal não tem arquivo.');
+      throw XtreamException(tr('Este canal não tem arquivo.'));
     }
     final offset = await serverOffset();
     return _uri([
@@ -486,8 +498,10 @@ class XtreamClient {
 
   static List<XtreamItem> _parseItems(dynamic data, XtreamKind kind) {
     if (data is! List) {
-      throw const XtreamException(
-        'O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.',
+      throw XtreamException(
+        tr(
+          'O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.',
+        ),
       );
     }
     return List.unmodifiable(
@@ -558,8 +572,10 @@ class XtreamClient {
 
   static List<XtreamCategory> _parseCategories(dynamic data) {
     if (data is! List) {
-      throw const XtreamException(
-        'O servidor não enviou as categorias. Tente de novo dentro de alguns minutos.',
+      throw XtreamException(
+        tr(
+          'O servidor não enviou as categorias. Tente de novo dentro de alguns minutos.',
+        ),
       );
     }
     final seen = <String>{};
@@ -583,7 +599,7 @@ class XtreamClient {
 
   /// Sinopse, elenco, trailer e imagens de um filme ou série.
   Future<VodInfo> vodInfo(XtreamItem item) async {
-    if (!_validId(item.id)) throw const XtreamException('Conteúdo inválido.');
+    if (!_validId(item.id)) throw XtreamException(tr('Conteúdo inválido.'));
     final series = item.kind == XtreamKind.series;
     return _api(
       series ? 'get_series_info' : 'get_vod_info',
@@ -594,7 +610,7 @@ class XtreamClient {
   }
 
   Future<Map<String, List<XtreamItem>>> episodes(String seriesId) async {
-    if (!_validId(seriesId)) throw const XtreamException('Série inválida.');
+    if (!_validId(seriesId)) throw XtreamException(tr('Série inválida.'));
     return _api(
       'get_series_info',
       {'series_id': seriesId},
@@ -606,8 +622,10 @@ class XtreamClient {
   static Map<String, List<XtreamItem>> _parseEpisodes(dynamic data) {
     final groups = data is Map ? data['episodes'] : null;
     if (groups is! Map) {
-      throw const XtreamException(
-        'O servidor enviou os episódios com erros. Tente de novo mais tarde.',
+      throw XtreamException(
+        tr(
+          'O servidor enviou os episódios com erros. Tente de novo mais tarde.',
+        ),
       );
     }
     final result = <String, List<XtreamItem>>{};
@@ -632,13 +650,15 @@ class XtreamClient {
 
   static bool _validId(String id) => RegExp(r'^\d+$').hasMatch(id);
   Uri stream(XtreamItem item) {
-    if (!_validId(item.id)) throw const XtreamException('Conteúdo inválido.');
+    if (!_validId(item.id)) throw XtreamException(tr('Conteúdo inválido.'));
     final ext = item.kind == XtreamKind.live
         ? 'ts'
         : item.extension.toLowerCase();
     if (!RegExp(r'^[a-z0-9]{1,8}$').hasMatch(ext)) {
-      throw const XtreamException(
-        'O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.',
+      throw XtreamException(
+        tr(
+          'O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.',
+        ),
       );
     }
     final directory = switch (item.kind) {

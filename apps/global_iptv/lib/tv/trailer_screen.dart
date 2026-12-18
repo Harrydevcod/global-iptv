@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/trailer_finder.dart';
 import '../core/trailer_source.dart';
 import '../core/xtream.dart';
+import '../l10n/strings.dart';
 
 /// Comandos para o leitor do trailer (JavaScript na página do YouTube).
 typedef TrailerCommand = void Function(String js);
@@ -108,8 +109,8 @@ Future<void> playTrailerFor(
   if (url == null) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.showSnackBar(
-      const SnackBar(
-        content: Text('A procurar o trailer…'),
+      SnackBar(
+        content: Text(tr('A procurar o trailer…')),
         duration: Duration(seconds: 2),
       ),
     );
@@ -159,7 +160,9 @@ class _TrailerScreenState extends State<TrailerScreen> {
   @override
   void initState() {
     super.initState();
-    if (id == null && !youtubePage) error = 'Este trailer não é do YouTube.';
+    if (id == null && !youtubePage) {
+      error = tr('Este trailer não é do YouTube.');
+    }
   }
 
   void fail(String reason) {
@@ -213,8 +216,8 @@ class _TrailerScreenState extends State<TrailerScreen> {
           final code = args.isEmpty ? null : args.first;
           onError(
             code == 101 || code == 150 || code == 153
-                ? 'O dono deste trailer não deixa vê-lo fora do YouTube.'
-                : 'Não foi possível tocar o trailer aqui.',
+                ? tr('O dono deste trailer não deixa vê-lo fora do YouTube.')
+                : tr('Não foi possível tocar o trailer aqui.'),
           );
         },
       );
@@ -222,7 +225,7 @@ class _TrailerScreenState extends State<TrailerScreen> {
     },
     onReceivedError: (_, request, _) {
       if (request.isForMainFrame ?? false) {
-        onError('Sem ligação ao YouTube.');
+        onError(tr('Sem ligação ao YouTube.'));
       }
     },
   );
@@ -239,7 +242,8 @@ class _TrailerScreenState extends State<TrailerScreen> {
     } catch (_) {
       // Box sem WebView: fica a opção de abrir no YouTube.
       scheduleMicrotask(
-        () => fail('Este aparelho não consegue mostrar o leitor do YouTube.'),
+        () =>
+            fail(tr('Este aparelho não consegue mostrar o leitor do YouTube.')),
       );
       return const SizedBox.shrink();
     }
@@ -258,7 +262,7 @@ class _TrailerScreenState extends State<TrailerScreen> {
         children: [
           IconButton(
             key: const ValueKey('trailer-fechar'),
-            tooltip: 'Fechar (Voltar)',
+            tooltip: tr('Fechar (Voltar)'),
             onPressed: close,
             icon: Icon(widget.compact ? Icons.close : Icons.arrow_back),
           ),
@@ -266,7 +270,7 @@ class _TrailerScreenState extends State<TrailerScreen> {
           Expanded(
             child: Text(
               youtubePage
-                  ? 'Trailer · ${widget.title} (pesquisa no YouTube)'
+                  ? tr('Trailer · {0} (pesquisa no YouTube)', [widget.title])
                   : 'Trailer · ${widget.title}',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -287,7 +291,7 @@ class _TrailerScreenState extends State<TrailerScreen> {
           if (error == null)
             IconButton(
               key: const ValueKey('trailer-abrir-fora'),
-              tooltip: 'Abrir na app do YouTube',
+              tooltip: tr('Abrir na app do YouTube'),
               onPressed: () => unawaited(openOutside()),
               icon: const Icon(Icons.open_in_new, size: 20),
             ),
@@ -350,12 +354,12 @@ class _TrailerScreenState extends State<TrailerScreen> {
                 autofocus: true,
                 onPressed: () => unawaited(openOutside()),
                 icon: const Icon(Icons.open_in_new),
-                label: const Text('Abrir no YouTube'),
+                label: Text(tr('Abrir no YouTube')),
               ),
               OutlinedButton(
                 key: const ValueKey('trailer-fechar-erro'),
                 onPressed: close,
-                child: const Text('Fechar'),
+                child: Text(tr('Fechar')),
               ),
             ],
           ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'search.dart';
+import '../l10n/strings.dart';
 
 /// Palavras que marcam um grupo como adulto (bloqueado por defeito).
 const _adultWords = [
@@ -105,7 +106,7 @@ class ParentalControl {
 
   Future<void> setPin(String pin) async {
     if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
-      throw ArgumentError('O PIN tem 4 algarismos.');
+      throw ArgumentError(tr('O PIN tem 4 algarismos.'));
     }
     await load();
     _pin = pin;

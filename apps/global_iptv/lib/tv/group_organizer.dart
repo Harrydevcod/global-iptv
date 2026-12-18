@@ -5,6 +5,7 @@ import '../core/channel_library.dart';
 import '../core/parental.dart';
 import '../core/xtream.dart';
 import 'pin_dialog.dart';
+import '../l10n/strings.dart';
 
 /// Fixados primeiro (na ordem do cliente), depois os outros na ordem do
 /// fornecedor; os ocultos saem da lista.
@@ -56,8 +57,9 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
     run(parental.load());
   }
 
-  void say(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void say(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(tr(text))));
 
   /// Pede o PIN atual, se já houver um e a sessão não estiver desbloqueada.
   Future<bool> confirmPin() async {
@@ -71,13 +73,15 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
 
   Future<void> definePin() async {
     if (!await confirmPin() || !mounted) return;
-    final first = await askPin(context, title: 'Novo PIN (4 algarismos)');
+    final first = await askPin(context, title: tr('Novo PIN (4 algarismos)'));
     if (first == null || !mounted) return;
-    final again = await askPin(context, title: 'Repita o novo PIN');
+    final again = await askPin(context, title: tr('Repita o novo PIN'));
     if (again == null) return;
-    if (again != first) return say('Os PIN não coincidem. Tente outra vez.');
+    if (again != first) {
+      return say(tr('Os PIN não coincidem. Tente outra vez.'));
+    }
     await run(parental.setPin(first));
-    say('PIN guardado. Os grupos bloqueados passam a pedir o PIN.');
+    say(tr('PIN guardado. Os grupos bloqueados passam a pedir o PIN.'));
   }
 
   Future<void> disable() async {
@@ -118,19 +122,19 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
           g.name,
           style: TextStyle(color: hidden ? Colors.white38 : null),
         ),
-        subtitle: hidden ? const Text('Oculto') : null,
+        subtitle: hidden ? Text(tr('Oculto')) : null,
         trailing: Wrap(
           children: [
             if (rank >= 0) ...[
               IconButton(
-                tooltip: 'Subir',
+                tooltip: tr('Subir'),
                 onPressed: rank > 0
                     ? () => run(lib.movePinnedGroup(key, -1))
                     : null,
                 icon: const Icon(Icons.arrow_upward),
               ),
               IconButton(
-                tooltip: 'Descer',
+                tooltip: tr('Descer'),
                 onPressed: rank < pinned.length - 1
                     ? () => run(lib.movePinnedGroup(key, 1))
                     : null,
@@ -139,7 +143,7 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
             ],
             IconButton(
               autofocus: autofocus,
-              tooltip: rank >= 0 ? 'Deixar de fixar' : 'Fixar no topo',
+              tooltip: rank >= 0 ? 'Deixar de fixar' : tr('Fixar no topo'),
               onPressed: () => run(lib.setGroupPinned(key, rank < 0)),
               icon: Icon(rank >= 0 ? Icons.push_pin : Icons.push_pin_outlined),
             ),
@@ -150,7 +154,7 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
             ),
             if (parental.hasPin)
               IconButton(
-                tooltip: locked ? 'Desbloquear' : 'Bloquear com PIN',
+                tooltip: locked ? 'Desbloquear' : tr('Bloquear com PIN'),
                 onPressed: () => toggleLock(g, !locked),
                 icon: Icon(locked ? Icons.lock : Icons.lock_open),
               ),
@@ -161,15 +165,16 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
 
     final all = [...pinned, ...others];
     return Scaffold(
-      appBar: AppBar(title: const Text('Organizar grupos')),
+      appBar: AppBar(title: Text(tr('Organizar grupos'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
-              'Fixe os grupos que mais vê no topo e oculte os que não quer '
-              'ver. Os ocultos deixam de aparecer na lista de categorias.',
+              tr(
+                'Fixe os grupos que mais vê no topo e oculte os que não quer ver. Os ocultos deixam de aparecer na lista de categorias.',
+              ),
             ),
           ),
           Card(
@@ -182,8 +187,9 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
                 children: [
                   Text(
                     parental.hasPin
-                        ? 'Controlo parental ativo: grupos com cadeado pedem o PIN '
-                              '(os grupos para adultos ficam bloqueados).'
+                        ? tr(
+                            'Controlo parental ativo: grupos com cadeado pedem o PIN (os grupos para adultos ficam bloqueados).',
+                          )
                         : 'Controlo parental desligado.',
                   ),
                   OutlinedButton(
@@ -193,7 +199,7 @@ class _OrganizeGroupsScreenState extends State<OrganizeGroupsScreen> {
                   if (parental.hasPin)
                     OutlinedButton(
                       onPressed: disable,
-                      child: const Text('Desligar'),
+                      child: Text(tr('Desligar')),
                     ),
                 ],
               ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/epg.dart';
 import 'poster_grid.dart';
 import '../core/m3u.dart';
+import '../l10n/strings.dart';
 
 /// Cache do guia por canal, para não pedir o EPG a cada zapping.
 /// O guia nunca bloqueia a imagem: é sempre pedido em segundo plano.
@@ -101,8 +102,11 @@ class MiniGuide extends StatelessWidget {
               if (current != null) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Agora  ${formatLocalTime(current.start)}–'
-                  '${formatLocalTime(current.end)}  ${current.title}',
+                  tr('Agora  {0}–{1}  {2}', [
+                    formatLocalTime(current.start),
+                    formatLocalTime(current.end),
+                    current.title,
+                  ]),
                   style: const TextStyle(fontSize: 18),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -121,17 +125,20 @@ class MiniGuide extends StatelessWidget {
               if (next != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'A seguir  ${formatLocalTime(next.start)}  ${next.title}',
+                  tr('A seguir  {0}  {1}', [
+                    formatLocalTime(next.start),
+                    next.title,
+                  ]),
                   style: muted,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
               if (current == null && next == null && programs.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
-                    'Guia indisponível para este canal',
+                    tr('Guia indisponível para este canal'),
                     style: muted,
                   ),
                 ),

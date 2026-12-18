@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/epg.dart';
 import '../core/m3u.dart';
 import 'mini_guide.dart';
+import '../l10n/strings.dart';
 
 /// Pede o "agora / a seguir" só das linhas visíveis da lista de canais:
 /// no máximo [maxConcurrent] pedidos de cada vez, cache de 15 min, e um
@@ -148,7 +149,7 @@ class _NowNextLineState extends State<NowNextLine> {
     ].join('  ·  ');
     if (text.isEmpty) return const SizedBox.shrink();
     return Text(
-      text,
+      tr(text),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(color: Colors.white70, fontSize: 13),

@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
+import '../l10n/strings.dart';
 
 /// Propriedades do mpv lidas para as estatísticas.
 const statsProperties = [
@@ -56,12 +57,14 @@ List<(String, String)> statsLines(
   final hw = p['hwdec-current'] ?? '';
   lines.add((
     'Descodificação',
-    hw.isEmpty || hw == 'no' ? 'por software (CPU)' : 'por hardware ($hw)',
+    hw.isEmpty || hw == 'no'
+        ? tr('por software (CPU)')
+        : tr('por hardware ({0})', [hw]),
   ));
   final vbr = _num(p['video-bitrate']);
   // Abaixo disto é estimativa errada do mpv (comum em .mp4): não mostra.
   if (vbr != null && vbr >= 200000) {
-    lines.add(('Débito do vídeo', _mbps(vbr)));
+    lines.add((tr('Débito do vídeo'), _mbps(vbr)));
   }
   final audio = p['audio-codec-name'] ?? '';
   if (audio.isNotEmpty) lines.add(('Áudio', audio));
@@ -69,9 +72,9 @@ List<(String, String)> statsLines(
   if (speed != null) lines.add(('A receber', _mbps(speed * 8)));
   final cache = _num(p['demuxer-cache-duration']);
   if (cache != null) {
-    lines.add(('Reserva', '${cache.toStringAsFixed(1)} s de vídeo'));
+    lines.add(('Reserva', tr('{0} s de vídeo', [cache.toStringAsFixed(1)])));
     // No direto, a reserva é o atraso que a app acrescenta à emissão.
-    lines.add(('Atraso da app', '≈ ${cache.toStringAsFixed(1)} s'));
+    lines.add((tr('Atraso da app'), '≈ ${cache.toStringAsFixed(1)} s'));
   }
   final rate = _num(p['speed']);
   if (rate != null && (rate - 1).abs() > 0.001) {
@@ -86,11 +89,15 @@ List<(String, String)> statsLines(
     'Imagens perdidas',
     decoder + display == 0
         ? '0'
-        : '${decoder + display} (descodificador $decoder, ecrã $display)',
+        : tr('{0} (descodificador {1}, ecrã {2})', [
+            decoder + display,
+            decoder,
+            display,
+          ]),
   ));
   if (p['paused-for-cache'] == 'yes') lines.add(('Estado', 'a carregar…'));
   if (firstFrame == null && fromPreview) {
-    lines.add(('1.ª imagem', 'já vinha a tocar da pré-visualização'));
+    lines.add(('1.ª imagem', tr('já vinha a tocar da pré-visualização')));
   }
   if (firstFrame != null) {
     final ms = firstFrame.inMilliseconds;
@@ -116,8 +123,8 @@ String? dropRateText(int drops, Duration window) {
       ? 'bom'
       : perMinute < 10
       ? 'aceitável'
-      : 'a perder imagens';
-  return '${perMinute.toStringAsFixed(1)} por minuto ($verdict)';
+      : tr('a perder imagens');
+  return tr('{0} por minuto ({1})', [perMinute.toStringAsFixed(1), verdict]);
 }
 
 /// Lê as propriedades do leitor (mpv). Vazio noutros leitores.
@@ -253,9 +260,9 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Estatísticas do vídeo',
+                  tr('Estatísticas do vídeo'),
                   style: TextStyle(
                     color: Color(0xffff9800),
                     fontWeight: FontWeight.w600,
@@ -263,7 +270,7 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
                 ),
               ),
               IconButton(
-                tooltip: 'Fechar estatísticas',
+                tooltip: tr('Fechar estatísticas'),
                 iconSize: 18,
                 color: Colors.white70,
                 onPressed: widget.onClose,
@@ -281,8 +288,8 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
                 onPressed: switchDecoder,
                 child: Text(
                   software
-                      ? 'Voltar à placa gráfica'
-                      : 'Testar descodificação por CPU',
+                      ? tr('Voltar à placa gráfica')
+                      : tr('Testar descodificação por CPU'),
                 ),
               ),
             ),

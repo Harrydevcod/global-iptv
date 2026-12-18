@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/category_info.dart';
 import 'tv_navigation.dart';
+import '../l10n/strings.dart';
 
 /// Cor de destaque da marca (laranja): item escolhido, fila ativa, brilho.
 const tvAccent = Color(0xffff9800);
@@ -386,7 +387,7 @@ class _SideNavItemState extends State<SideNavItem> {
               ],
               Expanded(
                 child: Text(
-                  widget.label,
+                  tr(widget.label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

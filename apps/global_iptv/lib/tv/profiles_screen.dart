@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/profiles.dart';
 import 'home_nav.dart';
 import 'tv_navigation.dart';
+import '../l10n/strings.dart';
 
 /// "Quem está a ver?": escolher, criar, editar e remover perfis.
 class ProfilesScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      manage ? 'Gerir perfis' : 'Quem está a ver?',
+                      manage ? 'Gerir perfis' : tr('Quem está a ver?'),
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
@@ -179,8 +180,8 @@ class _ProfileTileState extends State<_ProfileTile> {
             ),
           ),
           if (widget.profile.kids)
-            const Text(
-              'Crianças',
+            Text(
+              tr('Crianças'),
               style: TextStyle(fontSize: 12, color: Color(0xffb6bfd3)),
             ),
         ],
@@ -210,7 +211,7 @@ class _AddTile extends StatelessWidget {
             child: const Icon(Icons.add, size: 48),
           ),
           const SizedBox(height: 10),
-          const Text('Adicionar perfil'),
+          Text(tr('Adicionar perfil')),
         ],
       ),
     ),
@@ -256,7 +257,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Nome'),
+              decoration: InputDecoration(labelText: tr('Nome')),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -283,8 +284,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Perfil Crianças'),
-              subtitle: const Text('Mostra só categorias infantis.'),
+              title: Text(tr('Perfil Crianças')),
+              subtitle: Text(tr('Mostra só categorias infantis.')),
               value: kids,
               onChanged: (v) => setState(() => kids = v),
             ),
@@ -298,16 +299,16 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               context,
               _ProfileEdit('', color, kids, remove: true),
             ),
-            child: const Text('Remover perfil'),
+            child: Text(tr('Remover perfil')),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(tr('Cancelar')),
         ),
         FilledButton(
           onPressed: () =>
               Navigator.pop(context, _ProfileEdit(name.text, color, kids)),
-          child: const Text('Guardar'),
+          child: Text(tr('Guardar')),
         ),
       ],
     );

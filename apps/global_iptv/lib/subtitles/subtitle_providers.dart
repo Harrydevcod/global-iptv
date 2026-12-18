@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 
 import 'subtitle_file.dart';
+import '../l10n/strings.dart';
 
 /// Resposta HTTP simples (os testes trocam o cliente por um falso).
 class SubtitleHttpReply {
@@ -51,9 +52,9 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
     }
     return SubtitleHttpReply(response.statusCode, out.takeBytes());
   } on SocketException {
-    throw const SubtitleProviderException('Sem ligação ao serviço.');
+    throw SubtitleProviderException(tr('Sem ligação ao serviço.'));
   } on TimeoutException {
-    throw const SubtitleProviderException('O serviço demorou a responder.');
+    throw SubtitleProviderException(tr('O serviço demorou a responder.'));
   } finally {
     client.close(force: true);
   }
@@ -66,7 +67,7 @@ class SubtitleProviderException implements Exception {
   /// o endereço do pedido ou a chave do serviço.
   static String describe(Object error) => error is SubtitleProviderException
       ? error.message
-      : 'Erro inesperado. Tente de novo dentro de alguns minutos.';
+      : tr('Erro inesperado. Tente de novo dentro de alguns minutos.');
   final String message;
   @override
   String toString() => message;
@@ -191,7 +192,7 @@ SubtitleDocument subtitleFromArchive(Uint8List bytes, String label) {
     if (best == null || file.size > best.size) best = file;
   }
   if (best == null) {
-    throw const SubtitleProviderException('O pacote não traz legendas .srt.');
+    throw SubtitleProviderException(tr('O pacote não traz legendas .srt.'));
   }
   final content = best.readBytes() ?? Uint8List(0);
   return SubtitleDocument(
@@ -227,13 +228,13 @@ class OpenSubtitlesProvider extends SubtitleProvider {
 
   void _check(SubtitleHttpReply reply) {
     if (reply.status == 401 || reply.status == 403) {
-      throw const SubtitleProviderException(
-        'OpenSubtitles recusou a chave. Confirme-a nas definições.',
+      throw SubtitleProviderException(
+        tr('OpenSubtitles recusou a chave. Confirme-a nas definições.'),
       );
     }
     if (reply.status == 406 || reply.status == 429) {
-      throw const SubtitleProviderException(
-        'Limite diário do OpenSubtitles atingido. Tente amanhã.',
+      throw SubtitleProviderException(
+        tr('Limite diário do OpenSubtitles atingido. Tente amanhã.'),
       );
     }
     if (reply.status != 200) {
@@ -289,7 +290,7 @@ class OpenSubtitlesProvider extends SubtitleProvider {
   Future<SubtitleDocument> download(SubtitleResult result) async {
     final fileId = int.tryParse(result.handle);
     if (fileId == null) {
-      throw const SubtitleProviderException('Legenda inválida.');
+      throw SubtitleProviderException(tr('Legenda inválida.'));
     }
     final reply = await _http(
       'POST',
@@ -301,7 +302,7 @@ class OpenSubtitlesProvider extends SubtitleProvider {
     final data = reply.json;
     final link = data is Map ? Uri.tryParse('${data['link'] ?? ''}') : null;
     if (link == null || link.scheme != 'https') {
-      throw const SubtitleProviderException('OpenSubtitles sem ligação.');
+      throw SubtitleProviderException(tr('OpenSubtitles sem ligação.'));
     }
     final file = await _http('GET', link);
     if (file.status != 200) {
@@ -360,8 +361,8 @@ class SubDlProvider extends SubtitleProvider {
     if (data is! Map || data['status'] != true) {
       final error = data is Map ? '${data['error'] ?? ''}' : '';
       if (error.toLowerCase().contains('api')) {
-        throw const SubtitleProviderException(
-          'SubDL recusou a chave. Confirme-a nas definições.',
+        throw SubtitleProviderException(
+          tr('SubDL recusou a chave. Confirme-a nas definições.'),
         );
       }
       return const [];

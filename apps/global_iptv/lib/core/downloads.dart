@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'channel_library.dart' show channelKey;
 import 'm3u.dart';
 import 'watch_progress.dart' show vodKey;
+import '../l10n/strings.dart';
 
 /// Pedido para descarregar um filme ou episódio.
 class DownloadRequest {
@@ -155,7 +156,7 @@ String safeFolderName(String name) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim()
       .replaceAll(RegExp(r'[. ]+$'), '');
-  if (clean.isEmpty) return 'Sem nome';
+  if (clean.isEmpty) return tr('Sem nome');
   return clean.length > 80 ? clean.substring(0, 80).trim() : clean;
 }
 
@@ -531,7 +532,7 @@ class DownloadManager extends ChangeNotifier {
       if (i.isRecording && i.state == DownloadState.queued && i.end! <= now) {
         i
           ..state = DownloadState.failed
-          ..error = 'A app estava fechada à hora da gravação.';
+          ..error = tr('A app estava fechada à hora da gravação.');
         changed = true;
       }
     }
@@ -549,9 +550,9 @@ class DownloadManager extends ChangeNotifier {
     required DateTime end,
     String? programme,
   }) async {
-    if (!end.isAfter(DateTime.now())) return 'Esse programa já acabou.';
+    if (!end.isAfter(DateTime.now())) return tr('Esse programa já acabou.');
     if (channel.url.path.toLowerCase().endsWith('.m3u8')) {
-      return 'Este canal só tem emissão HLS: não dá para gravar.';
+      return tr('Este canal só tem emissão HLS: não dá para gravar.');
     }
     await load();
     await directory();
@@ -655,7 +656,9 @@ class DownloadManager extends ChangeNotifier {
             (e.osError?.errorCode ?? 0) == 28; // ENOSPC
         _fail(
           item,
-          full ? 'Sem espaço no disco.' : 'Não foi possível gravar o ficheiro.',
+          full
+              ? tr('Sem espaço no disco.')
+              : tr('Não foi possível gravar o ficheiro.'),
         );
         return;
       } on _HttpStatus catch (e) {
@@ -664,8 +667,8 @@ class DownloadManager extends ChangeNotifier {
           _fail(
             item,
             e.code == 404
-                ? 'O fornecedor já não tem este título.'
-                : 'O fornecedor recusou (conta ou ligações em uso).',
+                ? tr('O fornecedor já não tem este título.')
+                : tr('O fornecedor recusou (conta ou ligações em uso).'),
           );
           return;
         }
@@ -673,7 +676,7 @@ class DownloadManager extends ChangeNotifier {
         if (!identical(_active, item)) return;
       }
       if (attempts >= maxAttempts) {
-        _fail(item, 'A ligação falhou. Tenta outra vez mais tarde.');
+        _fail(item, tr('A ligação falhou. Tenta outra vez mais tarde.'));
         return;
       }
       await Future<void>.delayed(retryDelay * attempts);
@@ -719,7 +722,7 @@ class DownloadManager extends ChangeNotifier {
       notifyListeners();
       _pump();
     } else {
-      _fail(item, 'O canal não enviou imagem durante a gravação.');
+      _fail(item, tr('O canal não enviou imagem durante a gravação.'));
     }
   }
 

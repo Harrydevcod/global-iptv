@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 
 /// Ferramentas de diagnóstico, só com --dart-define=GLOBAL_DEV_TOOLS=true.
 const devTools = bool.fromEnvironment('GLOBAL_DEV_TOOLS');
@@ -71,23 +72,28 @@ class _ZapStatsScreenState extends State<ZapStatsScreen> {
     final median = stats.median;
     final goal = median != null && median.inMilliseconds <= 1500;
     return Scaffold(
-      appBar: AppBar(title: const Text('Diagnóstico: troca de canal')),
+      appBar: AppBar(title: Text(tr('Diagnóstico: troca de canal'))),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text('${stats.samples.length} medidas (máx. ${ZapStats.capacity})'),
+          Text(
+            tr('{0} medidas (máx. {1})', [
+              stats.samples.length,
+              ZapStats.capacity,
+            ]),
+          ),
           const SizedBox(height: 12),
           ListTile(
-            title: const Text('Mediana'),
+            title: Text(tr('Mediana')),
             subtitle: Text(goal ? 'Dentro da meta (< 1,5 s)' : 'Meta: < 1,5 s'),
             trailing: Text(formatSeconds(median)),
           ),
           ListTile(
-            title: const Text('Percentil 90'),
+            title: Text(tr('Percentil 90')),
             trailing: Text(formatSeconds(stats.p90)),
           ),
           const Divider(),
-          const Text('Canais mais lentos'),
+          Text(tr('Canais mais lentos')),
           for (final s in stats.slowest())
             ListTile(
               dense: true,
@@ -98,7 +104,7 @@ class _ZapStatsScreenState extends State<ZapStatsScreen> {
           OutlinedButton(
             autofocus: true,
             onPressed: () => setState(stats.clear),
-            child: const Text('Limpar medidas'),
+            child: Text(tr('Limpar medidas')),
           ),
         ],
       ),

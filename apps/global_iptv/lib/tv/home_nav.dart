@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'focus_visuals.dart';
 import 'tv_navigation.dart';
+import '../l10n/strings.dart';
 
 /// Destinos do menu principal.
 enum HomeNav {
@@ -81,7 +82,7 @@ class _NavButtonState extends State<_NavButton> {
         if (!widget.compact) ...[
           const SizedBox(width: 6),
           Text(
-            widget.item.label,
+            tr(widget.item.label),
             style: TextStyle(
               color: color,
               fontWeight: widget.selected ? FontWeight.w800 : FontWeight.w500,
@@ -91,7 +92,7 @@ class _NavButtonState extends State<_NavButton> {
       ],
     );
     return Tooltip(
-      message: widget.item.label,
+      message: tr(widget.item.label),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onFocusChange: (value) => setState(() => focused = value),

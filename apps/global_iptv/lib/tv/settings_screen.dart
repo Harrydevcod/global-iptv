@@ -20,11 +20,12 @@ import 'home_widgets.dart';
 import 'pin_dialog.dart';
 import 'poster_grid.dart';
 import 'source_test_screen.dart';
+import '../l10n/strings.dart';
 
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.14.2',
+  defaultValue: '0.15.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -104,15 +105,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  void notify(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void notify(String text) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(tr(text))));
 
   Future<void> saveTrailerKeys() async {
     trailerFinder
       ..tmdbKey = tmdbKey.text.trim()
       ..youtubeKey = ytKey.text.trim();
     await trailerFinder.save();
-    notify('Chaves dos trailers guardadas neste aparelho.');
+    notify(tr('Chaves dos trailers guardadas neste aparelho.'));
   }
 
   Future<void> saveKeys() async {
@@ -126,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> setPin() async {
     if (parental.hasPin) {
-      final current = await askPin(context, title: 'PIN atual');
+      final current = await askPin(context, title: tr('PIN atual'));
       if (current == null) return;
       if (!parental.check(current)) {
         notify('PIN errado.');
@@ -134,12 +136,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
     if (!mounted) return;
-    final pin = await askPin(context, title: 'Novo PIN (4 algarismos)');
+    final pin = await askPin(context, title: tr('Novo PIN (4 algarismos)'));
     if (pin == null || !mounted) return;
-    final again = await askPin(context, title: 'Repita o novo PIN');
+    final again = await askPin(context, title: tr('Repita o novo PIN'));
     if (again == null) return;
     if (again != pin) {
-      notify('Os PIN não coincidem.');
+      notify(tr('Os PIN não coincidem.'));
       return;
     }
     await parental.setPin(pin);
@@ -148,7 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> removePin() async {
-    final current = await askPin(context, title: 'PIN atual');
+    final current = await askPin(context, title: tr('PIN atual'));
     if (current == null) return;
     if (!parental.check(current)) {
       notify('PIN errado.');
@@ -163,17 +165,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
+          title: Text(tr(title)),
+          content: Text(tr(text)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
+              child: Text(tr('Cancelar')),
             ),
             FilledButton(
               autofocus: true,
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Apagar'),
+              child: Text(tr('Apagar')),
             ),
           ],
         ),
@@ -183,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> clearRecents() async {
     if (!await confirm(
       'Apagar vistos recentemente?',
-      'Os canais vistos deixam de aparecer no ecrã inicial deste perfil.',
+      tr('Os canais vistos deixam de aparecer no ecrã inicial deste perfil.'),
     )) {
       return;
     }
@@ -194,22 +196,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> clearMyList() async {
     if (!await confirm(
-      'Apagar "A minha lista"?',
-      'Os títulos guardados deixam de aparecer neste perfil.',
+      tr('Apagar "A minha lista"?'),
+      tr('Os títulos guardados deixam de aparecer neste perfil.'),
     )) {
       return;
     }
     await myList.load();
     await myList.clear();
     widget.onPrivacyChanged?.call();
-    notify('"A minha lista" apagada.');
+    notify(tr('"A minha lista" apagada.'));
   }
 
   Future<void> clearProgress() async {
     if (!await confirm(
       'Apagar "Continuar a ver"?',
-      'Filmes e episódios a meio deixam de aparecer neste perfil, e '
-          'esquece o áudio e as legendas escolhidos em cada um.',
+      tr(
+        'Filmes e episódios a meio deixam de aparecer neste perfil, e esquece o áudio e as legendas escolhidos em cada um.',
+      ),
     )) {
       return;
     }
@@ -268,7 +271,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(
-                title,
+                tr(title),
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   color: Color(0xffff9800),
@@ -289,8 +292,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     VoidCallback? on,
   ) => ListTile(
     leading: Icon(icon),
-    title: Text(title),
-    subtitle: subtitle == null ? null : Text(subtitle),
+    title: Text(tr(title)),
+    subtitle: subtitle == null ? null : Text(tr(subtitle)),
     trailing: const Icon(Icons.chevron_right),
     onTap: on,
   );
@@ -302,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: c,
           obscureText: true,
           decoration: InputDecoration(
-            labelText: label,
+            labelText: tr(label),
             helperText: help,
             helperMaxLines: 2,
           ),
@@ -313,20 +316,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final engine = AiEngine.byId(subs.aiProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Definições')),
+      appBar: AppBar(title: Text(tr('Definições'))),
       body: !ready
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
                 child: ListView(
                   padding: homeSafePaddingOf(context),
                   children: [
-                    section('Perfis e contas', [
+                    section(tr('Perfis e contas'), [
                       link(
                         Icons.people_alt_outlined,
                         'Perfis',
-                        'Quem está a ver, perfis da família e Crianças',
+                        tr('Quem está a ver, perfis da família e Crianças'),
                         widget.onProfiles,
                       ),
                       link(
@@ -338,7 +341,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       link(
                         Icons.speed,
                         'Testar a fonte',
-                        'Mede conta, catálogos e arranque do vídeo',
+                        tr('Mede conta, catálogos e arranque do vídeo'),
                         () => Navigator.push(
                           context,
                           MaterialPageRoute<void>(
@@ -353,14 +356,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         widget.onAddPlaylist,
                       ),
                     ]),
-                    section('Aparência', [
+                    section(tr('Aparência'), [
                       choiceTile(
                         leading: const Icon(Icons.grid_view),
-                        title: const Text('Filmes e séries'),
+                        title: Text(tr('Filmes e séries')),
                         control: SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(value: true, label: Text('Mosaico')),
-                            ButtonSegment(value: false, label: Text('Lista')),
+                          segments: [
+                            ButtonSegment(
+                              value: true,
+                              label: Text(tr('Mosaico')),
+                            ),
+                            ButtonSegment(
+                              value: false,
+                              label: Text(tr('Lista')),
+                            ),
                           ],
                           selected: {catalogViewPrefs.mosaic},
                           onSelectionChanged: (s) async {
@@ -374,43 +383,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (context, _) => ListTile(
                           key: const ValueKey('destaques-pais'),
                           leading: const Icon(Icons.language),
-                          title: const Text(
-                            'Filmes e séries: países e línguas',
-                          ),
+                          title: Text(tr('Filmes e séries: países e línguas')),
                           subtitle: Text(
                             featuredPrefs.countries.isEmpty ||
                                     featuredPrefs.limitContent
                                 ? featuredCountriesLabel(
                                     featuredPrefs.countries,
                                   )
-                                : '${featuredCountriesLabel(featuredPrefs.countries)} (só destaques)',
+                                : tr('{0} (só destaques)', [
+                                    featuredCountriesLabel(
+                                      featuredPrefs.countries,
+                                    ),
+                                  ]),
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
                             if (await editFeaturedCountries(context) &&
                                 mounted) {
                               setState(() {});
-                              notify('Filmes e séries atualizados.');
+                              notify(tr('Filmes e séries atualizados.'));
                             }
                           },
                         ),
                       ),
                     ]),
-                    section('Idioma', [
+                    section(tr('Idioma'), [
+                      choiceTile(
+                        key: const ValueKey('lingua-app'),
+                        leading: const Icon(Icons.language),
+                        title: Text(tr('Língua da aplicação')),
+                        subtitle: Text(tr('Menus, botões e mensagens.')),
+                        control: DropdownButton<String>(
+                          value: appLanguage.value,
+                          underline: const SizedBox(),
+                          items: [
+                            for (final e in appLanguages.entries)
+                              DropdownMenuItem(
+                                value: e.key,
+                                child: Text(e.value),
+                              ),
+                          ],
+                          onChanged: (value) async {
+                            if (value == null) return;
+                            await setAppLanguage(value);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
                       choiceTile(
                         key: const ValueKey('lingua-conteudo'),
                         leading: const Icon(Icons.translate),
-                        title: const Text('Títulos e descrições'),
+                        title: Text(tr('Títulos e descrições')),
                         subtitle: Text(
                           trailerFinder.tmdbKey.trim().isNotEmpty
-                              ? 'Título, descrição e géneros oficiais do '
-                                    'TMDB nesta língua.'
+                              ? tr(
+                                  'Título, descrição e géneros oficiais do TMDB nesta língua.',
+                                )
                               : subs.aiKey.trim().isNotEmpty
-                              ? 'A descrição é traduzida pela IA das '
-                                    'legendas. Com a chave TMDB (em Trailers) '
-                                    'também os títulos e géneros.'
-                              : 'Precisa da chave TMDB (em Trailers) ou de '
-                                    'uma chave de IA (em Legendas).',
+                              ? tr(
+                                  'A descrição é traduzida pela IA das legendas. Com a chave TMDB (em Trailers) também os títulos e géneros.',
+                                )
+                              : tr(
+                                  'Precisa da chave TMDB (em Trailers) ou de uma chave de IA (em Legendas).',
+                                ),
                         ),
                         control: DropdownButton<String>(
                           value: contentLanguage.code,
@@ -419,7 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             for (final e in contentLanguages.entries)
                               DropdownMenuItem(
                                 value: e.key,
-                                child: Text(e.value),
+                                child: Text(tr(e.value)),
                               ),
                           ],
                           onChanged: (value) async {
@@ -430,7 +465,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ]),
-                    section('Legendas', [
+                    section(tr('Legendas'), [
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Wrap(
@@ -439,7 +474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             for (final e in subtitleLanguages.entries)
                               FilterChip(
-                                label: Text(e.value),
+                                label: Text(tr(e.value)),
                                 selected: subs.languages.contains(e.key),
                                 onSelected: (on) {
                                   final set = subs.languages.toSet();
@@ -460,22 +495,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       keyField(
                         osKey,
                         'Chave OpenSubtitles',
-                        'Grátis em opensubtitles.com → API consumers.',
+                        tr('Grátis em opensubtitles.com → API consumers.'),
                       ),
                       keyField(
                         subdlKey,
                         'Chave SubDL',
-                        'Grátis em subdl.com, no painel da conta.',
+                        tr('Grátis em subdl.com, no painel da conta.'),
                       ),
                       choiceTile(
-                        title: const Text('Tradução por IA'),
+                        title: Text(tr('Tradução por IA')),
                         control: SegmentedButton<String>(
-                          segments: const [
+                          segments: [
                             ButtonSegment(
                               value: 'gemini',
-                              label: Text('Gemini'),
+                              label: Text(tr('Gemini')),
                             ),
-                            ButtonSegment(value: 'groq', label: Text('Groq')),
+                            ButtonSegment(
+                              value: 'groq',
+                              label: Text(tr('Groq')),
+                            ),
                           ],
                           selected: {subs.aiProvider},
                           onSelectionChanged: (s) {
@@ -484,26 +522,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                         ),
                       ),
-                      keyField(aiKey, 'Chave ${engine.name}', engine.keyHelp),
+                      keyField(
+                        aiKey,
+                        tr('Chave {0}', [engine.name]),
+                        tr(engine.keyHelp),
+                      ),
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: Align(
                           alignment: Alignment.centerRight,
                           child: FilledButton(
                             onPressed: saveKeys,
-                            child: const Text('Guardar chaves'),
+                            child: Text(tr('Guardar chaves')),
                           ),
                         ),
                       ),
                     ]),
-                    section('Qualidade de vídeo', [
-                      const ListTile(
+                    section(tr('Qualidade de vídeo'), [
+                      ListTile(
                         leading: Icon(Icons.high_quality_outlined),
-                        title: Text('Versão dos canais'),
+                        title: Text(tr('Versão dos canais')),
                         subtitle: Text(
-                          'Muitos canais existem em SD, HD, FHD e 4K. '
-                          'Automática toca a melhor e desce sozinha se a '
-                          'rede não aguentar; Poupar dados fica em HD.',
+                          tr(
+                            'Muitos canais existem em SD, HD, FHD e 4K. Automática toca a melhor e desce sozinha se a rede não aguentar; Poupar dados fica em HD.',
+                          ),
                         ),
                       ),
                       Padding(
@@ -516,7 +558,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               for (final mode in QualityMode.values)
                                 ButtonSegment(
                                   value: mode,
-                                  label: Text(mode.label),
+                                  label: Text(tr(mode.label)),
                                 ),
                             ],
                             selected: {qualityPrefs.mode},
@@ -526,13 +568,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
-                      const ListTile(
+                      ListTile(
                         leading: Icon(Icons.timer_outlined),
-                        title: Text('Atraso no direto'),
+                        title: Text(tr('Atraso no direto')),
                         subtitle: Text(
-                          'Baixa latência fica mais perto da emissão '
-                          '(bom para desporto), mas pára mais em redes '
-                          'instáveis. Vale a partir do próximo canal.',
+                          tr(
+                            'Baixa latência fica mais perto da emissão (bom para desporto), mas pára mais em redes instáveis. Vale a partir do próximo canal.',
+                          ),
                         ),
                       ),
                       Padding(
@@ -545,7 +587,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               for (final mode in LatencyMode.values)
                                 ButtonSegment(
                                   value: mode,
-                                  label: Text(mode.label),
+                                  label: Text(tr(mode.label)),
                                 ),
                             ],
                             selected: {qualityPrefs.latency},
@@ -556,24 +598,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ]),
-                    section('Trailers', [
+                    section(tr('Trailers'), [
                       choiceTile(
                         leading: const Icon(Icons.smart_display_outlined),
-                        title: const Text('Abrir trailers'),
-                        subtitle: const Text(
-                          'Tocam sempre dentro da app. Pode alternar no '
-                          'próprio trailer.',
+                        title: Text(tr('Abrir trailers')),
+                        subtitle: Text(
+                          tr(
+                            'Tocam sempre dentro da app. Pode alternar no próprio trailer.',
+                          ),
                         ),
                         control: SegmentedButton<TrailerMode>(
                           key: const ValueKey('modo-trailer'),
-                          segments: const [
+                          segments: [
                             ButtonSegment(
                               value: TrailerMode.compact,
-                              label: Text('Recolhido'),
+                              label: Text(tr('Recolhido')),
                             ),
                             ButtonSegment(
                               value: TrailerMode.fullscreen,
-                              label: Text('Ecrã inteiro'),
+                              label: Text(tr('Ecrã inteiro')),
                             ),
                           ],
                           selected: {trailerFinder.mode},
@@ -583,28 +626,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                         ),
                       ),
-                      const ListTile(
+                      ListTile(
                         leading: Icon(Icons.travel_explore),
-                        title: Text('Títulos sem trailer no catálogo'),
+                        title: Text(tr('Títulos sem trailer no catálogo')),
                         subtitle: Text(
-                          'Com uma chave grátis do TMDB (themoviedb.org > '
-                          'Definições > API) ou do YouTube (Google Cloud > '
-                          'YouTube Data API v3), a app encontra o trailer '
-                          'certo. Sem chave, abre a pesquisa do YouTube '
-                          'dentro da app.',
+                          tr(
+                            'Com uma chave grátis do TMDB (themoviedb.org > Definições > API) ou do YouTube (Google Cloud > YouTube Data API v3), a app encontra o trailer certo. Sem chave, abre a pesquisa do YouTube dentro da app.',
+                          ),
                         ),
                       ),
                       keyField(
                         tmdbKey,
-                        'Chave da API do TMDB (v3)',
-                        'Recomendado: encontra o trailer oficial, em '
-                            'português quando existe.',
+                        tr('Chave da API do TMDB (v3)'),
+                        tr(
+                          'Recomendado: encontra o trailer oficial, em português quando existe.',
+                        ),
                       ),
                       keyField(
                         ytKey,
-                        'Chave da YouTube Data API',
-                        'Alternativa: procura "título ano trailer" no '
-                            'YouTube.',
+                        tr('Chave da YouTube Data API'),
+                        tr(
+                          'Alternativa: procura "título ano trailer" no YouTube.',
+                        ),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(16),
@@ -613,18 +656,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: FilledButton(
                             key: const ValueKey('guardar-chaves-trailer'),
                             onPressed: saveTrailerKeys,
-                            child: const Text('Guardar chaves'),
+                            child: Text(tr('Guardar chaves')),
                           ),
                         ),
                       ),
                     ]),
-                    section('Privacidade', [
+                    section(tr('Privacidade'), [
                       SwitchListTile(
                         secondary: const Icon(Icons.visibility_off_outlined),
-                        title: const Text('Modo anónimo'),
-                        subtitle: const Text(
-                          'Até fechar a app, nada do que vê fica em "Vistos '
-                          'recentemente" nem em "Continuar a ver".',
+                        title: Text(tr('Modo anónimo')),
+                        subtitle: Text(
+                          tr(
+                            'Até fechar a app, nada do que vê fica em "Vistos recentemente" nem em "Continuar a ver".',
+                          ),
                         ),
                         value: privateMode,
                         onChanged: (on) {
@@ -634,48 +678,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       ListTile(
                         leading: const Icon(Icons.history_toggle_off),
-                        title: const Text('Apagar vistos recentemente'),
+                        title: Text(tr('Apagar vistos recentemente')),
                         subtitle: Text(
-                          '${library.recents.length} canais neste perfil',
+                          tr('{0} canais neste perfil', [
+                            library.recents.length,
+                          ]),
                         ),
                         onTap: clearRecents,
                       ),
                       ListTile(
                         leading: const Icon(Icons.delete_sweep_outlined),
-                        title: const Text('Apagar "Continuar a ver"'),
+                        title: Text(tr('Apagar "Continuar a ver"')),
                         subtitle: Text(
-                          '${progress.inProgress.length} filmes ou episódios '
-                          'a meio',
+                          tr('{0} filmes ou episódios a meio', [
+                            progress.inProgress.length,
+                          ]),
                         ),
                         onTap: clearProgress,
                       ),
                       ListTile(
                         key: const ValueKey('apagar-minha-lista'),
                         leading: const Icon(Icons.playlist_remove),
-                        title: const Text('Apagar "A minha lista"'),
-                        subtitle: const Text(
-                          'Filmes e séries guardados para ver depois',
+                        title: Text(tr('Apagar "A minha lista"')),
+                        subtitle: Text(
+                          tr('Filmes e séries guardados para ver depois'),
                         ),
                         onTap: clearMyList,
                       ),
-                      const ListTile(
+                      ListTile(
                         leading: Icon(Icons.shield_outlined),
-                        title: Text('Conteúdo para adultos'),
+                        title: Text(tr('Conteúdo para adultos')),
                         subtitle: Text(
-                          'Canais e filmes de grupos para adultos ou '
-                          'bloqueados com PIN nunca ficam no histórico.',
+                          tr(
+                            'Canais e filmes de grupos para adultos ou bloqueados com PIN nunca ficam no histórico.',
+                          ),
                         ),
                       ),
                     ]),
-                    section('Controlo parental', [
+                    section(tr('Controlo parental'), [
                       ListTile(
                         leading: Icon(
                           parental.hasPin ? Icons.lock : Icons.lock_open,
                         ),
-                        title: Text(parental.hasPin ? 'PIN ativo' : 'Sem PIN'),
-                        subtitle: const Text(
-                          'Os grupos bloqueiam-se em "Organizar grupos". '
-                          'Grupos para adultos ficam escondidos com PIN.',
+                        title: Text(
+                          parental.hasPin ? 'PIN ativo' : tr('Sem PIN'),
+                        ),
+                        subtitle: Text(
+                          tr(
+                            'Os grupos bloqueiam-se em "Organizar grupos". Grupos para adultos ficam escondidos com PIN.',
+                          ),
                         ),
                       ),
                       Padding(
@@ -692,19 +743,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             if (parental.hasPin)
                               TextButton(
                                 onPressed: removePin,
-                                child: const Text('Desligar PIN'),
+                                child: Text(tr('Desligar PIN')),
                               ),
                           ],
                         ),
                       ),
                     ]),
-                    section('Sobre', [
+                    section(tr('Sobre'), [
                       ListTile(
                         leading: const Icon(Icons.info_outline),
                         title: const Text('GLOBAL IPTV'),
                         subtitle: Text(
-                          'Versão $appVersionLabel · Leitor para Android TV, '
-                          'telemóvel e PC',
+                          tr(
+                            'Versão {0} · Leitor para Android TV, telemóvel e PC',
+                            [appVersionLabel],
+                          ),
                         ),
                       ),
                     ]),

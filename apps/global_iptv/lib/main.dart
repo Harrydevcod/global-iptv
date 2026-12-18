@@ -60,11 +60,15 @@ import 'tv/desktop_fullscreen.dart';
 import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
+import 'l10n/strings.dart';
+import 'l10n/language_screen.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await initMiniWindow();
+  // Língua da interface (ou a escolhida no instalador do Windows).
+  await loadAppLanguage();
   // Cópia local dos catálogos: as secções abrem logo e atualizam depois.
   defaultCatalogCache = CatalogDiskCache();
   // Qualidade escolhida (Automática por defeito) antes do 1.º canal.
@@ -98,12 +102,42 @@ Future<void> main(List<String> args) async {
 /// Navegador da app, para abrir um canal a partir de um lembrete.
 final appNavigator = GlobalKey<NavigatorState>();
 
-class GlobalIptv extends StatelessWidget {
+class GlobalIptv extends StatefulWidget {
   const GlobalIptv({super.key, this.home});
 
   /// Outro ecrã inicial (janela de canal noutro monitor: sem lembretes,
   /// que já aparecem na janela principal).
   final Widget? home;
+
+  @override
+  State<GlobalIptv> createState() => _GlobalIptvState();
+}
+
+class _GlobalIptvState extends State<GlobalIptv> {
+  Widget? get home => widget.home;
+
+  @override
+  void initState() {
+    super.initState();
+    appLanguage.addListener(_languageChanged);
+  }
+
+  @override
+  void dispose() {
+    appLanguage.removeListener(_languageChanged);
+    super.dispose();
+  }
+
+  /// Nova língua: reconstrói todos os ecrãs abertos (sem os fechar).
+  void _languageChanged() {
+    void visit(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(visit);
+    }
+
+    if (mounted) (context as Element).visitChildren(visit);
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
@@ -131,7 +165,7 @@ class GlobalIptv extends StatelessWidget {
           ? child!
           : ReminderWatcher(onWatch: openReminder, child: child!),
     ),
-    home: home ?? const HomeScreen(),
+    home: home ?? const LanguageGate(child: HomeScreen()),
   );
 }
 
@@ -248,7 +282,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void playDemo() {
     final demo = PlaylistEntry(
-      title: 'Vídeo de demonstração',
+      title: tr('Vídeo de demonstração'),
       url: Uri.parse(
         'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
       ),
@@ -264,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Adicionar lista M3U'),
+        title: Text(tr('Adicionar lista M3U')),
         content: SizedBox(
           width: 560,
           child: TextField(
@@ -272,8 +306,8 @@ class _HomeScreenState extends State<HomeScreen> {
             autofocus: true,
             minLines: 6,
             maxLines: 12,
-            decoration: const InputDecoration(
-              hintText: 'Cole aqui o conteúdo da sua lista M3U',
+            decoration: InputDecoration(
+              hintText: tr('Cole aqui o conteúdo da sua lista M3U'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -281,11 +315,11 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, input.text),
-            child: const Text('Adicionar'),
+            child: Text(tr('Adicionar')),
           ),
         ],
       ),
@@ -294,9 +328,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final parsed = parseM3u(text);
     if (parsed.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Não foram encontradas entradas HTTP ou HTTPS válidas.',
+            tr('Não foram encontradas entradas HTTP ou HTTPS válidas.'),
           ),
         ),
       );
@@ -429,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Text(
-                    ' IPTV',
+                    tr(' IPTV'),
                     style: TextStyle(
                       fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
@@ -451,11 +485,11 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton.icon(
             onPressed: addPlaylist,
             icon: const Icon(Icons.playlist_add),
-            label: const Text('Adicionar lista'),
+            label: Text(tr('Adicionar lista')),
           ),
         if (devTools)
           IconButton(
-            tooltip: 'Diagnóstico',
+            tooltip: tr('Diagnóstico'),
             icon: const Icon(Icons.speed),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ZapStatsScreen()),
@@ -463,7 +497,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         IconButton(
           key: const ValueKey('modo-anonimo'),
-          tooltip: privateMode ? 'Modo anónimo ligado' : 'Modo anónimo',
+          tooltip: privateMode ? 'Modo anónimo ligado' : tr('Modo anónimo'),
           onPressed: togglePrivate,
           isSelected: privateMode,
           color: privateMode ? const Color(0xffff9800) : null,
@@ -472,13 +506,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         IconButton(
-          tooltip: 'Definições',
+          tooltip: tr('Definições'),
           onPressed: openSettings,
           icon: const Icon(Icons.settings_outlined),
         ),
         const SizedBox(width: 4),
         Tooltip(
-          message: 'Utilizadores: ${profile.name}',
+          message: tr('Utilizadores: {0}', [profile.name]),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: () => openProfiles(),
@@ -578,28 +612,29 @@ class _HomeScreenState extends State<HomeScreen> {
     final last = lastChannel;
     if (last == null) {
       return HomeHero(
-        label: 'Bem-vindo',
-        title: 'A sua televisão, à sua maneira.',
-        subtitle:
-            'Ligue a sua conta para ver canais em direto, filmes e séries.',
+        label: tr('Bem-vindo'),
+        title: tr('A sua televisão, à sua maneira.'),
+        subtitle: tr(
+          'Ligue a sua conta para ver canais em direto, filmes e séries.',
+        ),
         actions: [
           FilledButton.icon(
             // Primeiro foco do comando da TV ao abrir a app.
             autofocus: true,
             onPressed: openXtream,
             icon: const Icon(Icons.link),
-            label: const Text('Ligar Xtream'),
+            label: Text(tr('Ligar Xtream')),
           ),
           OutlinedButton.icon(
             onPressed: playDemo,
             icon: const Icon(Icons.play_arrow),
-            label: const Text('Ver vídeo de demonstração'),
+            label: Text(tr('Ver vídeo de demonstração')),
           ),
         ],
       );
     }
     return HomeHero(
-      label: 'Continuar a ver',
+      label: tr('Continuar a ver'),
       title: last.title,
       program: heroProgram,
       actions: [
@@ -608,12 +643,12 @@ class _HomeScreenState extends State<HomeScreen> {
           focusNode: continueFocus,
           onPressed: continueWatching,
           icon: const Icon(Icons.play_arrow),
-          label: const Text('Ver agora'),
+          label: Text(tr('Ver agora')),
         ),
         OutlinedButton.icon(
           onPressed: () => openXtream(0),
           icon: const Icon(Icons.live_tv),
-          label: const Text('Todos os canais'),
+          label: Text(tr('Todos os canais')),
         ),
       ],
     );
@@ -623,7 +658,7 @@ class _HomeScreenState extends State<HomeScreen> {
     key: ValueKey('gerir-$id'),
     onPressed: onPressed,
     icon: const Icon(Icons.edit_outlined, size: 18),
-    label: const Text('Gerir'),
+    label: Text(tr('Gerir')),
   );
 
   /// Tirar canais dos vistos (privacidade).
@@ -631,7 +666,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final recents = channelLibrary.recents;
     await showHistoryDialog(
       context,
-      title: 'Vistos recentemente',
+      title: tr('Vistos recentemente'),
       items: [
         for (final r in recents.take(12))
           HistoryItem(title: r.title, icon: Icons.tv),
@@ -647,12 +682,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final items = vodInProgress.take(12).toList();
     await showHistoryDialog(
       context,
-      title: 'Continuar a ver',
+      title: tr('Continuar a ver'),
       items: [
         for (final w in items)
           HistoryItem(
             title: w.entry.title,
-            subtitle: 'Faltam ${formatPosition(w.duration - w.position)}',
+            subtitle: tr('Faltam {0}', [
+              formatPosition(w.duration - w.position),
+            ]),
             icon: Icons.movie_outlined,
           ),
       ],
@@ -668,8 +705,10 @@ class _HomeScreenState extends State<HomeScreen> {
       SnackBar(
         content: Text(
           privateMode
-              ? 'Modo anónimo ligado: nada fica no histórico até fechar a app.'
-              : 'Modo anónimo desligado.',
+              ? tr(
+                  'Modo anónimo ligado: nada fica no histórico até fechar a app.',
+                )
+              : tr('Modo anónimo desligado.'),
         ),
       ),
     );
@@ -679,33 +718,33 @@ class _HomeScreenState extends State<HomeScreen> {
     final recents = channelLibrary.recents;
     return [
       HomeGrid(
-        title: 'Explorar',
+        title: tr('Explorar'),
         children: [
           HomeTile(
             width: double.infinity,
-            title: 'TV em direto',
-            subtitle: 'Canais e guia',
+            title: tr('TV em direto'),
+            subtitle: tr('Canais e guia'),
             icon: Icons.live_tv,
             onPressed: () => openXtream(0),
           ),
           HomeTile(
             width: double.infinity,
-            title: 'Filmes',
-            subtitle: 'Por categoria',
+            title: tr('Filmes'),
+            subtitle: tr('Por categoria'),
             icon: Icons.movie_outlined,
             onPressed: () => openXtream(1),
           ),
           HomeTile(
             width: double.infinity,
-            title: 'Séries',
-            subtitle: 'Temporadas e episódios',
+            title: tr('Séries'),
+            subtitle: tr('Temporadas e episódios'),
             icon: Icons.video_library_outlined,
             onPressed: () => openXtream(2),
           ),
           HomeTile(
             width: double.infinity,
-            title: 'As minhas contas',
-            subtitle: 'Xtream guardadas',
+            title: tr('As minhas contas'),
+            subtitle: tr('Xtream guardadas'),
             icon: Icons.manage_accounts_outlined,
             accent: const Color(0xffff9800),
             onPressed: openXtream,
@@ -714,7 +753,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       if (recents.isNotEmpty)
         HomeRow(
-          title: 'Vistos recentemente',
+          title: tr('Vistos recentemente'),
           action: manageButton('vistos', manageRecents),
           children: [
             for (var i = 0; i < recents.length && i < 12; i++)
@@ -732,15 +771,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       if (vodInProgress.isNotEmpty)
         HomeRow(
-          title: 'Continuar a ver',
+          title: tr('Continuar a ver'),
           action: manageButton('continuar', manageProgress),
           children: [
             for (final item in vodInProgress.take(12))
               HomeTile(
                 width: 268,
                 title: item.entry.title,
-                subtitle:
-                    'Faltam ${formatPosition(item.duration - item.position)}',
+                subtitle: tr('Faltam {0}', [
+                  formatPosition(item.duration - item.position),
+                ]),
                 icon: Icons.movie_outlined,
                 progress: item.fraction,
                 onPressed: () => resumeVod(item),
@@ -769,7 +809,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, _) =>
             homeScroll.hasClients && homeScroll.offset > 600
             ? FloatingActionButton.small(
-                tooltip: 'Voltar ao topo',
+                tooltip: tr('Voltar ao topo'),
                 onPressed: () => homeScroll.animateTo(
                   0,
                   duration: const Duration(milliseconds: 400),
@@ -822,7 +862,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 28),
                               Text(
                                 key: m3uSection,
-                                'A sua lista M3U',
+                                tr('A sua lista M3U'),
                                 style: Theme.of(context).textTheme.titleLarge
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
@@ -831,18 +871,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                 onChanged: (value) => setState(
                                   () => query = value.trim().toLowerCase(),
                                 ),
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   prefixIcon: Icon(Icons.search),
-                                  hintText: 'Pesquisar canais',
+                                  hintText: tr('Pesquisar canais'),
                                   border: OutlineInputBorder(),
                                 ),
                               ),
                               const SizedBox(height: 8),
                               if (visible.isEmpty)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.all(24),
                                   child: Center(
-                                    child: Text('Nenhum canal encontrado.'),
+                                    child: Text(tr('Nenhum canal encontrado.')),
                                   ),
                                 ),
                             ],
@@ -1082,8 +1122,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final hh = end.hour.toString().padLeft(2, '0');
     final mm = end.minute.toString().padLeft(2, '0');
     return rec.state == DownloadState.running
-        ? 'A gravar até às $hh:$mm'
-        : 'Gravação marcada até às $hh:$mm';
+        ? tr('A gravar até às {0}:{1}', [hh, mm])
+        : tr('Gravação marcada até às {0}:{1}', [hh, mm]);
   }
 
   Future<void> toggleRecording() async {
@@ -1092,7 +1132,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (rec != null) {
       await downloads.stopRecording(rec.key);
       closeOptions();
-      notify('Gravação parada. Está em Transferências.');
+      notify(tr('Gravação parada. Está em Transferências.'));
       return;
     }
     final now = DateTime.now();
@@ -1101,14 +1141,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final choice = await showDialog<Object>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text('Gravar ${current.title}'),
+        title: Text(tr('Gravar {0}', [current.title])),
         children: [
           if (onAir != null)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, onAir),
               child: Text(
-                'Até ao fim de "${onAir.title}" '
-                '(${formatLocalTime(onAir.end)})',
+                tr('Até ao fim de "{0}" ({1})', [
+                  onAir.title,
+                  formatLocalTime(onAir.end),
+                ]),
               ),
             ),
           for (final minutes in const [30, 60, 120])
@@ -1137,9 +1179,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     notify(
       error ??
           (xtreamMaxConnections == 1
-              ? 'A gravar. A conta só permite 1 ligação: se a imagem parar, '
-                    'deixa a gravar e vê mais tarde.'
-              : 'A gravar. Fica em Transferências.'),
+              ? tr(
+                  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixa a gravar e vê mais tarde.',
+                )
+              : tr('A gravar. Fica em Transferências.')),
     );
   }
 
@@ -1221,7 +1264,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void notify(String text) => ScaffoldMessenger.maybeOf(
     context,
-  )?.showSnackBar(SnackBar(content: Text(text)));
+  )?.showSnackBar(SnackBar(content: Text(tr(text))));
 
   /// Carrega uma legenda externa (ficheiro, online ou traduzida) e mostra-a.
   Future<void> loadSubtitle(
@@ -1249,8 +1292,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => lastSubtitle = doc);
     notify(
       remember
-          ? 'Legenda "${doc.label}" carregada (${doc.cues.length} falas).'
-          : 'Legenda "${doc.label}" reposta.',
+          ? tr('Legenda "{0}" carregada ({1} falas).', [
+              doc.label,
+              doc.cues.length,
+            ])
+          : tr('Legenda "{0}" reposta.', [doc.label]),
     );
   }
 
@@ -1261,7 +1307,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } on FormatException catch (e) {
       notify(e.message);
     } catch (_) {
-      notify('Não foi possível abrir o ficheiro.');
+      notify(tr('Não foi possível abrir o ficheiro.'));
     }
   }
 
@@ -1419,7 +1465,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ? 'Qualidade reduzida (rede fraca)'
           : '$tier · rede fraca';
     }
-    return tier == null ? 'Melhor versão' : 'Melhor versão: $tier';
+    return tier == null ? 'Melhor versão' : tr('Melhor versão: {0}', [tier]);
   }
 
   /// Desceu de qualidade porque a rede não aguentou.
@@ -1795,8 +1841,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }),
       pipTitle: pipSupported ? 'Imagem sobre imagem' : 'Mini-leitor',
       pipHint: pipSupported
-          ? 'Também entra sozinho ao sair da app'
-          : 'Janela pequena sempre visível; duplo clique volta',
+          ? tr('Também entra sozinho ao sair da app')
+          : tr('Janela pequena sempre visível; duplo clique volta'),
       onSubtitle: (i) async {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
@@ -2031,7 +2077,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } on CastException catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'Não foi possível enviar para a TV.';
+      error = tr('Não foi possível enviar para a TV.');
     }
     if (!mounted || !identical(casting, target)) return;
     setState(() {
@@ -2081,8 +2127,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 const SizedBox(height: 16),
                 Text(
                   castBusy
-                      ? 'A enviar para ${target.name}…'
-                      : castError ?? 'A ver na TV: ${target.name}',
+                      ? tr('A enviar para {0}…', [target.name])
+                      : castError ?? tr('A ver na TV: {0}', [target.name]),
                   style: theme.textTheme.titleLarge,
                   textAlign: TextAlign.center,
                 ),
@@ -2090,14 +2136,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 Text(
                   castError == null
                       ? current.title
-                      : 'Confirma que a TV está ligada e na mesma rede.',
+                      : tr('Confirma que a TV está ligada e na mesma rede.'),
                   style: theme.textTheme.bodyLarge,
                   textAlign: TextAlign.center,
                 ),
                 if (widget.live && hasChannels && castError == null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Cima/baixo troca o canal na TV.',
+                    tr('Cima/baixo troca o canal na TV.'),
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -2115,19 +2161,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           key: const ValueKey('tv-tentar'),
                           onPressed: () => unawaited(sendToTv()),
                           icon: const Icon(Icons.refresh),
-                          label: const Text('Tentar outra vez'),
+                          label: Text(tr('Tentar outra vez')),
                         ),
                       FilledButton.tonalIcon(
                         key: const ValueKey('tv-ver-aqui'),
                         onPressed: () => unawaited(stopCast()),
                         icon: const Icon(Icons.devices),
-                        label: const Text('Ver aqui'),
+                        label: Text(tr('Ver aqui')),
                       ),
                       OutlinedButton.icon(
                         key: const ValueKey('tv-outra'),
                         onPressed: () => unawaited(startCast()),
                         icon: const Icon(Icons.cast),
-                        label: const Text('Outra TV'),
+                        label: Text(tr('Outra TV')),
                       ),
                     ],
                   ),
@@ -2399,8 +2445,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               child: IconButton(
                 key: const ValueKey('barra-transmitir'),
                 tooltip: casting == null
-                    ? 'Enviar para a TV'
-                    : 'A enviar para ${casting!.name}',
+                    ? tr('Enviar para a TV')
+                    : tr('A enviar para {0}', [casting!.name]),
                 color: casting == null ? null : const Color(0xffff9800),
                 icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
                 onPressed: () => unawaited(startCast()),
@@ -2409,7 +2455,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ExcludeFocus(
               child: IconButton(
                 key: const ValueKey('barra-opcoes'),
-                tooltip: 'Opções (áudio, legendas, qualidade…)',
+                tooltip: tr('Opções (áudio, legendas, qualidade…)'),
                 icon: const Icon(Icons.tune),
                 onPressed: openOptions,
               ),
@@ -2589,13 +2635,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
           ),
         if (onBackup && !failed)
-          const Positioned(
+          Positioned(
             right: 24,
             bottom: 32,
             child: IgnorePointer(
               child: Chip(
                 avatar: Icon(Icons.swap_horiz, size: 18),
-                label: Text('Fonte de reserva'),
+                label: Text(tr('Fonte de reserva')),
               ),
             ),
           ),
@@ -2632,12 +2678,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                     child: Text(
                       tierOf(playing.title) == null
-                          ? 'A rede não está a chegar para este canal. '
-                                'Liga por cabo ou Wi-Fi de 5 GHz.'
-                          : 'A rede não está a chegar para '
-                                '${tierOf(playing.title)!.label}. '
-                                'Liga por cabo, Wi-Fi de 5 GHz ou escolhe '
-                                'Poupar dados em Definições.',
+                          ? tr(
+                              'A rede não está a chegar para este canal. Liga por cabo ou Wi-Fi de 5 GHz.',
+                            )
+                          : tr(
+                              'A rede não está a chegar para {0}. Liga por cabo, Wi-Fi de 5 GHz ou escolhe Poupar dados em Definições.',
+                              [tierOf(playing.title)!.label],
+                            ),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -2653,7 +2700,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: IgnorePointer(
               child: Chip(
                 avatar: const Icon(Icons.history, size: 18),
-                label: Text('A continuar de ${formatPosition(resumedAt!)}'),
+                label: Text(
+                  tr('A continuar de {0}', [formatPosition(resumedAt!)]),
+                ),
               ),
             ),
           ),

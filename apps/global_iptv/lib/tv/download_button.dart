@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/downloads.dart';
+import '../l10n/strings.dart';
 
 /// Texto curto do estado de uma transferência.
 String downloadStatus(DownloadItem item) {
@@ -9,7 +10,8 @@ String downloadStatus(DownloadItem item) {
       ? ''
       : ' ${(item.fraction! * 100).round()}%';
   return switch (item.state) {
-    DownloadState.queued => item.isRecording ? 'Gravação agendada' : 'Na fila',
+    DownloadState.queued =>
+      item.isRecording ? 'Gravação agendada' : tr('Na fila'),
     DownloadState.running =>
       item.isRecording ? 'A gravar$pct' : 'A descarregar$pct',
     DownloadState.paused => 'Em pausa$pct',
@@ -52,7 +54,7 @@ class DownloadButton extends StatelessWidget {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              '"${request.entry.title}" adicionado às Transferências.',
+              tr('"{0}" adicionado às Transferências.', [request.entry.title]),
             ),
           ),
         );
@@ -99,7 +101,7 @@ class DownloadButton extends StatelessWidget {
         key: const ValueKey('detalhes-descarregar'),
         onPressed: () => _tap(context, item),
         icon: icon,
-        label: Text(label),
+        label: Text(tr(label)),
       );
     },
   );

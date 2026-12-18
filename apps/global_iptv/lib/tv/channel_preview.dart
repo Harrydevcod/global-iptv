@@ -9,6 +9,7 @@ import '../core/m3u.dart';
 import '../core/player_factory.dart';
 import 'epg_rows.dart';
 import 'poster_grid.dart';
+import '../l10n/strings.dart';
 
 /// Constrói o vídeo da pré-visualização (nos testes troca-se por um falso).
 typedef PreviewVideoBuilder = Widget Function(PlaylistEntry channel);
@@ -125,7 +126,7 @@ class ChannelPreview extends StatelessWidget {
               key: const ValueKey('previa-ecra-inteiro'),
               onPressed: onMaximize,
               icon: const Icon(Icons.fullscreen),
-              label: const Text('Ecrã inteiro'),
+              label: Text(tr('Ecrã inteiro')),
             ),
             ...actions,
             if (onClose != null)
@@ -133,16 +134,17 @@ class ChannelPreview extends StatelessWidget {
                 key: const ValueKey('previa-fechar'),
                 onPressed: onClose,
                 icon: const Icon(Icons.close),
-                label: const Text('Fechar'),
+                label: Text(tr('Fechar')),
               ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
           live
-              ? 'OK de novo no mesmo canal também abre em ecrã inteiro.'
-              : 'OK de novo no mesmo título continua em ecrã inteiro, '
-                    'no mesmo ponto.',
+              ? tr('OK de novo no mesmo canal também abre em ecrã inteiro.')
+              : tr(
+                  'OK de novo no mesmo título continua em ecrã inteiro, no mesmo ponto.',
+                ),
           style: const TextStyle(color: Color(0xffb6bfd3), fontSize: 13),
         ),
       ],
@@ -240,8 +242,8 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
         Center(
           child: Text(
             widget.live
-                ? 'Sem sinal neste canal.'
-                : 'Não foi possível abrir este vídeo.',
+                ? tr('Sem sinal neste canal.')
+                : tr('Não foi possível abrir este vídeo.'),
             style: const TextStyle(color: Colors.white70),
           ),
         )
@@ -286,7 +288,7 @@ class PreviewPlaceholder extends StatelessWidget {
               children: [
                 const Icon(Icons.smart_display_outlined, size: 48),
                 const SizedBox(height: 10),
-                Text(text),
+                Text(tr(text)),
               ],
             ),
           ),

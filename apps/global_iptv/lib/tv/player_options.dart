@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../subtitles/subtitle_file.dart';
+import '../l10n/strings.dart';
 
 /// Proporção da imagem escolhida pelo cliente (guardada por canal).
 enum AspectMode {
@@ -129,7 +130,7 @@ class PlayerOptionsPanel extends StatelessWidget {
           selected ? Icons.radio_button_checked : Icons.radio_button_off,
           size: 20,
         ),
-        title: Text(label),
+        title: Text(tr(label)),
         onTap: onTap,
       );
     }
@@ -137,7 +138,7 @@ class PlayerOptionsPanel extends StatelessWidget {
     Widget header(String text) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
-        text,
+        tr(text),
         style: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
@@ -148,7 +149,7 @@ class PlayerOptionsPanel extends StatelessWidget {
 
     Widget note(String text) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Text(text, style: const TextStyle(color: Colors.white60)),
+      child: Text(tr(text), style: const TextStyle(color: Colors.white60)),
     );
 
     final children = <Widget>[
@@ -166,21 +167,21 @@ class PlayerOptionsPanel extends StatelessWidget {
         ListTile(
           dense: true,
           leading: const Icon(Icons.file_open_outlined, size: 20),
-          title: const Text('Importar ficheiro (.srt, .vtt)'),
+          title: Text(tr('Importar ficheiro (.srt, .vtt)')),
           onTap: onImportSubtitle,
         ),
       if (onSearchSubtitle != null)
         ListTile(
           dense: true,
           leading: const Icon(Icons.travel_explore, size: 20),
-          title: const Text('Procurar legendas online'),
+          title: Text(tr('Procurar legendas online')),
           onTap: onSearchSubtitle,
         ),
       if (onTranslateSubtitle != null)
         ListTile(
           dense: true,
           leading: const Icon(Icons.translate, size: 20),
-          title: const Text('Traduzir para português'),
+          title: Text(tr('Traduzir para português')),
           onTap: onTranslateSubtitle,
         ),
       if (subtitleSelected >= 0 && onSubtitleDelay != null) ...[
@@ -205,12 +206,12 @@ class PlayerOptionsPanel extends StatelessWidget {
               if (subtitleDelay != 0)
                 TextButton(
                   onPressed: () => onSubtitleDelay!(0),
-                  child: const Text('Repor'),
+                  child: Text(tr('Repor')),
                 ),
             ],
           ),
         ),
-        note('− se a legenda vem atrasada, + se vem adiantada.'),
+        note(tr('− se a legenda vem atrasada, + se vem adiantada.')),
       ],
       header('Proporção'),
       for (final mode in AspectMode.values)
@@ -232,10 +233,8 @@ class PlayerOptionsPanel extends StatelessWidget {
           key: const ValueKey('opcao-ir-direto'),
           dense: true,
           leading: const Icon(Icons.fast_forward, size: 20),
-          title: const Text('Ir para o direto'),
-          subtitle: const Text(
-            'Tira o atraso acumulado (ex.: depois de parar)',
-          ),
+          title: Text(tr('Ir para o direto')),
+          subtitle: Text(tr('Tira o atraso acumulado (ex.: depois de parar)')),
           onTap: onGoLive,
         ),
       ],
@@ -253,8 +252,9 @@ class PlayerOptionsPanel extends StatelessWidget {
           title: Text(recordingLabel == null ? 'Gravar' : 'Parar a gravação'),
           subtitle: Text(
             recordingLabel ??
-                'Até ao fim do programa ou por um tempo; fica em '
-                    'Transferências',
+                tr(
+                  'Até ao fim do programa ou por um tempo; fica em Transferências',
+                ),
           ),
           onTap: onRecord,
         ),
@@ -265,12 +265,12 @@ class PlayerOptionsPanel extends StatelessWidget {
           dense: true,
           leading: const Icon(Icons.cast, size: 20),
           title: Text(
-            castingTo == null ? 'Enviar para a TV' : 'Enviar para outra TV',
+            castingTo == null ? 'Enviar para a TV' : tr('Enviar para outra TV'),
           ),
           subtitle: Text(
             castingTo == null
-                ? 'Smart TV, Chromecast ou espelhar o ecrã'
-                : 'A tocar em $castingTo',
+                ? tr('Smart TV, Chromecast ou espelhar o ecrã')
+                : tr('A tocar em {0}', [castingTo]),
           ),
           onTap: onCast,
         ),
@@ -279,17 +279,17 @@ class PlayerOptionsPanel extends StatelessWidget {
             key: const ValueKey('opcao-ver-aqui'),
             dense: true,
             leading: const Icon(Icons.devices, size: 20),
-            title: const Text('Voltar a ver aqui'),
+            title: Text(tr('Voltar a ver aqui')),
             onTap: onStopCast,
           ),
       ],
       if (onMultiView != null) ...[
-        header('Vários canais'),
+        header(tr('Vários canais')),
         ListTile(
           dense: true,
           leading: const Icon(Icons.grid_view, size: 20),
-          title: const Text('Multiview (2 ou 4 canais)'),
-          subtitle: const Text('Ex.: jogos à mesma hora'),
+          title: Text(tr('Multiview (2 ou 4 canais)')),
+          subtitle: Text(tr('Ex.: jogos à mesma hora')),
           onTap: onMultiView,
         ),
       ],
@@ -297,8 +297,8 @@ class PlayerOptionsPanel extends StatelessWidget {
         ListTile(
           dense: true,
           leading: const Icon(Icons.desktop_windows_outlined, size: 20),
-          title: const Text('Abrir noutro monitor'),
-          subtitle: const Text('Uma janela por canal, maximizada'),
+          title: Text(tr('Abrir noutro monitor')),
+          subtitle: Text(tr('Uma janela por canal, maximizada')),
           onTap: onOtherMonitor,
         ),
       if (onPictureInPicture != null) ...[
@@ -306,8 +306,8 @@ class PlayerOptionsPanel extends StatelessWidget {
         ListTile(
           dense: true,
           leading: const Icon(Icons.picture_in_picture_alt, size: 20),
-          title: Text(pipTitle),
-          subtitle: Text(pipHint),
+          title: Text(tr(pipTitle)),
+          subtitle: Text(tr(pipHint)),
           onTap: onPictureInPicture,
         ),
       ],
@@ -317,8 +317,8 @@ class PlayerOptionsPanel extends StatelessWidget {
           key: const ValueKey('opcao-estatisticas'),
           dense: true,
           leading: const Icon(Icons.query_stats, size: 20),
-          title: const Text('Estatísticas do vídeo'),
-          subtitle: const Text('Resolução, débito, reserva, imagens perdidas'),
+          title: Text(tr('Estatísticas do vídeo')),
+          subtitle: Text(tr('Resolução, débito, reserva, imagens perdidas')),
           onTap: onStats,
         ),
       ],

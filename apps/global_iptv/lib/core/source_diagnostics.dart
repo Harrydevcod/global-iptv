@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'xtream.dart';
+import '../l10n/strings.dart';
 
 /// Um passo do teste da fonte, com o tempo separado por fase.
 class DiagnosticStep {
@@ -84,7 +85,7 @@ Future<StreamProbeResult> probeStream(
     final headers = watch.elapsed;
     if (response.statusCode >= 400) {
       throw XtreamException(
-        'O servidor recusou o vídeo (código ${response.statusCode}).',
+        tr('O servidor recusou o vídeo (código {0}).', [response.statusCode]),
       );
     }
     Duration? first;
@@ -95,7 +96,7 @@ Future<StreamProbeResult> probeStream(
       if (bytes >= maxBytes || watch.elapsed - first > maxReading) break;
     }
     if (first == null) {
-      throw const XtreamException('O vídeo não enviou dados.');
+      throw XtreamException(tr('O vídeo não enviou dados.'));
     }
     return StreamProbeResult(
       headers: headers,
@@ -106,9 +107,9 @@ Future<StreamProbeResult> probeStream(
   } on XtreamException {
     rethrow;
   } on TimeoutException {
-    throw const XtreamException('O vídeo não respondeu a tempo.');
+    throw XtreamException(tr('O vídeo não respondeu a tempo.'));
   } catch (_) {
-    throw const XtreamException('Não foi possível abrir o vídeo.');
+    throw XtreamException(tr('Não foi possível abrir o vídeo.'));
   } finally {
     if (client == null) http.close(force: true);
   }
@@ -126,10 +127,10 @@ class SourceDiagnostics {
 
   void cancel() => _cancelled = true;
 
-  static const _names = {
-    XtreamKind.live: 'TV em direto',
-    XtreamKind.movie: 'Filmes',
-    XtreamKind.series: 'Séries',
+  static Map<XtreamKind, String> get _names => {
+    XtreamKind.live: tr('TV em direto'),
+    XtreamKind.movie: tr('Filmes'),
+    XtreamKind.series: tr('Séries'),
   };
 
   Future<T?> _step<T>(
@@ -152,7 +153,7 @@ class SourceDiagnostics {
       step.error = e.message;
       return null;
     } catch (_) {
-      step.error = 'Falhou.';
+      step.error = tr('Falhou.');
       return null;
     } finally {
       step.total = watch.elapsed;
@@ -181,21 +182,21 @@ class SourceDiagnostics {
   }
 
   Future<void> run(void Function() onChange) async {
-    final account = DiagnosticStep('Entrar na conta');
+    final account = DiagnosticStep(tr('Entrar na conta'));
     await _step<void>(account, client.authenticate, onChange);
     if (account.error != null) return;
     final samples = <XtreamKind, XtreamItem>{};
     for (final kind in XtreamKind.values) {
       final name = _names[kind]!;
       final categories = await _step<List<XtreamCategory>>(
-        DiagnosticStep('$name: categorias'),
+        DiagnosticStep(tr('{0}: categorias', [name])),
         () => client.categories(kind),
         onChange,
         count: (value) => value.length,
       );
       if (categories != null && categories.isNotEmpty) {
         final one = await _step<List<XtreamItem>>(
-          DiagnosticStep('$name: abrir uma categoria'),
+          DiagnosticStep(tr('{0}: abrir uma categoria', [name])),
           () => client.load(kind, categoryId: categories.first.id),
           onChange,
           count: (value) => value.length,
@@ -203,7 +204,7 @@ class SourceDiagnostics {
         if (one != null && one.isNotEmpty) samples[kind] = one.first;
       }
       final all = await _step<List<XtreamItem>>(
-        DiagnosticStep('$name: catálogo completo'),
+        DiagnosticStep(tr('{0}: catálogo completo', [name])),
         () => client.load(kind),
         onChange,
         count: (value) => value.length,
@@ -214,7 +215,7 @@ class SourceDiagnostics {
     final series = samples[XtreamKind.series];
     if (series != null) {
       final groups = await _step<Map<String, List<XtreamItem>>>(
-        DiagnosticStep('Séries: episódios de uma série'),
+        DiagnosticStep(tr('Séries: episódios de uma série')),
         () => client.episodes(series.id),
         onChange,
         count: (value) => value.values.fold<int>(0, (n, l) => n + l.length),
@@ -222,9 +223,9 @@ class SourceDiagnostics {
       final first = groups?.values.where((l) => l.isNotEmpty);
       episode = first == null || first.isEmpty ? null : first.first.first;
     }
-    await _video('Abrir um canal', samples[XtreamKind.live], onChange);
-    await _video('Abrir um filme', samples[XtreamKind.movie], onChange);
-    await _video('Abrir um episódio', episode, onChange);
+    await _video(tr('Abrir um canal'), samples[XtreamKind.live], onChange);
+    await _video(tr('Abrir um filme'), samples[XtreamKind.movie], onChange);
+    await _video(tr('Abrir um episódio'), episode, onChange);
   }
 }
 
@@ -256,22 +257,26 @@ List<String> diagnosticVerdict(List<DiagnosticStep> steps) {
         '${formatDuration(d)} de ${formatDuration(total)}';
     if (server >= transfer && server >= work) {
       notes.add(
-        'Catálogo: a maior parte da espera é o servidor a preparar a '
-        'resposta (${part(server)}). Não depende da app; guardar uma cópia '
-        'local evita esta espera nas visitas seguintes.',
+        tr(
+          'Catálogo: a maior parte da espera é o servidor a preparar a resposta ({0}). Não depende da app; guardar uma cópia local evita esta espera nas visitas seguintes.',
+          [part(server)],
+        ),
       );
     } else if (transfer >= work) {
       final seconds = transfer.inMicroseconds / 1e6;
       final rate = seconds > 0 ? bytes * 8 / seconds / 1e6 : 0;
       notes.add(
-        'Catálogo: a maior parte é a transferência (${part(transfer)}, '
-        '${formatBytes(bytes)}, cerca de ${rate.toStringAsFixed(1)} Mbit/s). '
-        'A ligação ou o servidor enviam devagar; a cópia local também ajuda.',
+        tr(
+          'Catálogo: a maior parte é a transferência ({0}, {1}, cerca de {2} Mbit/s). A ligação ou o servidor enviam devagar; a cópia local também ajuda.',
+          [part(transfer), formatBytes(bytes), rate.toStringAsFixed(1)],
+        ),
       );
     } else {
       notes.add(
-        'Catálogo: a maior parte é o tratamento dos dados neste aparelho '
-        '(${part(work)}). Isto melhora-se na própria app.',
+        tr(
+          'Catálogo: a maior parte é o tratamento dos dados neste aparelho ({0}). Isto melhora-se na própria app.',
+          [part(work)],
+        ),
       );
     }
   }
@@ -280,20 +285,24 @@ List<String> diagnosticVerdict(List<DiagnosticStep> steps) {
     final rate = step.mbps;
     if (step.server > const Duration(seconds: 3)) {
       notes.add(
-        '${step.label}: o primeiro bloco de vídeo demorou '
-        '${formatDuration(step.server)} (lento; o ideal é menos de 1,5 s).',
+        tr(
+          '{0}: o primeiro bloco de vídeo demorou {1} (lento; o ideal é menos de 1,5 s).',
+          [step.label, formatDuration(step.server)],
+        ),
       );
     }
     if (rate != null && rate < 4) {
       notes.add(
-        '${step.label}: débito de ${rate.toStringAsFixed(1)} Mbit/s, '
-        'curto para HD (pode haver pausas a carregar).',
+        tr(
+          '{0}: débito de {1} Mbit/s, curto para HD (pode haver pausas a carregar).',
+          [step.label, rate.toStringAsFixed(1)],
+        ),
       );
     }
   }
   final failed = steps.where((s) => s.error != null).length;
   if (failed > 0) notes.add('$failed passo(s) falharam; ver a lista.');
-  if (notes.isEmpty) notes.add('Sem demoras assinaláveis.');
+  if (notes.isEmpty) notes.add(tr('Sem demoras assinaláveis.'));
   return notes;
 }
 
@@ -306,7 +315,7 @@ String diagnosticReport(
 }) {
   final at = (when ?? DateTime.now()).toLocal();
   final buffer = StringBuffer()
-    ..writeln('GLOBAL IPTV - teste da fonte')
+    ..writeln(tr('GLOBAL IPTV - teste da fonte'))
     ..writeln('Data: ${at.toString().substring(0, 16)}')
     ..writeln('Aparelho: ${platform ?? Platform.operatingSystem}')
     ..writeln('Ligação: ${https ? 'HTTPS' : 'HTTP'}')

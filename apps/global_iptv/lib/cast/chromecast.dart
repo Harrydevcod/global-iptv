@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:multicast_dns/multicast_dns.dart';
 
 import 'cast_target.dart';
+import '../l10n/strings.dart';
 
 /// Enviar para Chromecast e TVs Android/Google TV (Chromecast integrado).
 /// Fala o protocolo Cast v2 diretamente (TLS na porta 8009) com a app
@@ -185,8 +186,8 @@ class ChromecastDevice extends CastTarget {
         timeout: const Duration(seconds: 5),
       );
     } catch (_) {
-      throw const CastException(
-        'O Chromecast não respondeu. Está ligado e na mesma rede?',
+      throw CastException(
+        tr('O Chromecast não respondeu. Está ligado e na mesma rede?'),
       );
     }
     _socket!.listen(
@@ -218,7 +219,7 @@ class ChromecastDevice extends CastTarget {
       .timeout(
         const Duration(seconds: 12),
         onTimeout: () =>
-            throw const CastException('O Chromecast não abriu o vídeo.'),
+            throw CastException(tr('O Chromecast não abriu o vídeo.')),
       );
 
   Future<void> _launch() async {
@@ -268,8 +269,10 @@ class ChromecastDevice extends CastTarget {
     }, to: _transport!);
     final result = await reply;
     if (result['type'] != 'MEDIA_STATUS') {
-      throw const CastException(
-        'O Chromecast não consegue tocar este vídeo (formato não suportado).',
+      throw CastException(
+        tr(
+          'O Chromecast não consegue tocar este vídeo (formato não suportado).',
+        ),
       );
     }
   }

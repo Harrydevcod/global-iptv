@@ -7,6 +7,7 @@ import 'channel_library.dart';
 import 'profile_scope.dart';
 import 'watch_progress.dart';
 import 'playback_prefs.dart';
+import '../l10n/strings.dart';
 
 /// Cores dos perfis (índice guardado).
 const profileColors = [
@@ -156,7 +157,7 @@ class ProfileStore {
   Future<Profile> add(String name, {int? color, bool kids = false}) async {
     await load();
     if (_profiles.length >= maxProfiles) {
-      throw StateError('Máximo de $maxProfiles perfis.');
+      throw StateError(tr('Máximo de {0} perfis.', [maxProfiles]));
     }
     final id =
         'p${DateTime.now().millisecondsSinceEpoch}${Random().nextInt(999)}';

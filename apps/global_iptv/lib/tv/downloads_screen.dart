@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../core/downloads.dart';
 import '../core/m3u.dart';
 import 'download_button.dart';
+import '../l10n/strings.dart';
 
 /// Abre o leitor com [entries] a começar em [index] (episódios seguidos).
 typedef PlayDownloads =
@@ -58,24 +59,25 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Apagar "${item.title}"?'),
+        title: Text(tr('Apagar "{0}"?', [item.title])),
         content: Text(
           item.state == DownloadState.done
-              ? 'O ficheiro é apagado deste aparelho.'
+              ? tr('O ficheiro é apagado deste aparelho.')
               : item.isRecording && item.state == DownloadState.queued
-              ? 'A gravação agendada é cancelada.'
-              : 'A transferência é cancelada e a parte já descarregada '
-                    'é apagada.',
+              ? tr('A gravação agendada é cancelada.')
+              : tr(
+                  'A transferência é cancelada e a parte já descarregada é apagada.',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar')),
           ),
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Apagar'),
+            child: Text(tr('Apagar')),
           ),
         ],
       ),
@@ -161,12 +163,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             )
           else if (item.state == DownloadState.paused || failed)
             IconButton(
-              tooltip: 'Retomar',
+              tooltip: tr('Retomar'),
               onPressed: () => m.resume(item.key),
               icon: const Icon(Icons.refresh),
             ),
           IconButton(
-            tooltip: 'Apagar',
+            tooltip: tr('Apagar'),
             onPressed: () => confirmRemove(item),
             icon: const Icon(Icons.delete_outline),
           ),
@@ -177,19 +179,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Transferências e gravações')),
+    appBar: AppBar(title: Text(tr('Transferências e gravações'))),
     body: ListenableBuilder(
       listenable: m,
       builder: (context, _) {
         final items = m.items;
         if (items.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
               padding: EdgeInsets.all(32),
               child: Text(
-                'Ainda não há nada aqui.\n\n'
-                'Em filmes e episódios, toca em "Descarregar" para ver sem '
-                'internet. No leitor de TV ou no guia, usa "Gravar".',
+                tr(
+                  'Ainda não há nada aqui.\n\nEm filmes e episódios, toca em "Descarregar" para ver sem internet. No leitor de TV ou no guia, usa "Gravar".',
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -212,7 +214,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         Widget header(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
           child: Text(
-            text,
+            tr(text),
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -224,10 +226,15 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Text(
-                '${formatBytes(m.usedBytes)} neste aparelho'
-                '${folder == null ? '' : ' · $folder'}'
-                '${m.suspended ? '\nEm pausa enquanto vês outro título '
-                          '(a conta só permite 1 ligação).' : ''}',
+                tr('{0} neste aparelho{1}{2}', [
+                  formatBytes(m.usedBytes),
+                  folder == null ? '' : ' · $folder',
+                  m.suspended
+                      ? tr(
+                          '\nEm pausa enquanto vês outro título (a conta só permite 1 ligação).',
+                        )
+                      : '',
+                ]),
                 style: const TextStyle(color: Color(0xffb6bfd3)),
               ),
             ),

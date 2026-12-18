@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import '../l10n/strings.dart';
 
 /// "Hash" do OpenSubtitles (o mesmo do VLsub do VLC): tamanho do ficheiro
 /// + soma dos números de 64 bits dos primeiros e últimos 64 KB. Identifica
@@ -47,7 +48,7 @@ Future<String?> osdbHashOfUrl(Uri url, {HttpClient? client}) async {
     final response = await request.close().timeout(const Duration(seconds: 15));
     if (response.statusCode != HttpStatus.partialContent) {
       await response.drain<void>().catchError((Object _) {});
-      throw const HttpException('sem Range');
+      throw HttpException(tr('sem Range'));
     }
     final total = int.tryParse(
       response.headers.value(HttpHeaders.contentRangeHeader)?.split('/').last ??

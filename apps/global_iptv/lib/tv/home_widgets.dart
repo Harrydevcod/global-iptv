@@ -7,6 +7,7 @@ import '../core/epg.dart';
 import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'tv_navigation.dart';
+import '../l10n/strings.dart';
 
 /// Margens seguras de TV (diretrizes Android TV: 48 dp nos lados, 27 dp em
 /// cima e em baixo), para nada ficar cortado pelo overscan.
@@ -197,7 +198,7 @@ class HomeGrid extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(left: 6),
           child: Text(
-            title,
+            tr(title),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
               color: const Color(0xffdfe4ee),
@@ -311,7 +312,7 @@ class HomeHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
+            tr(label).toUpperCase(),
             style: const TextStyle(
               color: Color(0xffff9800),
               letterSpacing: 1.4,
@@ -320,7 +321,7 @@ class HomeHero extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            title,
+            tr(title),
             maxLines: narrow ? 3 : 2,
             overflow: TextOverflow.ellipsis,
             style: (narrow ? textTheme.headlineMedium : textTheme.displaySmall)
@@ -339,8 +340,11 @@ class HomeHero extends StatelessWidget {
           if (p != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Agora: ${p.title} · ${formatLocalTime(p.start)}–'
-              '${formatLocalTime(p.end)}',
+              tr('Agora: {0} · {1}–{2}', [
+                p.title,
+                formatLocalTime(p.start),
+                formatLocalTime(p.end),
+              ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16),

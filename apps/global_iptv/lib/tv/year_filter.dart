@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 
 /// Intervalo de anos de lançamento ("2025", "2010–2019", "Antes de 1990").
 class YearRange {
@@ -18,7 +19,7 @@ class YearRange {
 }
 
 /// Marcador de "Todos os anos" no menu.
-const allYears = YearRange(0, 9999, 'Todos os anos');
+final allYears = YearRange(0, 9999, tr('Todos os anos'));
 
 /// Opções do filtro: os últimos 6 anos um a um, depois por décadas.
 List<YearRange> yearRanges([DateTime? now]) {
@@ -40,7 +41,7 @@ List<YearRange> yearRanges([DateTime? now]) {
   for (var d = top - top % 10; d >= 1990; d -= 10) {
     out.add(YearRange(d, d + 9, '$d–${d + 9}'));
   }
-  out.add(const YearRange(1900, 1989, 'Antes de 1990'));
+  out.add(YearRange(1900, 1989, tr('Antes de 1990')));
   return out;
 }
 
@@ -62,29 +63,33 @@ class YearFilterButton extends StatelessWidget {
     final current = value;
     return PopupMenuButton<YearRange?>(
       key: const ValueKey('filtro-ano'),
-      tooltip: 'Filtrar por ano de lançamento',
+      tooltip: tr('Filtrar por ano de lançamento'),
       initialValue: current,
       // Um valor nulo no menu conta como "cancelar": "Todos" usa um marcador.
       onSelected: (r) => onChanged(r == allYears ? null : r),
       itemBuilder: (_) => [
-        const PopupMenuItem<YearRange?>(
+        PopupMenuItem<YearRange?>(
           key: ValueKey('ano-todos'),
           value: allYears,
-          child: Text('Todos os anos'),
+          child: Text(tr('Todos os anos')),
         ),
         const PopupMenuDivider(),
         for (final r in yearRanges(now))
           PopupMenuItem<YearRange?>(
             key: ValueKey('ano-${r.label}'),
             value: r,
-            child: Text(r.label),
+            child: Text(tr(r.label)),
           ),
       ],
       child: IgnorePointer(
         child: OutlinedButton.icon(
           onPressed: () {},
           icon: const Icon(Icons.event, size: 18),
-          label: Text(current == null ? 'Ano: Todos' : 'Ano: ${current.label}'),
+          label: Text(
+            current == null
+                ? tr('Ano: Todos')
+                : tr('Ano: {0}', [tr(current.label)]),
+          ),
           style: current == null
               ? null
               : OutlinedButton.styleFrom(

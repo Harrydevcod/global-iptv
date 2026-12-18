@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 
 import 'subtitle_file.dart';
+import '../l10n/strings.dart';
 
 /// Abre o seletor de ficheiros e lê a legenda escolhida (.srt ou .vtt).
 /// Devolve null se o utilizador cancelar; lança [FormatException] se o
@@ -20,7 +21,7 @@ Future<SubtitleDocument?> pickSubtitleFile() async {
   if (file == null) return null;
   final bytes = await file.readAsBytes();
   if (bytes.length > 5 * 1024 * 1024) {
-    throw const FormatException('Ficheiro demasiado grande para legenda.');
+    throw FormatException(tr('Ficheiro demasiado grande para legenda.'));
   }
   return SubtitleDocument(
     cues: parseSubtitles(decodeSubtitleBytes(bytes)),

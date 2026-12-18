@@ -7,6 +7,7 @@ import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
 import 'subtitle_settings.dart';
 import 'subtitle_translate.dart';
+import '../l10n/strings.dart';
 
 /// Traduz a legenda para português com IA. Devolve a legenda traduzida, ou
 /// null se o utilizador fechar.
@@ -124,15 +125,16 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '"${widget.doc.label}" tem ${widget.doc.cues.length} falas. '
-          'A tradução usa uma IA gratuita com a sua chave, guardada só '
-          'neste aparelho.',
+          tr(
+            '"{0}" tem {1} falas. A tradução usa uma IA gratuita com a sua chave, guardada só neste aparelho.',
+            [widget.doc.label, widget.doc.cues.length],
+          ),
         ),
         const SizedBox(height: 12),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'pt-PT', label: Text('Português (PT)')),
-            ButtonSegment(value: 'pt-BR', label: Text('Português (BR)')),
+          segments: [
+            ButtonSegment(value: 'pt-PT', label: Text(tr('Português (PT)'))),
+            ButtonSegment(value: 'pt-BR', label: Text(tr('Português (BR)'))),
           ],
           selected: {target},
           onSelectionChanged: (s) => setState(() => target = s.first),
@@ -140,9 +142,9 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
         const SizedBox(height: 12),
         if (editingKey) ...[
           SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'gemini', label: Text('Gemini')),
-              ButtonSegment(value: 'groq', label: Text('Groq')),
+            segments: [
+              ButtonSegment(value: 'gemini', label: Text(tr('Gemini'))),
+              ButtonSegment(value: 'groq', label: Text(tr('Groq'))),
             ],
             selected: {engineId},
             onSelectionChanged: (s) => setState(() => engineId = s.first),
@@ -151,17 +153,17 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
           TextField(
             controller: keyField,
             decoration: InputDecoration(
-              labelText: 'Chave ${engine.name}',
+              labelText: tr('Chave {0}', [engine.name]),
               helperText: engine.keyHelp,
             ),
           ),
         ] else
           Row(
             children: [
-              Expanded(child: Text('Motor: ${engine.name}')),
+              Expanded(child: Text(tr('Motor: {0}', [engine.name]))),
               TextButton(
                 onPressed: () => setState(() => editingKey = true),
-                child: const Text('Mudar chave'),
+                child: Text(tr('Mudar chave')),
               ),
             ],
           ),
@@ -175,13 +177,13 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
           children: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
+              child: Text(tr('Fechar')),
             ),
             const SizedBox(width: 8),
             FilledButton.icon(
               onPressed: start,
               icon: const Icon(Icons.translate),
-              label: const Text('Traduzir'),
+              label: Text(tr('Traduzir')),
             ),
           ],
         ),
@@ -195,7 +197,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('A traduzir $done de $total falas…'),
+        Text(tr('A traduzir {0} de {1} falas…', [done, total])),
         const SizedBox(height: 12),
         LinearProgressIndicator(value: total == 0 ? null : done / total),
         const SizedBox(height: 16),
@@ -206,7 +208,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
               running?.cancel();
               Navigator.pop(context);
             },
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar')),
           ),
         ),
       ],
@@ -215,7 +217,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Traduzir legenda'),
+    title: Text(tr('Traduzir legenda')),
     content: SizedBox(
       width: 520,
       child: loading

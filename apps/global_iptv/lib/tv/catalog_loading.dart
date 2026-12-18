@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/source_diagnostics.dart' show formatBytes;
 import '../core/xtream.dart';
+import '../l10n/strings.dart';
 
 /// Indicador de carregamento do catálogo com os MB já recebidos, para as
 /// listas grandes não parecerem paradas.
@@ -26,8 +27,10 @@ class CatalogLoading extends StatelessWidget {
                   : Padding(
                       padding: const EdgeInsets.only(top: 16),
                       child: Text(
-                        'A receber o catálogo: ${formatBytes(bytes)}\n'
-                        'Fica guardado: na próxima visita abre logo.',
+                        tr(
+                          'A receber o catálogo: {0}\nFica guardado: na próxima visita abre logo.',
+                          [formatBytes(bytes)],
+                        ),
                         key: const ValueKey('catalogo-recebido'),
                         textAlign: TextAlign.center,
                       ),
@@ -47,8 +50,8 @@ String catalogUpdatedLabel(DateTime at, {DateTime? now}) {
   final sameDay =
       at.year == today.year && at.month == today.month && at.day == today.day;
   return sameDay
-      ? 'Atualizado às $time'
-      : 'Atualizado a ${two(at.day)}/${two(at.month)} às $time';
+      ? tr('Atualizado às {0}', [time])
+      : tr('Atualizado a {0}/{1} às {2}', [two(at.day), two(at.month), time]);
 }
 
 /// Erro de catálogo com o que fazer e "Tentar novamente" já com o foco
@@ -65,8 +68,7 @@ class CatalogErrorView extends StatelessWidget {
   final VoidCallback onRetry;
 
   static const defaultHint =
-      'Confirme a internet. Se continuar, o servidor do fornecedor pode estar '
-      'em baixo: tente de novo dentro de alguns minutos.';
+      ('Confirme a internet. Se continuar, o servidor do fornecedor pode estar em baixo: tente de novo dentro de alguns minutos.');
 
   @override
   Widget build(BuildContext context) => Center(
@@ -78,13 +80,13 @@ class CatalogErrorView extends StatelessWidget {
           const Icon(Icons.cloud_off, size: 40, color: Color(0xffff9800)),
           const SizedBox(height: 12),
           Text(
-            message,
+            tr(message),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            hint,
+            tr(hint),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall,
           ),
@@ -94,7 +96,7 @@ class CatalogErrorView extends StatelessWidget {
             autofocus: true,
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
-            label: const Text('Tentar novamente'),
+            label: Text(tr('Tentar novamente')),
           ),
         ],
       ),

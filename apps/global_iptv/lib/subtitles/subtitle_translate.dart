@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
+import '../l10n/strings.dart';
 
 /// Motor de tradução por IA (API compatível com OpenAI: Gemini ou Groq).
 class AiEngine {
@@ -23,7 +24,7 @@ class AiEngine {
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     ),
     model: 'gemini-2.5-flash',
-    keyHelp: 'Chave grátis em aistudio.google.com → Get API key.',
+    keyHelp: tr('Chave grátis em aistudio.google.com → Get API key.'),
   );
 
   static final groq = AiEngine(
@@ -31,7 +32,7 @@ class AiEngine {
     name: 'Groq',
     endpoint: Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
     model: 'openai/gpt-oss-20b',
-    keyHelp: 'Chave grátis em console.groq.com → API Keys.',
+    keyHelp: tr('Chave grátis em console.groq.com → API Keys.'),
   );
 
   static AiEngine byId(String id) => id == 'groq' ? groq : gemini;
@@ -84,11 +85,11 @@ class SubtitleTranslator {
       onProgress?.call(out.length, total);
     }
     if (_cancelled) {
-      throw const SubtitleProviderException('Tradução cancelada.');
+      throw SubtitleProviderException(tr('Tradução cancelada.'));
     }
     return SubtitleDocument(
       cues: [for (var i = 0; i < total; i++) doc.cues[i].withText(out[i])],
-      label: '${doc.label} (traduzida $targetCode)',
+      label: tr('{0} (traduzida {1})', [doc.label, targetCode]),
       language: targetCode.toLowerCase(),
     );
   }
@@ -134,7 +135,7 @@ class SubtitleTranslator {
       );
       if (reply.status == 401 || reply.status == 403) {
         throw SubtitleProviderException(
-          '${engine.name} recusou a chave. Confirme-a nas definições.',
+          tr('{0} recusou a chave. Confirme-a nas definições.', [engine.name]),
         );
       }
       if (reply.status == 429 || reply.status >= 500) {
@@ -153,7 +154,9 @@ class SubtitleTranslator {
       return parseTranslatedBatch(content, lines.length);
     }
     throw SubtitleProviderException(
-      '${engine.name} está ocupado (limite grátis). Tente daqui a pouco.',
+      tr('{0} está ocupado (limite grátis). Tente daqui a pouco.', [
+        engine.name,
+      ]),
     );
   }
 }

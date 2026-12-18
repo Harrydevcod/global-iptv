@@ -11,6 +11,7 @@ import '../core/player_factory.dart';
 import 'desktop_fullscreen.dart';
 import 'focus_visuals.dart';
 import 'mobile_fullscreen.dart';
+import '../l10n/strings.dart';
 
 /// Vídeo de um quadro do multiview (nos testes troca-se por um falso).
 typedef MultiViewVideoBuilder =
@@ -241,7 +242,7 @@ class MultiViewScreenState extends State<MultiViewScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            'Quadro ${focused + 1}:',
+            tr('Quadro {0}:', [focused + 1]),
             style: const TextStyle(color: Colors.white70),
           ),
           FilledButton.tonalIcon(
@@ -255,13 +256,13 @@ class MultiViewScreenState extends State<MultiViewScreen> {
                   ? null
                   : () => setState(() => audio = focused),
               icon: const Icon(Icons.volume_up),
-              label: const Text('Som deste'),
+              label: Text(tr('Som deste')),
             ),
             if (full != null)
               OutlinedButton.icon(
                 onPressed: () => full(index),
                 icon: const Icon(Icons.fullscreen),
-                label: const Text('Ecrã inteiro'),
+                label: Text(tr('Ecrã inteiro')),
               ),
             if (other != null)
               OutlinedButton.icon(
@@ -270,12 +271,12 @@ class MultiViewScreenState extends State<MultiViewScreen> {
                   other(index);
                 },
                 icon: const Icon(Icons.desktop_windows_outlined),
-                label: const Text('Noutro monitor'),
+                label: Text(tr('Noutro monitor')),
               ),
             OutlinedButton.icon(
               onPressed: () => remove(focused),
               icon: const Icon(Icons.close),
-              label: const Text('Fechar'),
+              label: Text(tr('Fechar')),
             ),
           ],
         ],
@@ -286,17 +287,17 @@ class MultiViewScreenState extends State<MultiViewScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Multiview'),
+      title: Text(tr('Multiview')),
       actions: [
         if (capacity >= 2)
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: SegmentedButton<int>(
               segments: [
-                const ButtonSegment(value: 2, label: Text('2 canais')),
+                ButtonSegment(value: 2, label: Text(tr('2 canais'))),
                 ButtonSegment(
                   value: 4,
-                  label: const Text('4 canais'),
+                  label: Text(tr('4 canais')),
                   enabled: capacity >= 3,
                 ),
               ],
@@ -313,11 +314,13 @@ class MultiViewScreenState extends State<MultiViewScreen> {
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
             child: Text(
               capacity == 1
-                  ? 'A sua conta só permite 1 ligação de cada vez, por isso '
-                        'só cabe 1 canal. Peça ao operador mais ligações para '
-                        'ver vários jogos ao mesmo tempo.'
-                  : 'A sua conta permite $capacity ligações: até $capacity '
-                        'canais ao mesmo tempo.',
+                  ? tr(
+                      'A sua conta só permite 1 ligação de cada vez, por isso só cabe 1 canal. Peça ao operador mais ligações para ver vários jogos ao mesmo tempo.',
+                    )
+                  : tr(
+                      'A sua conta permite {0} ligações: até {1} canais ao mesmo tempo.',
+                      [capacity, capacity],
+                    ),
               style: const TextStyle(color: Colors.white70),
             ),
           ),
@@ -392,12 +395,13 @@ class _MultiViewTileVideoState extends State<MultiViewTileVideo> {
 
   @override
   Widget build(BuildContext context) => failed
-      ? const Center(
+      ? Center(
           child: Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              'Sem sinal neste quadro. Se os outros funcionam, a conta pode '
-              'não permitir mais ligações.',
+              tr(
+                'Sem sinal neste quadro. Se os outros funcionam, a conta pode não permitir mais ligações.',
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -434,7 +438,7 @@ class _ChannelPickerDialogState extends State<ChannelPickerDialog> {
         if (q.isEmpty || widget.channels[i].title.toLowerCase().contains(q)) i,
     ];
     return AlertDialog(
-      title: const Text('Escolher canal'),
+      title: Text(tr('Escolher canal')),
       content: SizedBox(
         width: 420,
         height: 480,
@@ -442,16 +446,16 @@ class _ChannelPickerDialogState extends State<ChannelPickerDialog> {
           children: [
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Procurar canal',
+                hintText: tr('Procurar canal'),
               ),
               onChanged: (value) => setState(() => query = value),
             ),
             const SizedBox(height: 8),
             Expanded(
               child: matches.isEmpty
-                  ? const Center(child: Text('Nenhum canal encontrado.'))
+                  ? Center(child: Text(tr('Nenhum canal encontrado.')))
                   : ListView.builder(
                       itemCount: matches.length,
                       itemBuilder: (context, i) {
@@ -471,7 +475,7 @@ class _ChannelPickerDialogState extends State<ChannelPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(tr('Cancelar')),
         ),
       ],
     );

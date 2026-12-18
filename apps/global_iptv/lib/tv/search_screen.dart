@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/search.dart';
 import 'poster_grid.dart';
 import '../core/xtream.dart';
+import '../l10n/strings.dart';
 
 /// Pesquisa única: canais, filmes e séries numa só caixa.
 class SearchScreen extends StatefulWidget {
@@ -90,10 +91,10 @@ class _SearchScreenState extends State<SearchScreen> {
     return [
       for (final kind in XtreamKind.values)
         catalogs.containsKey(kind)
-            ? '${labels[kind]} ✓'
+            ? '${tr(labels[kind]!)} ✓'
             : failed.contains(kind)
-            ? '${labels[kind]} indisponível'
-            : '${labels[kind]} a carregar…',
+            ? tr('{0} indisponível', [tr(labels[kind]!)])
+            : tr('{0} a carregar…', [tr(labels[kind]!)]),
     ].join(' · ');
   }
 
@@ -112,8 +113,8 @@ class _SearchScreenState extends State<SearchScreen> {
               leading: Icon(icons[kind]),
               title: Text(
                 failed.contains(kind)
-                    ? '${labels[kind]}: indisponível'
-                    : '${labels[kind]}: a carregar…',
+                    ? tr('{0}: indisponível', [tr(labels[kind]!)])
+                    : tr('{0}: a carregar…', [tr(labels[kind]!)]),
               ),
             ),
           );
@@ -149,7 +150,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     final everythingLoaded = catalogs.length + failed.length == 3;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pesquisar')),
+      appBar: AppBar(title: Text(tr('Pesquisar'))),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -158,9 +159,9 @@ class _SearchScreenState extends State<SearchScreen> {
               autofocus: true,
               onChanged: onChanged,
               onSubmitted: submit,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Canal, filme ou série',
+                hintText: tr('Canal, filme ou série'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -182,15 +183,18 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(height: 12),
             Expanded(
               child: !searching
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'Escreva parte do nome. Os acentos não contam.\n'
-                        'Com o comando: OK no teclado salta para os resultados.',
+                        tr(
+                          'Escreva parte do nome. Os acentos não contam.\nCom o comando: OK no teclado salta para os resultados.',
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     )
                   : total == 0 && everythingLoaded
-                  ? Center(child: Text('Nada encontrado para "$query".'))
+                  ? Center(
+                      child: Text(tr('Nada encontrado para "{0}".', [query])),
+                    )
                   : ListView(children: children),
             ),
           ],

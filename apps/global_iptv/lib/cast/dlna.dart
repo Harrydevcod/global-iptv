@@ -6,6 +6,7 @@ import 'package:xml/xml.dart';
 
 import 'cast_target.dart';
 import 'dlna_relay.dart';
+import '../l10n/strings.dart';
 
 /// Enviar para a TV por DLNA/UPnP: Samsung, LG, Sony, Philips, Hisense e
 /// muitas boxes. A TV recebe o endereço do vídeo e vai buscá-lo sozinha
@@ -247,15 +248,17 @@ class DlnaRenderer extends CastTarget {
         // Só o código UPnP: o URL do vídeo tem credenciais, nunca o mostrar.
         final code = RegExp(r'<errorCode>(\d+)</errorCode>').firstMatch(body);
         throw CastException(
-          'A TV recusou o vídeo ($action, erro '
-          '${code?.group(1) ?? response.statusCode}).',
+          tr('A TV recusou o vídeo ({0}, erro {1}).', [
+            action,
+            code?.group(1) ?? response.statusCode,
+          ]),
         );
       }
     } on CastException {
       rethrow;
     } catch (_) {
-      throw const CastException(
-        'A TV não respondeu. Está ligada e na mesma rede?',
+      throw CastException(
+        tr('A TV não respondeu. Está ligada e na mesma rede?'),
       );
     } finally {
       http.close(force: true);
@@ -317,7 +320,7 @@ class DlnaRenderer extends CastTarget {
         if (e.message.contains('não respondeu')) rethrow;
       }
     }
-    throw last ?? const CastException('A TV recusou o vídeo.');
+    throw last ?? CastException(tr('A TV recusou o vídeo.'));
   }
 
   @override

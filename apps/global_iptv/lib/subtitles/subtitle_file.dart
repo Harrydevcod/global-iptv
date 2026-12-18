@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../l10n/strings.dart';
 
 /// Uma fala da legenda: quando aparece, quando sai e o texto.
 class SubtitleCue {
@@ -110,7 +111,7 @@ List<SubtitleCue> parseSubtitles(String raw) {
     cues.add(SubtitleCue(start, end, body));
   }
   if (cues.isEmpty) {
-    throw const FormatException('Ficheiro de legendas sem falas reconhecidas.');
+    throw FormatException(tr('Ficheiro de legendas sem falas reconhecidas.'));
   }
   cues.sort((a, b) => a.start.compareTo(b.start));
   return cues;
@@ -119,9 +120,9 @@ List<SubtitleCue> parseSubtitles(String raw) {
 /// Atraso da legenda escolhido no leitor, em passos de 0,1 s.
 String formatDelay(double seconds) {
   final rounded = (seconds * 10).round() / 10;
-  if (rounded == 0) return 'Sem atraso';
+  if (rounded == 0) return tr('Sem atraso');
   final abs = rounded.abs().toStringAsFixed(1).replaceAll('.', ',');
   return rounded > 0
-      ? 'Mostrada $abs s mais tarde'
-      : 'Mostrada $abs s mais cedo';
+      ? tr('Mostrada {0} s mais tarde', [abs])
+      : tr('Mostrada {0} s mais cedo', [abs]);
 }

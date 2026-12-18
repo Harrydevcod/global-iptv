@@ -9,6 +9,7 @@ import 'download_button.dart';
 import 'movie_browse.dart';
 import 'poster_grid.dart';
 import 'trailer_screen.dart';
+import '../l10n/strings.dart';
 
 /// Página do filme: imagem larga, cartaz, sinopse, elenco, duração, género,
 /// "Ver"/"Continuar", trailer e títulos parecidos.
@@ -158,7 +159,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                         if (context.mounted) widget.onPlay(context, item);
                       },
                       icon: const Icon(Icons.replay),
-                      label: const Text('Desde o início'),
+                      label: Text(tr('Desde o início')),
                     ),
                   if (widget.downloadOf?.call(item) case final request?)
                     DownloadButton(request: request),
@@ -166,7 +167,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     key: const ValueKey('detalhes-trailer'),
                     onPressed: () => trailer(trailerUrl),
                     icon: const Icon(Icons.smart_display_outlined),
-                    label: const Text('Trailer'),
+                    label: Text(tr('Trailer')),
                   ),
                 ],
               ),
@@ -232,7 +233,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     text,
                   if (widget.similar.isNotEmpty)
                     PosterRow(
-                      title: 'Mais parecidos',
+                      title: tr('Mais parecidos'),
                       items: widget.similar,
                       progressOf: widget.progressOf,
                       onOpen: (other) => Navigator.pushReplacement(

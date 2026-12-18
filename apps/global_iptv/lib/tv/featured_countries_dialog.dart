@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import '../core/category_info.dart';
 import '../core/featured_prefs.dart';
 import '../core/search.dart';
+import '../l10n/strings.dart';
 
 /// Texto curto da escolha atual ("Automático" ou "Portugal, Brasil").
 String featuredCountriesLabel(Set<String> codes) {
-  if (codes.isEmpty) return 'Automático (todos os países e línguas)';
+  if (codes.isEmpty) return tr('Automático (todos os países e línguas)');
   final names = [for (final c in codes) countryByCode(c)?.name ?? c]..sort();
   if (names.length <= 3) return names.join(', ');
   return '${names.take(3).join(', ')} e mais ${names.length - 3}';
@@ -55,34 +56,35 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
     ];
     String? lastRegion;
     return AlertDialog(
-      title: const Text('Filmes e séries: países e línguas'),
+      title: Text(tr('Filmes e séries: países e línguas')),
       content: SizedBox(
         width: 460,
         height: 460,
         child: Column(
           children: [
-            const Text(
-              'Filmes e Séries abrem com as categorias destes países '
-              '(ex.: |PT|, |BR|, EN). Sem escolha, mostra o catálogo todo.',
+            Text(
+              tr(
+                'Filmes e Séries abrem com as categorias destes países (ex.: |PT|, |BR|, EN). Sem escolha, mostra o catálogo todo.',
+              ),
             ),
             SwitchListTile(
               key: const ValueKey('paises-todo-conteudo'),
               contentPadding: EdgeInsets.zero,
               value: limit,
               onChanged: (v) => setState(() => limit = v),
-              title: const Text('Aplicar a todo o conteúdo'),
+              title: Text(tr('Aplicar a todo o conteúdo')),
               subtitle: Text(
                 limit
-                    ? 'Categorias, filas e destaques'
-                    : 'Só os destaques do topo',
+                    ? tr('Categorias, filas e destaques')
+                    : tr('Só os destaques do topo'),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('destaques-pesquisa'),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Procurar país ou língua',
+                hintText: tr('Procurar país ou língua'),
               ),
               onChanged: (v) => setState(() => query = v),
             ),
@@ -126,17 +128,17 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
           key: const ValueKey('destaques-automatico'),
           onPressed: () =>
               Navigator.pop(context, (codes: <String>{}, limitContent: limit)),
-          child: const Text('Automático'),
+          child: Text(tr('Automático')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(tr('Cancelar')),
         ),
         FilledButton(
           key: const ValueKey('destaques-guardar'),
           onPressed: () =>
               Navigator.pop(context, (codes: chosen, limitContent: limit)),
-          child: const Text('Guardar'),
+          child: Text(tr('Guardar')),
         ),
       ],
     );

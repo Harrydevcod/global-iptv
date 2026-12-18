@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.15.0 — 2026-12-18
+
+- App em **Português ou Inglês**. A língua escolhe-se no 1.º arranque (ou no
+  instalador do Windows) e muda-se em Definições > Idioma > Língua da
+  aplicação, sem reiniciar.
+- Títulos, descrições e géneros de filmes e séries na língua escolhida em
+  Definições > Idioma > Títulos e descrições (TMDB com a chave dos trailers;
+  sem ela, a descrição é traduzida pela IA das legendas).
+- Instalador do Windows pergunta a língua e passa-a à app (`language.txt`).
+
 ## 0.14.2 — 2026-12-18
 
 - Transferências e gravações passam a ficar em `Transferências\GLOBAL IPTV -

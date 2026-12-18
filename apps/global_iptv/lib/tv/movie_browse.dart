@@ -13,6 +13,7 @@ import 'catalog_loading.dart';
 import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'trailer_screen.dart';
+import '../l10n/strings.dart';
 
 /// Filmes ao estilo das plataformas de streaming: um destaque grande no
 /// topo e filas horizontais (continuar a ver, novidades, mais bem
@@ -166,7 +167,7 @@ Future<void> launchTrailer(
   final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
   if (!ok && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Não foi possível abrir o trailer.')),
+      SnackBar(content: Text(tr('Não foi possível abrir o trailer.'))),
     );
   }
 }
@@ -328,7 +329,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
         for (final i in all)
           if (mine(i)) i,
       ];
-      if (saved.isNotEmpty) out.add(_Row('A minha lista', saved));
+      if (saved.isNotEmpty) out.add(_Row(tr('A minha lista'), saved));
     }
     if (all.any((i) => i.added > 0)) {
       final recent = [...all]..sort((a, b) => b.added.compareTo(a.added));
@@ -337,7 +338,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
     final rated = all.where((i) => ratingOf(i) > 0).toList()
       ..sort((a, b) => ratingOf(b).compareTo(ratingOf(a)));
     if (rated.length >= 5) {
-      out.add(_Row('Mais bem avaliados', rated.take(20).toList()));
+      out.add(_Row(tr('Mais bem avaliados'), rated.take(20).toList()));
     }
     final byGroup = <String, List<XtreamItem>>{};
     for (final i in all) {
@@ -366,7 +367,7 @@ class _MovieBrowseState extends State<MovieBrowse> {
     if (all == null) {
       return widget.loading ?? const Center(child: CircularProgressIndicator());
     }
-    if (all.isEmpty) return Center(child: Text(widget.emptyText));
+    if (all.isEmpty) return Center(child: Text(tr(widget.emptyText)));
     final list = rows(scoped(all));
     final hero = featured;
     return CustomScrollView(
@@ -459,14 +460,14 @@ class FeaturedHero extends StatelessWidget {
           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
           onPressed: onPlay,
           icon: const Icon(Icons.play_arrow),
-          label: Text(playLabel),
+          label: Text(tr(playLabel)),
         ),
       ),
       if (onTrailer != null) ...[
         const SizedBox(width: 8),
         IconButton.outlined(
           key: const ValueKey('destaque-trailer'),
-          tooltip: 'Trailer',
+          tooltip: tr('Trailer'),
           onPressed: onTrailer,
           icon: const Icon(Icons.smart_display_outlined),
         ),
@@ -474,7 +475,7 @@ class FeaturedHero extends StatelessWidget {
       const SizedBox(width: 8),
       IconButton.outlined(
         key: const ValueKey('destaque-info'),
-        tooltip: 'Mais informações',
+        tooltip: tr('Mais informações'),
         onPressed: onDetails,
         icon: const Icon(Icons.info_outline),
       ),
@@ -482,7 +483,7 @@ class FeaturedHero extends StatelessWidget {
         const SizedBox(width: 8),
         IconButton.outlined(
           key: const ValueKey('destaque-seguinte'),
-          tooltip: 'Destaque seguinte',
+          tooltip: tr('Destaque seguinte'),
           onPressed: onNext,
           icon: const Icon(Icons.chevron_right),
         ),
@@ -564,8 +565,8 @@ class FeaturedHero extends StatelessWidget {
                     children: [
                       Text(
                         position == null
-                            ? label.toUpperCase()
-                            : '${label.toUpperCase()}  ·  '
+                            ? tr(label).toUpperCase()
+                            : '${tr(label).toUpperCase()}  ·  '
                                   '${position!.$1 + 1} / ${position!.$2}',
                         style: const TextStyle(
                           color: Color(0xffff9800),
@@ -619,31 +620,31 @@ class FeaturedHero extends StatelessWidget {
                               autofocus: autofocus,
                               onPressed: onPlay,
                               icon: const Icon(Icons.play_arrow),
-                              label: Text(playLabel),
+                              label: Text(tr(playLabel)),
                             ),
                             if (onTrailer != null)
                               OutlinedButton.icon(
                                 key: const ValueKey('destaque-trailer'),
                                 onPressed: onTrailer,
                                 icon: const Icon(Icons.smart_display_outlined),
-                                label: const Text('Trailer'),
+                                label: Text(tr('Trailer')),
                               ),
                             OutlinedButton.icon(
                               key: const ValueKey('destaque-info'),
                               onPressed: onDetails,
                               icon: const Icon(Icons.info_outline),
-                              label: const Text('Mais informações'),
+                              label: Text(tr('Mais informações')),
                             ),
                             if (position != null) ...[
                               IconButton(
                                 key: const ValueKey('destaque-anterior'),
-                                tooltip: 'Destaque anterior',
+                                tooltip: tr('Destaque anterior'),
                                 onPressed: onPrevious,
                                 icon: const Icon(Icons.chevron_left),
                               ),
                               IconButton(
                                 key: const ValueKey('destaque-seguinte'),
-                                tooltip: 'Destaque seguinte',
+                                tooltip: tr('Destaque seguinte'),
                                 onPressed: onNext,
                                 icon: const Icon(Icons.chevron_right),
                               ),
@@ -691,7 +692,7 @@ class PosterRow extends StatelessWidget {
     itemCount: items.length,
     trailing: onMore == null
         ? null
-        : TextButton(onPressed: onMore, child: const Text('Ver tudo ›')),
+        : TextButton(onPressed: onMore, child: Text(tr('Ver tudo ›'))),
     itemBuilder: (context, i) {
       final item = items[i];
       final done = progressOf?.call(item);

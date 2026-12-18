@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/stream_quality.dart';
+import '../l10n/strings.dart';
 
 /// Selo SD/HD/FHD/4K na lista de canais. [upgraded] = vai tocar uma
 /// versão melhor do que a do nome (Definições > Qualidade: Automática).
@@ -23,7 +24,7 @@ class QualityBadge extends StatelessWidget {
     final label = upgraded ? '${tier.label} ↑' : tier.label;
     return Tooltip(
       message: upgraded
-          ? 'Toca a versão ${tier.label} deste canal'
+          ? tr('Toca a versão {0} deste canal', [tier.label])
           : 'Qualidade ${tier.label}',
       child: Container(
         key: ValueKey('qualidade-${tier.label}'),
@@ -33,7 +34,7 @@ class QualityBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
-          label,
+          tr(label),
           style: TextStyle(
             color: color,
             fontSize: 11,

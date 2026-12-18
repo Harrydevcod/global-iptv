@@ -41,6 +41,7 @@ import 'tv/quality_badge.dart';
 import 'tv/trailer_screen.dart';
 import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
+import 'l10n/strings.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -134,7 +135,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
   int? tab;
   late int? pendingSection = widget.initialSection;
   String query = '';
-  String catalogName = 'Catálogo Xtream';
+  String catalogName = tr('Catálogo Xtream');
   List<List<XtreamItem>?> catalog = [null, null, null];
   List<List<XtreamCategory>> categories = [[], [], []];
   final sectionLoading = [false, false, false];
@@ -358,7 +359,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           storageUnavailable = true;
           showLogin = true;
           readingSources = false;
-          error = 'Não foi possível aceder ao armazenamento seguro.';
+          error = tr('Não foi possível aceder ao armazenamento seguro.');
         });
       }
     }
@@ -401,12 +402,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final (icon, color, state) = switch (connected) {
       null => (Icons.sync, const Color(0xffb6bfd3), 'A verificar a ligação…'),
       true => (Icons.check_circle, const Color(0xff4caf50), 'Ligada'),
-      false => (Icons.cloud_off, const Color(0xffff7043), 'Sem ligação'),
+      false => (Icons.cloud_off, const Color(0xffff7043), tr('Sem ligação')),
     };
     final details = [
       state,
       if (connected == true && connectionTime != null)
-        'resposta em ${formatDuration(connectionTime!)}',
+        tr('resposta em {0}', [formatDuration(connectionTime!)]),
       if (connected == true && account != null) ...account.describe(now),
     ];
     return Card(
@@ -422,7 +423,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Fonte ativa: $catalogName · ${active.base.host}',
+                    tr('Fonte ativa: {0} · {1}', [
+                      catalogName,
+                      active.base.host,
+                    ]),
                     maxLines: phone ? 2 : null,
                     overflow: phone ? TextOverflow.ellipsis : null,
                     style: TextStyle(
@@ -437,10 +441,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     Text(connectionError!),
                   ],
                   if (connected == true && account?.expiresSoon(now) == true)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 4),
                       child: Text(
-                        'A conta termina em breve: fale com o fornecedor para renovar.',
+                        tr(
+                          'A conta termina em breve: fale com o fornecedor para renovar.',
+                        ),
                         style: TextStyle(color: tvAccent),
                       ),
                     ),
@@ -451,7 +457,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             if (phone)
               IconButton(
                 key: const ValueKey('verificar-ligacao'),
-                tooltip: 'Verificar ligação',
+                tooltip: tr('Verificar ligação'),
                 onPressed: connected == null
                     ? null
                     : () => unawaited(checkConnection(active)),
@@ -464,7 +470,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ? null
                     : () => unawaited(checkConnection(active)),
                 icon: const Icon(Icons.network_check),
-                label: const Text('Verificar ligação'),
+                label: Text(tr('Verificar ligação')),
               ),
           ],
         ),
@@ -484,9 +490,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
       error = null;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Altere o que precisar e escreva a palavra-passe para guardar.',
+          tr('Altere o que precisar e escreva a palavra-passe para guardar.'),
         ),
       ),
     );
@@ -497,21 +503,22 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Remover "$name"?'),
-        content: const Text(
-          'Apaga deste dispositivo a conta guardada e a cópia local do '
-          'catálogo e do guia. Os favoritos e o histórico ficam.',
+        title: Text(tr('Remover "{0}"?', [name])),
+        content: Text(
+          tr(
+            'Apaga deste dispositivo a conta guardada e a cópia local do catálogo e do guia. Os favoritos e o histórico ficam.',
+          ),
         ),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
+            child: Text(tr('Cancelar')),
           ),
           FilledButton(
             key: const ValueKey('confirmar-remover'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Remover'),
+            child: Text(tr('Remover')),
           ),
         ],
       ),
@@ -526,9 +533,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Não foi possível alterar o armazenamento seguro. Tente de novo.',
+              tr(
+                'Não foi possível alterar o armazenamento seguro. Tente de novo.',
+              ),
             ),
           ),
         );
@@ -547,7 +556,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     });
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text('"$name" foi removida.')));
+    ).showSnackBar(SnackBar(content: Text(tr('"{0}" foi removida.', [name]))));
   }
 
   /// Para testes: onde ficam as cópias locais.
@@ -824,7 +833,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
       pending?.close();
       if (mounted) {
         setState(() {
-          error = 'Não foi possível guardar a fonte no armazenamento seguro.';
+          error = tr(
+            'Não foi possível guardar a fonte no armazenamento seguro.',
+          );
           loading = false;
         });
       }
@@ -867,7 +878,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         actions: [
           if (client != null)
             IconButton(
-              tooltip: 'Pesquisar canais, filmes e séries (Ctrl+F)',
+              tooltip: tr('Pesquisar canais, filmes e séries (Ctrl+F)'),
               icon: const Icon(Icons.search),
               onPressed: openSearch,
             ),
@@ -875,16 +886,16 @@ class _XtreamScreenState extends State<XtreamScreen> {
           if (mobileNav)
             PopupMenuButton<String>(
               key: const ValueKey('menu-telemovel'),
-              tooltip: 'Mais opções',
+              tooltip: tr('Mais opções'),
               onSelected: (value) {
                 if (value == 'conteudo') setState(() => tab = null);
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'conteudo',
                   child: ListTile(
                     leading: Icon(Icons.dashboard_outlined),
-                    title: Text('Escolher conteúdo'),
+                    title: Text(tr('Escolher conteúdo')),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -899,21 +910,21 @@ class _XtreamScreenState extends State<XtreamScreen> {
               selectedIndex: tab!,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
               onDestinationSelected: (i) => unawaited(openSection(i)),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
                   icon: Icon(Icons.live_tv_outlined),
                   selectedIcon: Icon(Icons.live_tv),
-                  label: 'TV',
+                  label: tr('TV'),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.movie_outlined),
                   selectedIcon: Icon(Icons.movie),
-                  label: 'Filmes',
+                  label: tr('Filmes'),
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.video_library_outlined),
                   selectedIcon: Icon(Icons.video_library),
-                  label: 'Séries',
+                  label: tr('Séries'),
                 ),
               ],
             )
@@ -937,22 +948,24 @@ class _XtreamScreenState extends State<XtreamScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Ligue o seu provedor',
+              Text(
+                tr('Ligue o seu provedor'),
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'A fonte será validada e guardada de forma segura neste dispositivo.',
+              Text(
+                tr(
+                  'A fonte será validada e guardada de forma segura neste dispositivo.',
+                ),
               ),
               const SizedBox(height: 24),
               TextField(
                 controller: sourceName,
                 enabled: !loading,
                 maxLength: 80,
-                decoration: const InputDecoration(
-                  labelText: 'Nome da fonte (opcional)',
-                  hintText: 'Ex.: Sala ou Provedor principal',
+                decoration: InputDecoration(
+                  labelText: tr('Nome da fonte (opcional)'),
+                  hintText: tr('Ex.: Sala ou Provedor principal'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -961,9 +974,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 controller: server,
                 enabled: !loading,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Servidor',
-                  hintText: 'https://servidor:porta',
+                decoration: InputDecoration(
+                  labelText: tr('Servidor'),
+                  hintText: tr('https://servidor:porta'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -973,8 +986,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 enabled: !loading,
                 autocorrect: false,
                 enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'Utilizador',
+                decoration: InputDecoration(
+                  labelText: tr('Utilizador'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -988,14 +1001,16 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 onSubmitted: (_) {
                   if (!loading) login();
                 },
-                decoration: const InputDecoration(
-                  labelText: 'Palavra-passe',
+                decoration: InputDecoration(
+                  labelText: tr('Palavra-passe'),
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.',
+              Text(
+                tr(
+                  'Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.',
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
@@ -1016,8 +1031,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
   Widget sourcesView() => ListView(
     padding: const EdgeInsets.all(24),
     children: [
-      const Text(
-        'As suas fontes',
+      Text(
+        tr('As suas fontes'),
         style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
       ),
       const SizedBox(height: 16),
@@ -1032,13 +1047,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
             children: [
               IconButton(
                 key: ValueKey('editar-fonte-$index'),
-                tooltip: 'Editar nome, servidor ou palavra-passe',
+                tooltip: tr('Editar nome, servidor ou palavra-passe'),
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => editSource(source),
               ),
               IconButton(
                 key: ValueKey('remover-fonte-$index'),
-                tooltip: 'Remover deste dispositivo',
+                tooltip: tr('Remover deste dispositivo'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => unawaited(removeSource(source)),
               ),
@@ -1053,7 +1068,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           error = null;
         }),
         icon: const Icon(Icons.add),
-        label: const Text('Adicionar fonte Xtream'),
+        label: Text(tr('Adicionar fonte Xtream')),
       ),
     ],
   );
@@ -1068,13 +1083,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
       const SizedBox(height: 12),
       sourceStatus(),
       const SizedBox(height: 16),
-      const Text('Escolha o conteúdo que pretende carregar.'),
+      Text(tr('Escolha o conteúdo que pretende carregar.')),
       const SizedBox(height: 20),
       Wrap(
         children: [
-          for (final (i, (icon, label, hint)) in const [
-            (Icons.live_tv, 'TV em direto', 'Canais e guia'),
-            (Icons.movie_outlined, 'Filmes', 'Capas por categoria'),
+          for (final (i, (icon, label, hint)) in [
+            (Icons.live_tv, tr('TV em direto'), 'Canais e guia'),
+            (Icons.movie_outlined, 'Filmes', tr('Capas por categoria')),
             (Icons.video_library_outlined, 'Séries', 'Temporadas e episódios'),
           ].indexed)
             HomeTile(
@@ -1098,7 +1113,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             showLogin = false;
           });
         },
-        child: const Text('Mudar de fonte'),
+        child: Text(tr('Mudar de fonte')),
       ),
     ],
   );
@@ -1193,14 +1208,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
       if (value != null && parental.hides(groupKey(value), name)) {
         final pin = await askPin(
           context,
-          message: 'Este grupo está bloqueado.',
+          message: tr('Este grupo está bloqueado.'),
         );
         if (!mounted) return;
         if (pin == null || !parental.unlock(pin)) {
           if (pin != null) {
             ScaffoldMessenger.of(
               context,
-            ).showSnackBar(const SnackBar(content: Text('PIN errado.')));
+            ).showSnackBar(SnackBar(content: Text(tr('PIN errado.'))));
           }
           // Repõe a escolha anterior no menu.
           setState(() => dropdownEpoch++);
@@ -1249,7 +1264,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       avatar: const Icon(Icons.language, size: 18),
       label: Text(
         showAllCountries
-            ? 'Todos os países'
+            ? tr('Todos os países')
             : featuredCountriesLabel(featuredPrefs.countries),
       ),
       selected: !showAllCountries,
@@ -1276,16 +1291,16 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     Widget viewToggle() => SegmentedButton<bool>(
       showSelectedIcon: false,
-      segments: const [
+      segments: [
         ButtonSegment(
           value: true,
           icon: Icon(Icons.grid_view),
-          label: Text('Mosaico'),
+          label: Text(tr('Mosaico')),
         ),
         ButtonSegment(
           value: false,
           icon: Icon(Icons.view_list),
-          label: Text('Lista'),
+          label: Text(tr('Lista')),
         ),
       ],
       selected: {catalogViewPrefs.mosaic},
@@ -1306,7 +1321,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             ? 'Pesquisar canais'
             : currentTab == 1
             ? 'Pesquisar filmes'
-            : 'Pesquisar séries',
+            : tr('Pesquisar séries'),
         filled: pill,
         fillColor: pill ? const Color(0xff1a2136) : null,
         contentPadding: pill ? const EdgeInsets.symmetric(vertical: 12) : null,
@@ -1406,7 +1421,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         groupHeader(
           key: 'tipo-${genre.name}',
           leading: Icon(genreIcon(genre), size: 20),
-          title: genre.label,
+          title: tr(genre.label),
           items: byGenre[genre]!,
           clean: false,
         ),
@@ -1421,8 +1436,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
             child: ListView(
               children: [
                 if (currentTab == 0)
-                  for (final (value, label, icon) in const [
-                    (0, 'Todos os canais', Icons.live_tv),
+                  for (final (value, label, icon) in [
+                    (0, tr('Todos os canais'), Icons.live_tv),
                     (1, 'Favoritos', Icons.star),
                     (2, 'Recentes', Icons.history),
                   ])
@@ -1440,7 +1455,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 if (currentTab == 0) const Divider(),
                 if (currentTab != 0)
                   sideItem(
-                    label: 'Todas as categorias',
+                    label: tr('Todas as categorias'),
                     icon: Icons.apps,
                     selected: categoryId == null,
                     onTap: () => unawaited(chooseCategory(null)),
@@ -1450,16 +1465,16 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: SegmentedButton<bool>(
                       showSelectedIcon: false,
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: false,
                           icon: Icon(Icons.public, size: 18),
-                          label: Text('Países'),
+                          label: Text(tr('Países')),
                         ),
                         ButtonSegment(
                           value: true,
                           icon: Icon(Icons.category_outlined, size: 18),
-                          label: Text('Tipos'),
+                          label: Text(tr('Tipos')),
                         ),
                       ],
                       selected: {showGenres},
@@ -1480,7 +1495,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           OutlinedButton.icon(
             onPressed: organizeGroups,
             icon: const Icon(Icons.tune),
-            label: const Text('Organizar grupos'),
+            label: Text(tr('Organizar grupos')),
           ),
         ],
       ),
@@ -1526,7 +1541,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Categorias',
+                              tr('Categorias'),
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
@@ -1538,7 +1553,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                               true,
                             )),
                             icon: const Icon(Icons.tune, size: 18),
-                            label: const Text('Organizar grupos'),
+                            label: Text(tr('Organizar grupos')),
                           ),
                         ],
                       ),
@@ -1558,7 +1573,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                                   avatar: value == null
                                       ? const Icon(Icons.public, size: 18)
                                       : null,
-                                  label: Text(value ?? 'Todos os países'),
+                                  label: Text(value ?? tr('Todos os países')),
                                   selected: sheetCountry == value,
                                   onSelected: (_) =>
                                       setSheet(() => sheetCountry = value),
@@ -1577,8 +1592,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                             leading: const Icon(Icons.apps),
                             title: Text(
                               sheetCountry == null
-                                  ? 'Todas as categorias'
-                                  : 'Tudo de $sheetCountry',
+                                  ? tr('Todas as categorias')
+                                  : tr('Tudo de {0}', [sheetCountry]),
                             ),
                             trailing: Text('${shown.length}'),
                             selected:
@@ -1709,7 +1724,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ChoiceChip(
                       showCheckmark: false,
                       avatar: Icon(icon, size: 18),
-                      label: Text(label),
+                      label: Text(tr(label)),
                       selected: liveView == value,
                       onSelected: (_) => setState(() => liveView = value),
                     ),
@@ -1718,7 +1733,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 gap(
                   ActionChip(
                     avatar: const Icon(Icons.calendar_view_week, size: 18),
-                    label: const Text('Guia de TV'),
+                    label: Text(tr('Guia de TV')),
                     onPressed: () => openGuide(visible),
                   ),
                 ),
@@ -1729,8 +1744,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 IconButton(
                   key: const ValueKey('vista-telemovel'),
                   tooltip: catalogViewPrefs.mosaic
-                      ? 'Ver em lista'
-                      : 'Ver em mosaico',
+                      ? tr('Ver em lista')
+                      : tr('Ver em mosaico'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     await catalogViewPrefs.setMosaic(!catalogViewPrefs.mosaic);
@@ -1749,16 +1764,20 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     final wide = MediaQuery.sizeOf(context).width >= 900 && groups.isNotEmpty;
     final selectedGroup = byId[categoryId];
-    final kindWord = currentTab == 0
-        ? 'canais'
-        : currentTab == 1
-        ? 'filmes'
-        : 'séries';
-    final kindOne = currentTab == 0
-        ? 'canal'
-        : currentTab == 1
-        ? 'filme'
-        : 'série';
+    final kindWord = tr(
+      currentTab == 0
+          ? 'canais'
+          : currentTab == 1
+          ? 'filmes'
+          : 'séries',
+    );
+    final kindOne = tr(
+      currentTab == 0
+          ? 'canal'
+          : currentTab == 1
+          ? 'filme'
+          : 'série',
+    );
     // Cabeçalho da área de conteúdo (ecrãs largos).
     Widget contentHeader() => Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1775,10 +1794,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       ? 'Recentes'
                       : selectedGroup?.name ??
                             (currentTab == 0
-                                ? 'Todos os canais'
+                                ? tr('Todos os canais')
                                 : currentTab == 1
-                                ? 'Todos os filmes'
-                                : 'Todas as séries'),
+                                ? tr('Todos os filmes')
+                                : tr('Todas as séries')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -1789,7 +1808,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   Text(
                     query.isEmpty
                         ? '${visible.length} ${visible.length == 1 ? kindOne : kindWord}'
-                        : '${visible.length} ${visible.length == 1 ? kindOne : kindWord} com "$query"',
+                        : tr('{0} {1} com "{2}"', [
+                            visible.length,
+                            visible.length == 1 ? kindOne : kindWord,
+                            query,
+                          ]),
                     style: const TextStyle(color: Color(0xffb6bfd3)),
                   ),
               ],
@@ -1799,7 +1822,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             FilledButton.tonalIcon(
               onPressed: () => openGuide(visible),
               icon: const Icon(Icons.grid_view),
-              label: const Text('Guia de TV'),
+              label: Text(tr('Guia de TV')),
             ),
           if (currentTab != 0 && featuredPrefs.filtersContent) countriesChip(),
           if (currentTab != 0) yearButton(),
@@ -1869,10 +1892,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
             children: [
               Flexible(
                 child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('TV em direto')),
-                    ButtonSegment(value: 1, label: Text('Filmes')),
-                    ButtonSegment(value: 2, label: Text('Séries')),
+                  segments: [
+                    ButtonSegment(value: 0, label: Text(tr('TV em direto'))),
+                    ButtonSegment(value: 1, label: Text(tr('Filmes'))),
+                    ButtonSegment(value: 2, label: Text(tr('Séries'))),
                   ],
                   selected: {currentTab},
                   onSelectionChanged: (value) => openSection(value.first),
@@ -1881,7 +1904,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
               const SizedBox(width: 12),
               TextButton(
                 onPressed: () => setState(() => tab = null),
-                child: const Text('Escolher conteúdo'),
+                child: Text(tr('Escolher conteúdo')),
               ),
               if (wide)
                 Flexible(child: refreshButton(currentTab))
@@ -1901,14 +1924,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: country,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'País',
+                  decoration: InputDecoration(
+                    labelText: tr('País'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem<String>(
+                    DropdownMenuItem<String>(
                       value: null,
-                      child: Text('Todos os países'),
+                      child: Text(tr('Todos os países')),
                     ),
                     for (final value in countries)
                       DropdownMenuItem(value: value, child: Text(value)),
@@ -1932,14 +1955,14 @@ class _XtreamScreenState extends State<XtreamScreen> {
                   ),
                   initialValue: categoryId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Categoria',
+                  decoration: InputDecoration(
+                    labelText: tr('Categoria'),
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem<String>(
+                    DropdownMenuItem<String>(
                       value: null,
-                      child: Text('Todas as categorias'),
+                      child: Text(tr('Todas as categorias')),
                     ),
                     for (final group in filteredGroups)
                       DropdownMenuItem(
@@ -1960,7 +1983,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
               OutlinedButton.icon(
                 onPressed: organizeGroups,
                 icon: const Icon(Icons.tune),
-                label: const Text('Organizar grupos'),
+                label: Text(tr('Organizar grupos')),
               ),
             ],
           ),
@@ -1972,20 +1995,20 @@ class _XtreamScreenState extends State<XtreamScreen> {
           Wrap(
             spacing: 10,
             children: [
-              for (final (value, label) in const [
-                (0, 'Todos os canais'),
+              for (final (value, label) in [
+                (0, tr('Todos os canais')),
                 (1, '★ Favoritos'),
                 (2, 'Recentes'),
               ])
                 ChoiceChip(
-                  label: Text(label),
+                  label: Text(tr(label)),
                   selected: liveView == value,
                   onSelected: (_) => setState(() => liveView = value),
                 ),
               if (visible.isNotEmpty)
                 ActionChip(
                   avatar: const Icon(Icons.grid_view, size: 18),
-                  label: const Text('Guia de TV'),
+                  label: Text(tr('Guia de TV')),
                   onPressed: () => openGuide(visible),
                 ),
             ],
@@ -2015,10 +2038,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       'browse-${client!.accountKey}-$activeProfileId-$currentTab-$browseEpoch-$myCountries-${featuredPrefs.countries.join()}',
                     ),
                     items: browseItems(client!, XtreamKind.values[currentTab]),
-                    emptyText: currentTab == 2 ? 'Sem séries.' : 'Sem filmes.',
+                    emptyText: currentTab == 2
+                        ? tr('Sem séries.')
+                        : tr('Sem filmes.'),
                     errorText: currentTab == 2
-                        ? 'Não foi possível carregar as séries.'
-                        : 'Não foi possível carregar os filmes.',
+                        ? tr('Não foi possível carregar as séries.')
+                        : tr('Não foi possível carregar os filmes.'),
                     playLabel: currentTab == 2 ? 'Episódios' : 'Ver',
                     onRetry: () => setState(() {
                       browseEpoch++;
@@ -2055,8 +2080,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        const Text(
-                          'Escolha uma categoria para carregar os conteúdos.',
+                        Text(
+                          tr(
+                            'Escolha uma categoria para carregar os conteúdos.',
+                          ),
                           textAlign: TextAlign.center,
                         ),
                         if (phone) ...[
@@ -2064,7 +2091,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           FilledButton.tonalIcon(
                             onPressed: showCategorySheet,
                             icon: const Icon(Icons.category_outlined),
-                            label: const Text('Ver categorias'),
+                            label: Text(tr('Ver categorias')),
                           ),
                         ],
                       ],
@@ -2074,10 +2101,12 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 ? Center(
                     child: Text(
                       currentTab == 0 && liveView == 1
-                          ? 'Ainda não tem favoritos. Use ☆ ao lado de um canal.'
+                          ? tr(
+                              'Ainda não tem favoritos. Use ☆ ao lado de um canal.',
+                            )
                           : currentTab == 0 && liveView == 2
-                          ? 'Ainda não viu nenhum canal.'
-                          : 'Não há conteúdos para mostrar.',
+                          ? tr('Ainda não viu nenhum canal.')
+                          : tr('Não há conteúdos para mostrar.'),
                     ),
                   )
                 : currentTab != 0 && catalogViewPrefs.mosaic
@@ -2261,8 +2290,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
         SnackBar(
           content: Text(
             added
-                ? '«${item.name}» está na sua lista.'
-                : '«${item.name}» saiu da sua lista.',
+                ? tr('«{0}» está na sua lista.', [item.name])
+                : tr('«{0}» saiu da sua lista.', [item.name]),
           ),
         ),
       );
@@ -2290,13 +2319,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
       key: const ValueKey('previa-trailer'),
       onPressed: () => unawaited(openTrailerOf(item)),
       icon: const Icon(Icons.smart_display_outlined),
-      label: const Text('Trailer'),
+      label: Text(tr('Trailer')),
     ),
     OutlinedButton.icon(
       key: const ValueKey('previa-info'),
       onPressed: () => unawaited(openDetails(item)),
       icon: const Icon(Icons.info_outline),
-      label: const Text('Informações'),
+      label: Text(tr('Informações')),
     ),
   ];
 
@@ -2421,10 +2450,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
     ].take(5).toList();
     if (items.isEmpty) return const [];
     return [
-      const Padding(
+      Padding(
         padding: EdgeInsets.fromLTRB(16, 24, 16, 4),
         child: Text(
-          'Continuar a ver',
+          tr('Continuar a ver'),
           style: TextStyle(
             fontWeight: FontWeight.w700,
             color: Color(0xffff9800),
@@ -2539,8 +2568,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
     ];
     if (channels.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Este fornecedor não envia guia para estes canais.'),
+        SnackBar(
+          content: Text(
+            tr('Este fornecedor não envia guia para estes canais.'),
+          ),
         ),
       );
       return;
@@ -2784,13 +2815,13 @@ class EpisodesScreen extends StatelessWidget {
             return CatalogErrorView(
               message: error is XtreamException
                   ? error.message
-                  : 'Não foi possível carregar os episódios.',
+                  : tr('Não foi possível carregar os episódios.'),
               onRetry: () => retry(() {}),
             );
           }
           final groups = snapshot.data ?? {};
           if (groups.isEmpty) {
-            return const Center(child: Text('Não há episódios disponíveis.'));
+            return Center(child: Text(tr('Não há episódios disponíveis.')));
           }
           return _SeasonsView(screen: this, groups: groups);
         },
@@ -2870,8 +2901,8 @@ class _SeasonsViewState extends State<_SeasonsView> {
       SnackBar(
         content: Text(
           added == 0
-              ? '$what já está nas Transferências.'
-              : '$added episódios adicionados às Transferências.',
+              ? tr('{0} já está nas Transferências.', [what])
+              : tr('{0} episódios adicionados às Transferências.', [added]),
         ),
       ),
     );
@@ -2943,9 +2974,11 @@ class _SeasonsViewState extends State<_SeasonsView> {
         ),
         const SizedBox(height: 12),
         Text(
-          '${seasons.length} '
-          '${seasons.length == 1 ? 'temporada' : 'temporadas'} · '
-          '${ordered.length} episódios',
+          tr('{0} {1} · {2} episódios', [
+            seasons.length,
+            seasons.length == 1 ? 'temporada' : 'temporadas',
+            ordered.length,
+          ]),
           style: const TextStyle(color: Color(0xffb6bfd3)),
         ),
         if (!widget.screen.sensitive) ...[
@@ -2955,7 +2988,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
             onPressed: () =>
                 downloadAll(episodes, ordered, 'A temporada $season'),
             icon: const Icon(Icons.download_outlined),
-            label: Text('Descarregar temporada $season'),
+            label: Text(tr('Descarregar temporada {0}', [season])),
           ),
           if (seasons.length > 1) ...[
             const SizedBox(height: 8),
@@ -2963,7 +2996,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
               key: const ValueKey('descarregar-serie'),
               onPressed: () => downloadAll(ordered, ordered, 'A série'),
               icon: const Icon(Icons.download_for_offline_outlined),
-              label: const Text('Descarregar série inteira'),
+              label: Text(tr('Descarregar série inteira')),
             ),
           ],
         ],
@@ -2978,7 +3011,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
           children: [
             for (final s in seasons)
               ChoiceChip(
-                label: Text('Temporada $s'),
+                label: Text(tr('Temporada {0}', [s])),
                 selected: s == season,
                 onSelected: (_) => setState(() => season = s),
               ),

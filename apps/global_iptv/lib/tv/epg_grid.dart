@@ -11,6 +11,7 @@ import '../core/downloads.dart';
 import '../core/reminders.dart';
 import 'poster_grid.dart';
 import '../core/xmltv.dart';
+import '../l10n/strings.dart';
 
 /// O programa [program] de [channel] pode ser visto de novo (arquivo)?
 typedef ReplayCheck = bool Function(GuideChannel channel, EpgProgram program);
@@ -145,7 +146,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         })
         .catchError((Object _) {
           if (mounted) {
-            setState(() => error = 'Não foi possível carregar o guia.');
+            setState(() => error = tr('Não foi possível carregar o guia.'));
           }
         });
   }
@@ -218,14 +219,14 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                       autofocus: true,
                       onPressed: () => Navigator.pop(context, 'play'),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('Ver agora'),
+                      label: Text(tr('Ver agora')),
                     ),
                   if (replay)
                     FilledButton.icon(
                       autofocus: true,
                       onPressed: () => Navigator.pop(context, 'replay'),
                       icon: const Icon(Icons.replay),
-                      label: const Text('Ver de novo'),
+                      label: Text(tr('Ver de novo')),
                     ),
                   if (future)
                     FilledButton.icon(
@@ -252,24 +253,26 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                       ),
                       label: Text(
                         recording == null
-                            ? (onAir ? 'Gravar até ao fim' : 'Agendar gravação')
+                            ? (onAir
+                                  ? tr('Gravar até ao fim')
+                                  : tr('Agendar gravação'))
                             : (recording.state == DownloadState.running
                                   ? 'Parar a gravação'
-                                  : 'Cancelar gravação'),
+                                  : tr('Cancelar gravação')),
                       ),
                     ),
                   OutlinedButton(
                     autofocus: !onAir && !replay && !future,
                     onPressed: () => Navigator.pop(context, 'earlier'),
-                    child: const Text('Guia −1 h'),
+                    child: Text(tr('Guia −1 h')),
                   ),
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context, 'later'),
-                    child: const Text('Guia +1 h'),
+                    child: Text(tr('Guia +1 h')),
                   ),
                   Text(
                     shift == 0
-                        ? 'Hora do guia sem acerto'
+                        ? tr('Hora do guia sem acerto')
                         : 'Acerto atual: ${shift > 0 ? '+' : ''}'
                               '${shift ~/ 60} h',
                     style: const TextStyle(color: Colors.white60),
@@ -291,7 +294,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         SnackBar(
           content: Text(
             on
-                ? 'Aviso quando começar (com a app aberta).'
+                ? tr('Aviso quando começar (com a app aberta).')
                 : 'Lembrete cancelado.',
           ),
         ),
@@ -303,8 +306,8 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         final running = recording.state == DownloadState.running;
         await downloads.stopRecording(recording.key);
         message = running
-            ? 'Gravação parada. Está em Transferências.'
-            : 'Gravação cancelada.';
+            ? tr('Gravação parada. Está em Transferências.')
+            : tr('Gravação cancelada.');
       } else {
         // Margem: começa 1 min antes e acaba 3 min depois (atrasos).
         final now = _now();
@@ -320,15 +323,16 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         message =
             error ??
             (onAir
-                ? 'A gravar "${program.title}" até ao fim.'
-                : 'Gravação agendada para as '
-                      '${formatLocalTime(program.start)} (a app tem de '
-                      'estar aberta).');
+                ? tr('A gravar "{0}" até ao fim.', [program.title])
+                : tr(
+                    'Gravação agendada para as {0} (a app tem de estar aberta).',
+                    [formatLocalTime(program.start)],
+                  ));
       }
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showSnackBar(SnackBar(content: Text(tr(message))));
       setState(() {});
     } else if (action == 'replay') {
       widget.onReplay?.call(context, channel, program);
@@ -457,20 +461,20 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Guia de TV'),
+        title: Text(tr('Guia de TV')),
         actions: [
           IconButton(
-            tooltip: 'Mais cedo',
+            tooltip: tr('Mais cedo'),
             onPressed: canGoBack ? () => shiftWindow(-1) : null,
             icon: const Icon(Icons.chevron_left),
           ),
           IconButton(
-            tooltip: 'Mais tarde',
+            tooltip: tr('Mais tarde'),
             onPressed: canGoForward ? () => shiftWindow(1) : null,
             icon: const Icon(Icons.chevron_right),
           ),
           IconButton(
-            tooltip: 'Atualizar guia',
+            tooltip: tr('Atualizar guia'),
             onPressed: () => fetch(refresh: true),
             icon: const Icon(Icons.refresh),
           ),
@@ -486,7 +490,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                   FilledButton(
                     autofocus: true,
                     onPressed: fetch,
-                    child: const Text('Tentar outra vez'),
+                    child: Text(tr('Tentar outra vez')),
                   ),
                 ],
               ),

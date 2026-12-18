@@ -36,6 +36,9 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+; Pergunta a lingua no inicio; a app usa a mesma (language.txt).
+ShowLanguageDialog=yes
+UsePreviousLanguage=no
 
 [Languages]
 Name: "pt"; MessagesFile: "compiler:Languages\Portuguese.isl"
@@ -55,3 +58,15 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+Type: files; Name: "{app}\language.txt"
+
+[Code]
+// Guarda a lingua escolhida no instalador ("pt" ou "en") ao lado do .exe:
+// a app le-a no arranque e usa-a como lingua da interface.
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    SaveStringToFile(ExpandConstant('{app}\language.txt'), ActiveLanguage, False);
+end;

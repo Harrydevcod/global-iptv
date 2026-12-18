@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
+import '../l10n/strings.dart';
 
 /// PC: a janela da app passa a um mini-leitor sempre visível no canto
 /// inferior direito (para ver TV enquanto se trabalha). É o equivalente
@@ -93,7 +94,7 @@ class MiniPlayerFrame extends StatelessWidget {
               right: 4,
               top: 4,
               child: IconButton.filledTonal(
-                tooltip: 'Voltar ao tamanho normal',
+                tooltip: tr('Voltar ao tamanho normal'),
                 iconSize: 18,
                 onPressed: onRestore,
                 icon: const Icon(Icons.open_in_full),

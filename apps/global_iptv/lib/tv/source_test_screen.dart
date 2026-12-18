@@ -8,6 +8,7 @@ import '../core/source_diagnostics.dart';
 import '../core/source_store.dart';
 import '../core/xtream.dart';
 import 'home_widgets.dart';
+import '../l10n/strings.dart';
 
 /// "Testar a fonte": mede conta, catálogos e arranque do vídeo e diz se a
 /// demora vem do servidor, da transferência ou do tratamento na app.
@@ -50,7 +51,7 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
       if (mounted) {
         setState(() {
           sources = const [];
-          loadError = 'Não foi possível ler as contas guardadas.';
+          loadError = tr('Não foi possível ler as contas guardadas.');
         });
       }
     }
@@ -115,7 +116,7 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Relatório copiado (sem dados da conta).')),
+      SnackBar(content: Text(tr('Relatório copiado (sem dados da conta).'))),
     );
   }
 
@@ -134,23 +135,23 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
     final details =
         step.error ??
         (!step.done
-            ? 'A medir...'
+            ? tr('A medir...')
             : step.video
             ? [
-                '1.º bloco de vídeo ${formatDuration(step.server)}',
+                tr('1.º bloco de vídeo {0}', [formatDuration(step.server)]),
                 if (step.mbps != null)
                   '${step.mbps!.toStringAsFixed(1)} Mbit/s',
               ].join(' · ')
             : [
-                'servidor ${formatDuration(step.server)}',
-                'transferência ${formatDuration(step.transfer)}',
-                'tratamento ${formatDuration(step.processing)}',
+                tr('servidor {0}', [formatDuration(step.server)]),
+                tr('transferência {0}', [formatDuration(step.transfer)]),
+                tr('tratamento {0}', [formatDuration(step.processing)]),
                 if (step.bytes > 0) formatBytes(step.bytes),
-                if (step.count != null) '${step.count} itens',
+                if (step.count != null) tr('{0} itens', [step.count]),
               ].join(' · '));
     return ListTile(
       leading: icon,
-      title: Text(step.label),
+      title: Text(tr(step.label)),
       subtitle: Text(details),
       trailing: step.done ? Text(formatDuration(step.total)) : null,
     );
@@ -161,7 +162,7 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
     final list = sources;
     final run = diagnostics;
     return Scaffold(
-      appBar: AppBar(title: const Text('Testar a fonte')),
+      appBar: AppBar(title: Text(tr('Testar a fonte'))),
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : Center(
@@ -170,22 +171,20 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
                 child: ListView(
                   padding: homeSafePadding,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Text(
-                        'Percorre a conta como um utilizador: categorias, uma '
-                        'categoria, catálogo completo e abertura de um canal, '
-                        'um filme e um episódio. Mostra se a demora vem do '
-                        'servidor, da transferência ou do tratamento na app. '
-                        'Pare qualquer vídeo antes (algumas contas só aceitam '
-                        'uma ligação).',
+                        tr(
+                          'Percorre a conta como um utilizador: categorias, uma categoria, catálogo completo e abertura de um canal, um filme e um episódio. Mostra se a demora vem do servidor, da transferência ou do tratamento na app. Pare qualquer vídeo antes (algumas contas só aceitam uma ligação).',
+                        ),
                       ),
                     ),
                     if (list.isEmpty)
                       ListTile(
                         leading: const Icon(Icons.info_outline),
                         title: Text(
-                          loadError ?? 'Ainda não há contas Xtream guardadas.',
+                          loadError ??
+                              tr('Ainda não há contas Xtream guardadas.'),
                         ),
                       )
                     else ...[
@@ -231,14 +230,14 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
                             if (running)
                               OutlinedButton(
                                 onPressed: stop,
-                                child: const Text('Parar'),
+                                child: Text(tr('Parar')),
                               ),
                             if (finished && run != null)
                               OutlinedButton.icon(
                                 key: const ValueKey('copiar-relatorio'),
                                 onPressed: copyReport,
                                 icon: const Icon(Icons.copy),
-                                label: const Text('Copiar relatório'),
+                                label: Text(tr('Copiar relatório')),
                               ),
                           ],
                         ),
@@ -255,7 +254,7 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Resumo',
+                                  tr('Resumo'),
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,

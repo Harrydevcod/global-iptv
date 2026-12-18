@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import '../l10n/strings.dart';
 
 /// Linha do histórico que se pode tirar.
 class HistoryItem {
@@ -63,7 +64,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: Text(tr(widget.title)),
     content: SizedBox(
       width: 460,
       height: 380,
@@ -91,11 +92,11 @@ class _HistoryDialogState extends State<HistoryDialog> {
       TextButton.icon(
         onPressed: clearAll,
         icon: const Icon(Icons.delete_sweep_outlined),
-        label: const Text('Apagar tudo'),
+        label: Text(tr('Apagar tudo')),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Fechar'),
+        child: Text(tr('Fechar')),
       ),
     ],
   );
@@ -113,14 +114,15 @@ class PrivateModeBanner extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: const Color(0xffff9800)),
     ),
-    child: const Row(
+    child: Row(
       children: [
         Icon(Icons.visibility_off, color: Color(0xffff9800)),
         SizedBox(width: 12),
         Expanded(
           child: Text(
-            'Modo anónimo: o que vir agora não fica em "Vistos recentemente" '
-            'nem em "Continuar a ver" (até fechar a app).',
+            tr(
+              'Modo anónimo: o que vir agora não fica em "Vistos recentemente" nem em "Continuar a ver" (até fechar a app).',
+            ),
           ),
         ),
       ],

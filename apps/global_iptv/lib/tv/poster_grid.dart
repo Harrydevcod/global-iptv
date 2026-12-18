@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'focus_visuals.dart';
 import 'tv_navigation.dart';
+import '../l10n/strings.dart';
 
 /// Só se carregam capas HTTP/HTTPS (os painéis às vezes mandam lixo).
 Uri? posterUrl(String raw) {
@@ -59,13 +60,13 @@ Future<void> showPosterActions(
     }
 
     return SimpleDialog(
-      title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(tr(title), maxLines: 2, overflow: TextOverflow.ellipsis),
       children: [
         ListTile(
           key: const ValueKey('acao-ver'),
           autofocus: true,
           leading: const Icon(Icons.play_arrow),
-          title: Text(actions.playLabel),
+          title: Text(tr(actions.playLabel)),
           onTap: () => run(actions.onPlay),
         ),
         if (actions.onToggleList != null)
@@ -73,7 +74,9 @@ Future<void> showPosterActions(
             key: const ValueKey('acao-lista'),
             leading: Icon(actions.inList ? Icons.check : Icons.add),
             title: Text(
-              actions.inList ? 'Tirar da minha lista' : 'Pôr na minha lista',
+              actions.inList
+                  ? tr('Tirar da minha lista')
+                  : tr('Pôr na minha lista'),
             ),
             onTap: () => run(actions.onToggleList!),
           ),
@@ -81,13 +84,13 @@ Future<void> showPosterActions(
           ListTile(
             key: const ValueKey('acao-trailer'),
             leading: const Icon(Icons.smart_display_outlined),
-            title: const Text('Trailer'),
+            title: Text(tr('Trailer')),
             onTap: () => run(actions.onTrailer!),
           ),
         ListTile(
           key: const ValueKey('acao-info'),
           leading: const Icon(Icons.info_outline),
-          title: const Text('Mais informações'),
+          title: Text(tr('Mais informações')),
           onTap: () => run(actions.onDetails),
         ),
       ],
@@ -200,7 +203,7 @@ class _PosterCardState extends State<PosterCard> {
               quickButton(
                 'rapido-lista',
                 a.inList ? Icons.check : Icons.add,
-                a.inList ? 'Tirar da minha lista' : 'Pôr na minha lista',
+                a.inList ? 'Tirar da minha lista' : tr('Pôr na minha lista'),
                 a.onToggleList!,
               ),
             if (a.onTrailer != null)
@@ -213,7 +216,7 @@ class _PosterCardState extends State<PosterCard> {
             quickButton(
               'rapido-info',
               Icons.info_outline,
-              'Mais informações',
+              tr('Mais informações'),
               a.onDetails,
             ),
           ],
