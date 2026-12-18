@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'channel_library.dart';
 import 'profile_scope.dart';
 import 'watch_progress.dart';
+import 'playback_prefs.dart';
 
 /// Cores dos perfis (índice guardado).
 const profileColors = [
@@ -146,6 +147,7 @@ class ProfileStore {
       _apply();
       library.reset();
       progress.reset();
+      playbackPrefs.reset();
       await _save();
     }
     await Future.wait([library.load(), progress.load()]);
@@ -198,6 +200,7 @@ class ProfileStore {
     }
     library.reset();
     progress.reset();
+    playbackPrefs.reset();
     await _save();
     await Future.wait([library.load(), progress.load()]);
   }

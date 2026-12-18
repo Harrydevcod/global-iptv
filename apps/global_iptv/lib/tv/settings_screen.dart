@@ -9,6 +9,7 @@ import '../core/stream_quality.dart';
 import '../core/trailer_finder.dart';
 import '../core/my_list.dart';
 import '../core/parental.dart';
+import '../core/playback_prefs.dart';
 import '../core/profile_scope.dart';
 import '../core/watch_progress.dart';
 import '../subtitles/subtitle_settings.dart';
@@ -22,7 +23,7 @@ import 'source_test_screen.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.9.2',
+  defaultValue: '0.10.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -206,11 +207,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> clearProgress() async {
     if (!await confirm(
       'Apagar "Continuar a ver"?',
-      'Filmes e episódios a meio deixam de aparecer neste perfil.',
+      'Filmes e episódios a meio deixam de aparecer neste perfil, e '
+          'esquece o áudio e as legendas escolhidos em cada um.',
     )) {
       return;
     }
     await progress.clearAll();
+    await playbackPrefs.clearAll();
     widget.onPrivacyChanged?.call();
     notify('"Continuar a ver" apagado.');
   }

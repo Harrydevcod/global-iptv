@@ -9,6 +9,19 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.10.0 — 2026-12-18
+
+**Continuar como estava**
+- Cada filme, episódio e canal lembra a faixa de áudio, a legenda
+  (interna, externa importada/descarregada/traduzida, ou desligada) e o
+  atraso da legenda; ao voltar, fica tudo como estava. A posição de filmes
+  e episódios já era guardada.
+- Em títulos novos usa o último idioma de áudio e de legenda escolhido
+  (ou legendas desligadas, se foi isso a última escolha).
+- O volume fica guardado; a dica da roda do rato mostra o valor.
+- Por perfil; nada fica guardado no modo anónimo. Apagar em Definições >
+  Privacidade > "Continuar a ver".
+
 ## 0.9.2 — 2026-12-18 (correções)
 
 - Enviar para a TV (DLNA): o vídeo passa pela própria app, como no

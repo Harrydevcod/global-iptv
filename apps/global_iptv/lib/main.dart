@@ -14,6 +14,7 @@ import 'core/channel_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/pip.dart';
+import 'core/playback_prefs.dart';
 import 'core/player_factory.dart';
 import 'core/profile_scope.dart';
 import 'core/profiles.dart';
@@ -1026,11 +1027,90 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Atraso da legenda em segundos (mpv `sub-delay`).
   double subDelay = 0;
 
-  void setSubDelay(double seconds) {
+  void setSubDelay(double seconds, {bool remember = true}) {
     setState(() => subDelay = seconds);
     final native = player.platform;
     if (native is NativePlayer) {
       unawaited(native.setProperty('sub-delay', seconds.toStringAsFixed(1)));
+    }
+    if (remember) {
+      unawaited(playbackPrefs.setSubDelay(current, seconds, live: widget.live));
+    }
+  }
+
+  // --- Continuar como estava: áudio, legendas e atraso por título ---
+  bool restorePending = false;
+  Uri? restoredFor;
+
+  /// Repõe as escolhas assim que o leitor conhece as faixas do título.
+  void maybeRestore() {
+    if (!restorePending || !mounted) return;
+    if (audioTracks.isEmpty && subtitleTracks.isEmpty) return;
+    restorePending = false;
+    restoredFor = current.url;
+    unawaited(restorePrefs());
+  }
+
+  static List<(String?, String?)> _described(List<dynamic> tracks) => [
+    for (final t in tracks) (t.language as String?, t.title as String?),
+  ];
+
+  Future<void> restorePrefs() async {
+    await playbackPrefs.load();
+    if (!mounted) return;
+    final target = current;
+    final saved = playbackPrefs.forTitle(target, live: widget.live);
+    final audio = audioTracks, subtitles = subtitleTracks;
+    final wantAudio =
+        saved?.audio ??
+        (playbackPrefs.audioLanguage == null
+            ? null
+            : TrackChoice(language: playbackPrefs.audioLanguage));
+    if (wantAudio != null && audio.length > 1) {
+      final i = matchTrack(_described(audio), wantAudio);
+      if (i != null && audio[i].id != player.state.track.audio.id) {
+        await player.setAudioTrack(audio[i]);
+      }
+    }
+    if (!mounted || !identical(current, target)) return;
+    final external = saved == null || widget.live
+        ? null
+        : await playbackPrefs.externalText(saved);
+    if (!mounted || !identical(current, target)) return;
+    if (external != null) {
+      final cues = parseSubtitles(external);
+      if (cues.isNotEmpty) {
+        await loadSubtitle(
+          SubtitleDocument(
+            cues: cues,
+            label: saved!.externalLabel ?? 'Legenda',
+          ),
+          remember: false,
+        );
+      }
+    } else if (saved?.subtitlesOff ??
+        (playbackPrefs.subtitlesOffByDefault &&
+            player.state.track.subtitle.id != 'no')) {
+      await player.setSubtitleTrack(SubtitleTrack.no());
+    } else {
+      final wantSub =
+          saved?.subtitle ??
+          (playbackPrefs.subtitleLanguage == null
+              ? null
+              : TrackChoice(language: playbackPrefs.subtitleLanguage));
+      if (wantSub != null && subtitles.isNotEmpty) {
+        final i = matchTrack(_described(subtitles), wantSub);
+        if (i != null && subtitles[i].id != player.state.track.subtitle.id) {
+          await player.setSubtitleTrack(subtitles[i]);
+        }
+      }
+    }
+    if (!mounted || !identical(current, target)) return;
+    final delay = saved?.subDelay ?? 0;
+    if (delay != subDelay) {
+      setSubDelay(delay, remember: false);
+    } else {
+      setState(() {});
     }
   }
 
@@ -1039,7 +1119,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   )?.showSnackBar(SnackBar(content: Text(text)));
 
   /// Carrega uma legenda externa (ficheiro, online ou traduzida) e mostra-a.
-  Future<void> loadSubtitle(SubtitleDocument doc) async {
+  Future<void> loadSubtitle(
+    SubtitleDocument doc, {
+    bool remember = true,
+  }) async {
+    if (remember && !widget.live) {
+      unawaited(
+        playbackPrefs.setExternal(
+          current,
+          doc.toSrt(),
+          doc.label,
+          live: widget.live,
+        ),
+      );
+    }
     await player.setSubtitleTrack(
       SubtitleTrack.data(
         doc.toSrt(),
@@ -1049,7 +1142,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
     if (!mounted) return;
     setState(() => lastSubtitle = doc);
-    notify('Legenda "${doc.label}" carregada (${doc.cues.length} falas).');
+    notify(
+      remember
+          ? 'Legenda "${doc.label}" carregada (${doc.cues.length} falas).'
+          : 'Legenda "${doc.label}" reposta.',
+    );
   }
 
   Future<void> importSubtitle() async {
@@ -1475,7 +1572,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     final volume = (player.state.volume + (up ? 5 : -5)).clamp(0.0, 100.0);
     unawaited(player.setVolume(volume));
-    showHint(volume == 0 ? 'Sem som' : 'Volume %');
+    unawaited(playbackPrefs.setVolume(volume));
+    showHint(volume == 0 ? 'Sem som' : 'Volume ${volume.round()} %');
   }
 
   void openOptions() => setState(() {
@@ -1506,6 +1604,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       audioSelected: audio.indexWhere((t) => t.id == track.audio.id),
       onAudio: (i) async {
         await player.setAudioTrack(audio[i]);
+        unawaited(
+          playbackPrefs.setAudio(
+            current,
+            TrackChoice(
+              language: audio[i].language,
+              title: audio[i].title,
+              index: i,
+            ),
+            live: widget.live,
+          ),
+        );
         if (mounted) setState(() {});
       },
       subtitles: [
@@ -1552,6 +1661,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
         );
+        // Escolher de novo a legenda externa já carregada: fica como está.
+        final isExternal =
+            i >= 0 &&
+            lastSubtitle != null &&
+            subtitles[i].title == lastSubtitle!.label;
+        if (!isExternal) {
+          unawaited(
+            playbackPrefs.setSubtitle(
+              current,
+              i < 0
+                  ? null
+                  : TrackChoice(
+                      language: subtitles[i].language,
+                      title: subtitles[i].title,
+                      index: i,
+                    ),
+              live: widget.live,
+            ),
+          );
+        }
         if (mounted) setState(() {});
       },
       aspect: aspect,
@@ -1679,6 +1808,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       unawaited(loadBackupSources());
     }
+    // Áudio, legendas e volume como ficaram da última vez.
+    restorePending = true;
+    subscriptions.add(player.stream.tracks.listen((_) => maybeRestore()));
+    unawaited(
+      playbackPrefs.load().then((_) {
+        final volume = playbackPrefs.volume;
+        if (mounted && volume != null && player.state.volume != volume) {
+          unawaited(player.setVolume(volume));
+        }
+        maybeRestore();
+      }),
+    );
     // Do leitor adotado não há 1.ª imagem a medir (já estava a tocar).
     if (adopted == null) startZap();
     chooseVersion();
@@ -1866,6 +2007,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     final mine = ++generation;
     stallTimer?.cancel();
+    // Mesmo título a religar: mantém o que está; título novo: repõe o seu.
+    if (restoredFor != current.url) restorePending = true;
     final resume = widget.live ? null : at ?? watchProgress.resumeAt(current);
     if (resume != null) {
       resumedAt = resume;
