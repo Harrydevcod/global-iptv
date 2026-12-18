@@ -94,4 +94,93 @@ void main() {
     )..code = '';
     expect((await original.wrap(base)(film)).plot, 'A long journey home.');
   });
+
+  group('episódios', () {
+    const series = XtreamItem(
+      id: '9',
+      name: '|EN| Night Shift',
+      kind: XtreamKind.series,
+    );
+    const episodes = [
+      XtreamItem(
+        id: '101',
+        name: 'Night Shift S01E01',
+        kind: XtreamKind.series,
+        plot: 'The first night.',
+        episode: 1,
+      ),
+      XtreamItem(
+        id: '102',
+        name: 'Night Shift S01E02',
+        kind: XtreamKind.series,
+        plot: 'The second night.',
+        episode: 2,
+      ),
+    ];
+
+    test('TMDB: títulos e sinopses oficiais da temporada', () async {
+      final asked = <Uri>[];
+      final lang = ContentLanguage(
+        keys: TrailerFinder()..tmdbKey = 'k',
+        ai: SubtitleSettings(),
+        http: (url) async {
+          asked.add(url);
+          return jsonEncode({
+            'episodes': [
+              {
+                'episode_number': 1,
+                'name': 'A primeira noite',
+                'overview': 'Começa o turno.',
+              },
+              {'episode_number': 2, 'name': 'A segunda noite', 'overview': ''},
+            ],
+          });
+        },
+      );
+      final texts = await lang.episodeTexts(
+        series,
+        '1',
+        episodes,
+        seriesInfo: (_) async => VodInfo.fromJson({
+          'info': {'tmdb_id': '55'},
+        }),
+      );
+      expect(asked.single.path, '/3/tv/55/season/1');
+      expect(texts['101']!.title, 'A primeira noite');
+      expect(texts['101']!.plot, 'Começa o turno.');
+      expect(texts['102']!.title, 'A segunda noite');
+    });
+
+    test('sem TMDB: a IA traduz as sinopses num só pedido', () async {
+      var calls = 0;
+      final lang = ContentLanguage(
+        keys: TrailerFinder(),
+        ai: SubtitleSettings()..aiKey = 'x',
+        aiHttp: (method, url, {headers = const {}, body}) async {
+          calls++;
+          return SubtitleHttpReply(
+            200,
+            Uint8List.fromList(
+              utf8.encode(
+                jsonEncode({
+                  'choices': [
+                    {
+                      'message': {
+                        'content': '["A primeira noite.", "A segunda noite."]',
+                      },
+                    },
+                  ],
+                }),
+              ),
+            ),
+          );
+        },
+      );
+      final texts = await lang.episodeTexts(series, '1', episodes);
+      expect(calls, 1);
+      expect(texts['101']!.plot, 'A primeira noite.');
+      expect(texts['102']!.plot, 'A segunda noite.');
+      expect(texts['101']!.title, isEmpty);
+    });
+  });
 }

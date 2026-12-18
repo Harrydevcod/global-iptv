@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 
 // ignore: deprecated_member_use
@@ -324,6 +325,10 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
             error ??
             (onAir
                 ? tr('A gravar "{0}" até ao fim.', [program.title])
+                : Platform.isAndroid
+                ? tr('Gravação agendada para as {0}. Pode fechar a app.', [
+                    formatLocalTime(program.start),
+                  ])
                 : tr(
                     'Gravação agendada para as {0} (a app tem de estar aberta).',
                     [formatLocalTime(program.start)],

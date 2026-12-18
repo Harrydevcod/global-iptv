@@ -63,6 +63,7 @@ import 'xtream_screen.dart';
 import 'l10n/strings.dart';
 import 'l10n/language_screen.dart';
 import 'core/app_update.dart';
+import 'core/background_keeper.dart';
 import 'tv/update_dialog.dart';
 
 Future<void> main(List<String> args) async {
@@ -79,6 +80,12 @@ Future<void> main(List<String> args) async {
   unawaited(qualityPrefs.load());
   // Retoma transferências e gravações agendadas.
   unawaited(downloads.load());
+  // Android: gravações e transferências continuam com a app fechada.
+  BackgroundKeeper(
+    downloads,
+    onHostClosed: () =>
+        appNavigator.currentState?.popUntil((route) => route.isFirst),
+  ).start();
   // Língua dos títulos/descrições e chaves (TMDB, IA) que ela usa.
   unawaited(contentLanguage.load());
   unawaited(trailerFinder.load());

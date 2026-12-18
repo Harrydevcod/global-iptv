@@ -72,6 +72,7 @@ class ContentLanguage {
   Future<void> setCode(String value) async {
     code = value;
     _cache.clear();
+    _episodeCache.clear();
     try {
       await _storage.write(key: _key, value: value);
     } catch (_) {}
@@ -174,9 +175,13 @@ class ContentLanguage {
   }
 
   /// Traduz a descrição com a IA (null se não houver chave ou falhar).
-  Future<String?> _translate(String text, String target) async {
+  Future<String?> _translate(String text, String target) async =>
+      (await _translateAll([text], target))?.single;
+
+  /// Traduz vários textos num só pedido à IA (null sem chave ou se falhar).
+  Future<List<String>?> _translateAll(List<String> texts, String target) async {
     final apiKey = _aiKeys.aiKey.trim();
-    if (apiKey.isEmpty) return null;
+    if (apiKey.isEmpty || texts.isEmpty) return null;
     final engine = AiEngine.byId(_aiKeys.aiProvider);
     try {
       final reply = await _aiHttp(
@@ -192,12 +197,9 @@ class ContentLanguage {
               'content':
                   'Traduz cada elemento do array JSON para ${_aiTarget(target)}. '
                   'Se já estiver nessa língua, devolve-o igual. Responde só '
-                  'com um array JSON com 1 texto.',
+                  'com um array JSON com ${texts.length} textos, pela mesma ordem.',
             },
-            {
-              'role': 'user',
-              'content': jsonEncode([text]),
-            },
+            {'role': 'user', 'content': jsonEncode(texts)},
           ],
         },
       );
@@ -205,11 +207,122 @@ class ContentLanguage {
       final content =
           (((reply.json as Map)['choices'] as List).first as Map)['message']
               as Map;
-      return parseTranslatedBatch('${content['content']}', 1)?.single;
+      return parseTranslatedBatch('${content['content']}', texts.length);
     } catch (_) {
       return null;
     }
   }
+
+  final _episodeCache = <String, Future<Map<String, EpisodeText>>>{};
+
+  /// Títulos e sinopses dos episódios de uma temporada na língua escolhida
+  /// (por id do episódio). TMDB dá os oficiais; sem TMDB, a IA traduz as
+  /// sinopses do painel. Vazio sem chaves ou em "Original".
+  Future<Map<String, EpisodeText>> episodeTexts(
+    XtreamItem series,
+    String season,
+    List<XtreamItem> episodes, {
+    Future<VodInfo> Function(XtreamItem)? seriesInfo,
+  }) {
+    final key = '$code|${series.id}|$season';
+    return _episodeCache[key] ??=
+        _episodeTexts(series, season, episodes, seriesInfo).catchError((
+          Object _,
+        ) {
+          _episodeCache.remove(key);
+          return <String, EpisodeText>{};
+        });
+  }
+
+  Future<Map<String, EpisodeText>> _episodeTexts(
+    XtreamItem series,
+    String season,
+    List<XtreamItem> episodes,
+    Future<VodInfo> Function(XtreamItem)? seriesInfo,
+  ) async {
+    final target = code;
+    final result = <String, EpisodeText>{};
+    if (target.isEmpty || episodes.isEmpty) return result;
+    final tmdb = _trailerKeys.tmdbKey.trim();
+    final seasonNumber = int.tryParse(season);
+    if (tmdb.isNotEmpty && seasonNumber != null) {
+      try {
+        var id = '';
+        if (seriesInfo != null) {
+          id = (await seriesInfo(series)).tmdbId;
+        }
+        if (int.tryParse(id) == null) {
+          final search = jsonDecode(
+            await _get(
+              Uri.https('api.themoviedb.org', '/3/search/tv', {
+                'api_key': tmdb,
+                'query': trailerSearchName(series.name),
+                'language': target,
+              }),
+            ),
+          );
+          final results = search is Map ? search['results'] : null;
+          if (results is List && results.isNotEmpty) {
+            id = '${(results.first as Map)['id']}';
+          }
+        }
+        if (int.tryParse(id) != null) {
+          final data = jsonDecode(
+            await _get(
+              Uri.https(
+                'api.themoviedb.org',
+                '/3/tv/$id/season/$seasonNumber',
+                {'api_key': tmdb, 'language': target},
+              ),
+            ),
+          );
+          final list = data is Map ? data['episodes'] : null;
+          if (list is List) {
+            final byNumber = <int, Map>{
+              for (final e in list.whereType<Map>())
+                if (e['episode_number'] is num)
+                  (e['episode_number'] as num).toInt(): e,
+            };
+            for (var i = 0; i < episodes.length; i++) {
+              final episode = episodes[i];
+              final number = episode.episode > 0 ? episode.episode : i + 1;
+              final found = byNumber[number];
+              if (found == null) continue;
+              final title = '${found['name'] ?? ''}'.trim();
+              final plot = '${found['overview'] ?? ''}'.trim();
+              if (title.isEmpty && plot.isEmpty) continue;
+              result[episode.id] = EpisodeText(title, plot);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    // Sinopses que o TMDB não deu: a IA traduz as do painel.
+    final missing = [
+      for (final e in episodes)
+        if (e.plot.isNotEmpty && (result[e.id]?.plot ?? '').isEmpty) e,
+    ];
+    if (missing.isNotEmpty) {
+      final translated = await _translateAll([
+        for (final e in missing) e.plot,
+      ], target);
+      if (translated != null) {
+        for (var i = 0; i < missing.length; i++) {
+          final id = missing[i].id;
+          result[id] = EpisodeText(result[id]?.title ?? '', translated[i]);
+        }
+      }
+    }
+    return result;
+  }
+}
+
+/// Título e sinopse de um episódio na língua escolhida (vazios = usar os
+/// do painel).
+class EpisodeText {
+  const EpisodeText(this.title, this.plot);
+
+  final String title, plot;
 }
 
 final contentLanguage = ContentLanguage();

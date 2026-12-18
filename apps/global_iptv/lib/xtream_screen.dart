@@ -2845,6 +2845,27 @@ class _SeasonsViewState extends State<_SeasonsView> {
     ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
   late String season = seasons.first;
 
+  /// Títulos e sinopses na língua escolhida, por temporada.
+  final texts = <String, Map<String, EpisodeText>>{};
+  final _askedTexts = <String>{};
+
+  void loadTexts(String s) {
+    if (!_askedTexts.add(s)) return;
+    final screen = widget.screen;
+    unawaited(
+      contentLanguage
+          .episodeTexts(
+            screen.series,
+            s,
+            widget.groups[s]!,
+            seriesInfo: screen.client.vodInfo,
+          )
+          .then((found) {
+            if (mounted && found.isNotEmpty) setState(() => texts[s] = found);
+          }),
+    );
+  }
+
   /// Episódio em pré-visualização (ecrãs largos).
   XtreamItem? previewItem;
 
@@ -2953,6 +2974,8 @@ class _SeasonsViewState extends State<_SeasonsView> {
     final series = widget.screen.series;
     final ordered = [for (final s in seasons) ...widget.groups[s]!];
     final episodes = widget.groups[season]!;
+    loadTexts(season);
+    final seasonTexts = texts[season] ?? const <String, EpisodeText>{};
     final screenWidth = MediaQuery.sizeOf(context).width;
     final wide = screenWidth >= 760;
     final phone = screenWidth < 600;
@@ -2976,7 +2999,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
         Text(
           tr('{0} {1} · {2} episódios', [
             seasons.length,
-            seasons.length == 1 ? 'temporada' : 'temporadas',
+            seasons.length == 1 ? tr('temporada') : tr('temporadas'),
             ordered.length,
           ]),
           style: const TextStyle(color: Color(0xffb6bfd3)),
@@ -2986,7 +3009,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
           OutlinedButton.icon(
             key: const ValueKey('descarregar-temporada'),
             onPressed: () =>
-                downloadAll(episodes, ordered, 'A temporada $season'),
+                downloadAll(episodes, ordered, tr('A temporada {0}', [season])),
             icon: const Icon(Icons.download_outlined),
             label: Text(tr('Descarregar temporada {0}', [season])),
           ),
@@ -2994,7 +3017,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const ValueKey('descarregar-serie'),
-              onPressed: () => downloadAll(ordered, ordered, 'A série'),
+              onPressed: () => downloadAll(ordered, ordered, tr('A série')),
               icon: const Icon(Icons.download_for_offline_outlined),
               label: Text(tr('Descarregar série inteira')),
             ),
@@ -3023,12 +3046,47 @@ class _SeasonsViewState extends State<_SeasonsView> {
             itemCount: episodes.length,
             itemBuilder: (context, i) {
               final item = episodes[i];
+              final text = seasonTexts[item.id];
+              final number = item.episode > 0 ? item.episode : i + 1;
+              final title = (text?.title ?? '').isNotEmpty
+                  ? '$number. ${text!.title}'
+                  : item.name;
+              final plot = (text?.plot ?? '').isNotEmpty
+                  ? text!.plot
+                  : item.plot;
               return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xff222b45),
-                  child: Text('${i + 1}'),
-                ),
-                title: Text(item.name),
+                key: ValueKey('episodio-${item.id}'),
+                isThreeLine: plot.isNotEmpty,
+                leading: item.cover.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: phone ? 72 : 96,
+                          height: phone ? 40 : 54,
+                          child: Image.network(
+                            item.cover,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: const Color(0xff222b45),
+                              alignment: Alignment.center,
+                              child: Text('$number'),
+                            ),
+                          ),
+                        ),
+                      )
+                    : CircleAvatar(
+                        backgroundColor: const Color(0xff222b45),
+                        child: Text('$number'),
+                      ),
+                title: Text(title),
+                subtitle: plot.isEmpty
+                    ? null
+                    : Text(
+                        plot,
+                        maxLines: phone ? 3 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xffb6bfd3)),
+                      ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

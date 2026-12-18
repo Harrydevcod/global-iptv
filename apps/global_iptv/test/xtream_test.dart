@@ -55,7 +55,16 @@ void main() {
         response = {
           'episodes': {
             '1': [
-              {'id': '78', 'title': 'Episódio', 'container_extension': 'mp4'},
+              {
+                'id': '78',
+                'title': 'Episódio',
+                'container_extension': 'mp4',
+                'episode_num': '3',
+                'info': {
+                  'plot': 'Sinopse do episódio.',
+                  'movie_image': 'https://img.example/78.jpg',
+                },
+              },
             ],
           },
         };
@@ -87,6 +96,10 @@ void main() {
       expect(lastCategory, '42');
       final series = await client.load(XtreamKind.series);
       final episodes = await client.episodes(series.single.id);
+      final first = episodes['1']!.single;
+      expect(first.plot, 'Sinopse do episódio.');
+      expect(first.cover, 'https://img.example/78.jpg');
+      expect(first.episode, 3);
       expect(live.single.name, 'Canal');
       expect(live.single.categoryId, '7');
       final categories = await client.categories(XtreamKind.live);

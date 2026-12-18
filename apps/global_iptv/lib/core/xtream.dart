@@ -30,7 +30,15 @@ class XtreamItem {
     this.rating = '',
     this.added = 0,
     this.year = 0,
+    this.plot = '',
+    this.episode = 0,
   });
+
+  /// Episódios: sinopse do painel (vazia se não vier).
+  final String plot;
+
+  /// Episódios: n.º do episódio na temporada (0 se o painel não diz).
+  final int episode;
 
   /// Quando entrou no catálogo (segundos Unix; 0 se o painel não diz).
   final int added;
@@ -143,7 +151,7 @@ class AccountStatus {
       tr('{0} de {1} {2} em uso', [
         activeConnections ?? 0,
         maxConnections,
-        maxConnections == 1 ? 'ligação' : 'ligações',
+        maxConnections == 1 ? tr('ligação') : tr('ligações'),
       ]),
     if (trial) tr('conta de teste'),
   ];
@@ -633,14 +641,19 @@ class XtreamClient {
       if (group.value is! List) continue;
       final items = (group.value as List)
           .whereType<Map>()
-          .map(
-            (row) => XtreamItem(
+          .map((row) {
+            final info = row['info'] is Map ? row['info'] as Map : const {};
+            final image = '${info['movie_image'] ?? ''}'.trim();
+            return XtreamItem(
               id: row['id']?.toString() ?? '',
               name: row['title']?.toString().trim() ?? '',
               kind: XtreamKind.series,
               extension: row['container_extension']?.toString() ?? '',
-            ),
-          )
+              cover: image.startsWith('http') ? image : '',
+              plot: '${info['plot'] ?? ''}'.trim(),
+              episode: int.tryParse('${row['episode_num'] ?? ''}') ?? 0,
+            );
+          })
           .where((item) => _validId(item.id) && item.name.isNotEmpty)
           .toList(growable: false);
       if (items.isNotEmpty) result[group.key.toString()] = items;

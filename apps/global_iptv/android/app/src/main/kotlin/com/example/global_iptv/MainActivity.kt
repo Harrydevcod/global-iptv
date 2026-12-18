@@ -15,6 +15,9 @@ import androidx.core.content.FileProvider
 import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
+import io.flutter.embedding.engine.dart.DartExecutor
+import android.Manifest
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -22,12 +25,68 @@ import io.flutter.plugin.common.MethodChannel
  * enquanto um vídeo está a tocar (canal "global_iptv/pip").
  */
 class MainActivity : FlutterActivity() {
+    companion object {
+        private const val ENGINE = "principal"
+    }
+
     private var channel: MethodChannel? = null
     private var autoEnter = false
     private var ratio = Rational(16, 9)
 
+    /**
+     * O motor Flutter fica guardado: se a app for fechada a meio de uma
+     * gravação ou transferência, o Dart continua a correr (com o
+     * KeepAliveService) e, ao abrir de novo, reaproveita o mesmo motor.
+     */
+    override fun provideFlutterEngine(context: Context): FlutterEngine {
+        val cache = FlutterEngineCache.getInstance()
+        cache.get(ENGINE)?.let { return it }
+        val engine = FlutterEngine(context.applicationContext)
+        engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
+        cache.put(ENGINE, engine)
+        return engine
+    }
+
+    override fun shouldDestroyEngineWithHost(): Boolean =
+        !KeepAliveService.running && !isChangingConfigurations
+
+    override fun onDestroy() {
+        val keep = !shouldDestroyEngineWithHost()
+        if (keep) {
+            // Sem ecrã: o Dart fecha o leitor (o som não continua) e a
+            // gravação segue.
+            background?.invokeMethod("hostClosed", null)
+        } else if (!isChangingConfigurations) {
+            FlutterEngineCache.getInstance().remove(ENGINE)
+        }
+        super.onDestroy()
+    }
+
+    private var background: MethodChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Gravar/descarregar com a app fechada.
+        background = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/background").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        askNotifications()
+                        KeepAliveService.update(
+                            applicationContext,
+                            call.argument<String>("title") ?: "GLOBAL IPTV",
+                            call.argument<String>("text") ?: "",
+                        )
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        KeepAliveService.stop(applicationContext)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         val pip = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/pip")
         pip.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -101,6 +160,17 @@ class MainActivity : FlutterActivity() {
             "started"
         } catch (_: ActivityNotFoundException) {
             "failed"
+        }
+    }
+
+    private var askedNotifications = false
+
+    /** Android 13+: a notificação da gravação precisa de autorização. */
+    private fun askNotifications() {
+        if (askedNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        askedNotifications = true
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
     }
 

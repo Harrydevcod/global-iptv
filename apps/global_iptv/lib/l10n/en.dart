@@ -772,4 +772,22 @@ const enStrings = <String, String>{
   'Nova versão {0}': 'New version {0}',
   'Ver na página': 'View page',
   'Atualizar': 'Update',
+  'temporada': 'season',
+  'temporadas': 'seasons',
+  'A temporada {0}': 'Season {0}',
+  'ligação': 'connection',
+  'ligações': 'connections',
+  'A gravar: {0}': 'Recording: {0}',
+  'Até às {0}:{1}. Pode fechar a app.': 'Until {0}:{1}. You can close the app.',
+  'A descarregar: {0}': 'Downloading: {0}',
+  'Pode fechar a app.': 'You can close the app.',
+  '{0}% · Pode fechar a app.': '{0}% · You can close the app.',
+  'Gravação agendada: {0}': 'Scheduled recording: {0}',
+  'Começa às {0}:{1}. Pode fechar a app.':
+      'Starts at {0}:{1}. You can close the app.',
+  'Transferências na fila': 'Downloads queued',
+  '{0} por descarregar. Pode fechar a app.':
+      '{0} left to download. You can close the app.',
+  'Gravação agendada para as {0}. Pode fechar a app.':
+      'Recording scheduled for {0}. You can close the app.',
 };

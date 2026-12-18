@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.17.0 — 2026-12-18
+
+- **Episódios com sinopse e imagem.** Cada episódio mostra a descrição e a
+  imagem do fornecedor; com a chave TMDB vêm os títulos e sinopses oficiais
+  na língua escolhida, sem ela a IA traduz as sinopses.
+- **Android: gravar e descarregar com a app fechada.** Enquanto há uma
+  gravação (a decorrer ou agendada) ou transferências, fica uma notificação
+  "A gravar…" e a app continua a trabalhar mesmo depois de a fechar. Ao
+  fechar a app, o vídeo que estava a ver pára.
+
 ## 0.16.0 — 2026-12-18
 
 - **Atualização automática.** A app procura uma versão nova uma vez por dia
