@@ -1,0 +1,106 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../core/downloads.dart';
+
+/// Texto curto do estado de uma transferência.
+String downloadStatus(DownloadItem item) {
+  final pct = item.fraction == null
+      ? ''
+      : ' ${(item.fraction! * 100).round()}%';
+  return switch (item.state) {
+    DownloadState.queued => item.isRecording ? 'Gravação agendada' : 'Na fila',
+    DownloadState.running =>
+      item.isRecording ? 'A gravar$pct' : 'A descarregar$pct',
+    DownloadState.paused => 'Em pausa$pct',
+    DownloadState.done => item.isRecording ? 'Gravado' : 'Descarregado',
+    DownloadState.failed => item.error ?? 'Falhou',
+  };
+}
+
+IconData downloadIcon(DownloadState? state) => switch (state) {
+  null => Icons.download_outlined,
+  DownloadState.queued => Icons.schedule,
+  DownloadState.running => Icons.downloading,
+  DownloadState.paused => Icons.pause_circle_outline,
+  DownloadState.done => Icons.download_done,
+  DownloadState.failed => Icons.error_outline,
+};
+
+/// Botão "Descarregar" do filme/episódio: mostra o estado e o progresso;
+/// a descarregar, um toque põe em pausa; em pausa ou falhado, retoma.
+class DownloadButton extends StatelessWidget {
+  const DownloadButton({
+    super.key,
+    required this.request,
+    this.manager,
+    this.compact = false,
+  });
+  final DownloadRequest request;
+  final DownloadManager? manager;
+
+  /// Só o ícone (listas de episódios).
+  final bool compact;
+
+  DownloadManager get _m => manager ?? downloads;
+
+  Future<void> _tap(BuildContext context, DownloadItem? item) async {
+    final m = _m;
+    if (item == null) {
+      await m.add([request]);
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              '"${request.entry.title}" adicionado às Transferências.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    switch (item.state) {
+      case DownloadState.running:
+      case DownloadState.queued:
+        await m.pause(item.key);
+      case DownloadState.paused:
+      case DownloadState.failed:
+        await m.resume(item.key);
+      case DownloadState.done:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _m,
+    builder: (context, _) {
+      final item = _m.itemFor(request.entry);
+      final label = item == null ? 'Descarregar' : downloadStatus(item);
+      final icon = item?.state == DownloadState.running
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                value: item!.fraction,
+              ),
+            )
+          : Icon(downloadIcon(item?.state));
+      if (compact) {
+        return IconButton(
+          key: ValueKey('descarregar-${request.entry.title}'),
+          tooltip: label,
+          onPressed: () => _tap(context, item),
+          icon: icon,
+        );
+      }
+      return OutlinedButton.icon(
+        key: const ValueKey('detalhes-descarregar'),
+        onPressed: () => _tap(context, item),
+        icon: icon,
+        label: Text(label),
+      );
+    },
+  );
+}

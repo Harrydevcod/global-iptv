@@ -48,6 +48,8 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onStats,
     this.onCast,
     this.onGoLive,
+    this.onRecord,
+    this.recordingLabel,
     this.castingTo,
     this.onStopCast,
     this.pipTitle = 'Imagem sobre imagem',
@@ -59,6 +61,11 @@ class PlayerOptionsPanel extends StatelessWidget {
 
   /// Direto: volta a ligar no ponto mais recente (null esconde).
   final VoidCallback? onGoLive;
+
+  /// Direto: gravar este canal (null esconde) e o estado da gravação
+  /// (ex.: "A gravar até 21:30"; null = não está a gravar).
+  final VoidCallback? onRecord;
+  final String? recordingLabel;
 
   /// Nome da TV que está a tocar (null = toca aqui) e "Ver aqui".
   final String? castingTo;
@@ -232,6 +239,25 @@ class PlayerOptionsPanel extends StatelessWidget {
           onTap: onGoLive,
         ),
       ],
+      if (onRecord != null)
+        ListTile(
+          key: const ValueKey('opcao-gravar'),
+          dense: true,
+          leading: Icon(
+            recordingLabel == null
+                ? Icons.fiber_manual_record
+                : Icons.stop_circle_outlined,
+            size: 20,
+            color: Colors.redAccent,
+          ),
+          title: Text(recordingLabel == null ? 'Gravar' : 'Parar a gravação'),
+          subtitle: Text(
+            recordingLabel ??
+                'Até ao fim do programa ou por um tempo; fica em '
+                    'Transferências',
+          ),
+          onTap: onRecord,
+        ),
       if (onCast != null) ...[
         header('TV'),
         ListTile(

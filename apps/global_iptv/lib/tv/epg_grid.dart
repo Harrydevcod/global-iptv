@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/channel_library.dart';
 import '../core/epg.dart';
 import '../core/m3u.dart';
+import '../core/downloads.dart';
 import '../core/reminders.dart';
 import 'poster_grid.dart';
 import '../core/xmltv.dart';
@@ -174,6 +175,11 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
     if (future) await store.load();
     if (!mounted) return;
     final reminded = future && store.has(channel.entry, program);
+    // A lista já foi lida ao abrir a app (não esperar aqui: nos testes o
+    // armazenamento não responde).
+    final recording = onAir || future
+        ? downloads.recordingFor(channel.entry, program.start, program.end)
+        : null;
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: const Color(0xff10172a),
@@ -234,6 +240,24 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                         reminded ? 'Cancelar lembrete' : 'Lembrar-me',
                       ),
                     ),
+                  if (onAir || future)
+                    OutlinedButton.icon(
+                      key: const ValueKey('guia-gravar'),
+                      onPressed: () => Navigator.pop(context, 'record'),
+                      icon: Icon(
+                        recording != null
+                            ? Icons.stop_circle_outlined
+                            : Icons.fiber_manual_record,
+                        color: Colors.redAccent,
+                      ),
+                      label: Text(
+                        recording == null
+                            ? (onAir ? 'Gravar até ao fim' : 'Agendar gravação')
+                            : (recording.state == DownloadState.running
+                                  ? 'Parar a gravação'
+                                  : 'Cancelar gravação'),
+                      ),
+                    ),
                   OutlinedButton(
                     autofocus: !onAir && !replay && !future,
                     onPressed: () => Navigator.pop(context, 'earlier'),
@@ -272,6 +296,39 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
           ),
         ),
       );
+      setState(() {});
+    } else if (action == 'record') {
+      final String message;
+      if (recording != null) {
+        final running = recording.state == DownloadState.running;
+        await downloads.stopRecording(recording.key);
+        message = running
+            ? 'Gravação parada. Está em Transferências.'
+            : 'Gravação cancelada.';
+      } else {
+        // Margem: começa 1 min antes e acaba 3 min depois (atrasos).
+        final now = _now();
+        final start = onAir
+            ? now
+            : program.start.subtract(const Duration(minutes: 1));
+        final error = await downloads.addRecording(
+          channel: channel.entry,
+          start: start,
+          end: program.end.add(const Duration(minutes: 3)),
+          programme: program.title,
+        );
+        message =
+            error ??
+            (onAir
+                ? 'A gravar "${program.title}" até ao fim.'
+                : 'Gravação agendada para as '
+                      '${formatLocalTime(program.start)} (a app tem de '
+                      'estar aberta).');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       setState(() {});
     } else if (action == 'replay') {
       widget.onReplay?.call(context, channel, program);

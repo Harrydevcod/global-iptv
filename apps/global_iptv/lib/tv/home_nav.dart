@@ -10,7 +10,8 @@ enum HomeNav {
   live('TV', Icons.live_tv),
   movies('Filmes', Icons.movie_outlined),
   series('Séries', Icons.video_library_outlined),
-  search('Pesquisa', Icons.search);
+  search('Pesquisa', Icons.search),
+  downloads('Transferências', Icons.download_outlined);
 
   const HomeNav(this.label, this.icon);
   final String label;

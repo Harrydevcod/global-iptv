@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'core/catchup.dart';
 import 'core/channel_library.dart';
+import 'core/downloads.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/my_list.dart';
@@ -17,6 +18,7 @@ import 'core/parental.dart';
 import 'core/profile_scope.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
+import 'tv/download_button.dart';
 import 'tv/next_episode.dart';
 import 'tv/channel_preview.dart';
 import 'tv/epg_grid.dart';
@@ -1890,6 +1892,15 @@ class _XtreamScreenState extends State<XtreamScreen> {
             final entry = vodEntryOf(movie);
             if (entry != null) await progress.forget(entry);
           },
+          downloadOf: (movie) {
+            if (movie.kind != XtreamKind.movie) return null;
+            final entry = vodEntryOf(movie);
+            // Conteúdo protegido (adultos/PIN) não fica no aparelho.
+            if (entry == null || privateStreams.contains('${entry.url}')) {
+              return null;
+            }
+            return DownloadRequest(entry: entry, cover: movie.cover);
+          },
         ),
       ),
     );
@@ -2371,6 +2382,45 @@ class _SeasonsViewState extends State<_SeasonsView> {
     }
   }
 
+  /// Pedido para descarregar um episódio (null em séries protegidas).
+  DownloadRequest? requestFor(XtreamItem item, List<XtreamItem> ordered) {
+    if (widget.screen.sensitive) return null;
+    final entry = entryOf(item);
+    if (entry == null) return null;
+    final s = widget.groups.entries
+        .firstWhere(
+          (g) => g.value.contains(item),
+          orElse: () => MapEntry(season, const []),
+        )
+        .key;
+    return DownloadRequest(
+      entry: entry,
+      cover: widget.screen.series.cover,
+      series: widget.screen.series.name,
+      season: 'Temporada $s',
+      order: ordered.indexOf(item),
+    );
+  }
+
+  Future<void> downloadAll(
+    List<XtreamItem> episodes,
+    List<XtreamItem> ordered,
+    String what,
+  ) async {
+    final requests = [for (final e in episodes) ?requestFor(e, ordered)];
+    final added = await downloads.add(requests);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added == 0
+              ? '$what já está nas Transferências.'
+              : '$added episódios adicionados às Transferências.',
+        ),
+      ),
+    );
+  }
+
   /// 1.º toque pré-visualiza; 2.º (ou "Ecrã inteiro") fecha a
   /// pré-visualização e abre o leitor no mesmo ponto.
   void tap(List<XtreamItem> ordered, XtreamItem item, bool withPreview) {
@@ -2441,6 +2491,25 @@ class _SeasonsViewState extends State<_SeasonsView> {
           '${ordered.length} episódios',
           style: const TextStyle(color: Color(0xffb6bfd3)),
         ),
+        if (!widget.screen.sensitive) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('descarregar-temporada'),
+            onPressed: () =>
+                downloadAll(episodes, ordered, 'A temporada $season'),
+            icon: const Icon(Icons.download_outlined),
+            label: Text('Descarregar temporada $season'),
+          ),
+          if (seasons.length > 1) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('descarregar-serie'),
+              onPressed: () => downloadAll(ordered, ordered, 'A série'),
+              icon: const Icon(Icons.download_for_offline_outlined),
+              label: const Text('Descarregar série inteira'),
+            ),
+          ],
+        ],
       ],
     );
     final list = Column(
@@ -2470,7 +2539,16 @@ class _SeasonsViewState extends State<_SeasonsView> {
                   child: Text('${i + 1}'),
                 ),
                 title: Text(item.name),
-                trailing: const Icon(Icons.play_arrow),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (requestFor(item, ordered) case final request?)
+                      ExcludeFocus(
+                        child: DownloadButton(request: request, compact: true),
+                      ),
+                    const Icon(Icons.play_arrow),
+                  ],
+                ),
                 selected: withPreview && chosen?.id == item.id,
                 onTap: () => tap(ordered, item, withPreview),
               );

@@ -9,6 +9,27 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.11.0 — 2026-12-18
+
+**Transferências (ver sem internet)**
+- "Descarregar" nos detalhes do filme, em cada episódio, "Descarregar
+  temporada" e "Descarregar série inteira".
+- Menu > Transferências: filmes, séries (episódios seguidos) e gravações;
+  pausar, retomar, apagar; espaço ocupado e pasta.
+- Uma de cada vez; retoma de onde parou se a ligação cair; em contas de
+  1 ligação espera enquanto se vê outra coisa. Com o ficheiro no
+  aparelho, o leitor usa-o (sem internet) e o "Continuar a ver" mantém-se.
+- Pasta: Transferências\GLOBAL IPTV no PC; pasta da app no Android.
+- Conteúdo protegido (adultos/PIN) não pode ser descarregado.
+
+**Gravar TV em direto**
+- No leitor de TV: Opções > Gravar (até ao fim do programa, 30 min,
+  1 h, 2 h) e "Parar a gravação".
+- No guia: "Gravar até ao fim" (programa a dar) e "Agendar gravação"
+  (futuro, com 1 min antes e 3 min depois de margem).
+- Gravações têm prioridade sobre transferências. A app tem de estar
+  aberta à hora marcada; se estava fechada, a gravação aparece como falhada.
+
 ## 0.10.1 — 2026-12-18 (correções)
 
 - Enviar para a TV: a app dava à TV o IP da própria TV em vez do IP do PC

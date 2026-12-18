@@ -3,7 +3,9 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../core/downloads.dart';
 import '../core/xtream.dart';
+import 'download_button.dart';
 import 'movie_browse.dart';
 import 'poster_grid.dart';
 import 'trailer_screen.dart';
@@ -21,7 +23,11 @@ class MovieDetailsScreen extends StatefulWidget {
     this.similar = const [],
     this.openTrailer,
     this.playLabel = 'Ver',
+    this.downloadOf,
   });
+
+  /// Pedido para descarregar (só filmes; null = sem botão).
+  final DownloadRequest? Function(XtreamItem item)? downloadOf;
 
   /// "Ver" (filmes) ou "Episódios" (séries).
   final String playLabel;
@@ -134,6 +140,8 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       icon: const Icon(Icons.replay),
                       label: const Text('Desde o início'),
                     ),
+                  if (widget.downloadOf?.call(item) case final request?)
+                    DownloadButton(request: request),
                   OutlinedButton.icon(
                     key: const ValueKey('detalhes-trailer'),
                     onPressed: () => trailer(trailerUrl),

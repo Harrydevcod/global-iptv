@@ -11,6 +11,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'core/backup_sources.dart';
 import 'core/catchup.dart';
 import 'core/channel_library.dart';
+import 'core/downloads.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/pip.dart';
@@ -27,6 +28,7 @@ import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
+import 'tv/downloads_screen.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/history_dialog.dart';
@@ -62,6 +64,8 @@ Future<void> main(List<String> args) async {
   defaultCatalogCache = CatalogDiskCache();
   // Qualidade escolhida (Automática por defeito) antes do 1.º canal.
   unawaited(qualityPrefs.load());
+  // Retoma transferências e gravações agendadas.
+  unawaited(downloads.load());
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)
@@ -512,8 +516,27 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(openXtream(2));
       case HomeNav.search:
         unawaited(openXtream(searchSection));
+      case HomeNav.downloads:
+        unawaited(openDownloads());
     }
   }
+
+  /// Transferências e gravações (funciona sem internet).
+  Future<void> openDownloads() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => DownloadsScreen(
+        onPlay: (context, entries, index) => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => entries.length > 1
+                ? PlayerScreen.episodes(episodes: entries, episodeIndex: index)
+                : PlayerScreen(entry: entries[index]),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Future<void> openSettings() async {
     await Navigator.push(
@@ -1038,6 +1061,80 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  // --- Gravar o canal em direto ---
+  DownloadItem? get activeRecording {
+    final now = DateTime.now();
+    return downloads.recordingFor(current, now, now);
+  }
+
+  String? get activeRecordingLabel {
+    final rec = activeRecording;
+    if (rec == null) return null;
+    final end = DateTime.fromMillisecondsSinceEpoch(rec.end!);
+    final hh = end.hour.toString().padLeft(2, '0');
+    final mm = end.minute.toString().padLeft(2, '0');
+    return rec.state == DownloadState.running
+        ? 'A gravar até às $hh:$mm'
+        : 'Gravação marcada até às $hh:$mm';
+  }
+
+  Future<void> toggleRecording() async {
+    await downloads.load();
+    final rec = activeRecording;
+    if (rec != null) {
+      await downloads.stopRecording(rec.key);
+      closeOptions();
+      notify('Gravação parada. Está em Transferências.');
+      return;
+    }
+    final now = DateTime.now();
+    final (onAir, _) = nowAndNext(programs, now);
+    if (!mounted) return;
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Gravar ${current.title}'),
+        children: [
+          if (onAir != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, onAir),
+              child: Text(
+                'Até ao fim de "${onAir.title}" '
+                '(${formatLocalTime(onAir.end)})',
+              ),
+            ),
+          for (final minutes in const [30, 60, 120])
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, Duration(minutes: minutes)),
+              child: Text(
+                minutes < 60 ? '$minutes minutos' : '${minutes ~/ 60} h',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final end = choice is EpgProgram
+        ? choice.end.add(const Duration(minutes: 3))
+        : now.add(choice as Duration);
+    final error = await downloads.addRecording(
+      channel: current,
+      start: now,
+      end: end,
+      programme: choice is EpgProgram ? choice.title : null,
+    );
+    if (!mounted) return;
+    closeOptions();
+    notify(
+      error ??
+          (xtreamMaxConnections == 1
+              ? 'A gravar. A conta só permite 1 ligação: se a imagem parar, '
+                    'deixa a gravar e vê mais tarde.'
+              : 'A gravar. Fica em Transferências.'),
+    );
+  }
+
   // --- Continuar como estava: áudio, legendas e atraso por título ---
   bool restorePending = false;
   Uri? restoredFor;
@@ -1267,6 +1364,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// A tocar a partir da fonte de reserva do operador.
   bool onBackup = false;
+
+  /// O que o leitor abre: o ficheiro descarregado (filmes/episódios, sem
+  /// internet) ou o endereço do fornecedor.
+  String get mediaSource {
+    if (!widget.live) {
+      final local = downloads.localPathFor(current);
+      if (local != null) return local;
+    }
+    final url = playingUrl;
+    return url.scheme == 'file' ? url.toFilePath() : url.toString();
+  }
+
+  /// A tocar a partir do aparelho (não usa a ligação ao fornecedor).
+  bool get playingLocal =>
+      current.url.scheme == 'file' ||
+      (!widget.live && downloads.localPathFor(current) != null);
 
   Uri get playingUrl =>
       (onBackup ? backupSources.backupFor(current) : null) ?? playing.url;
@@ -1647,6 +1760,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : (miniWindow.enabled ? enterMini : null),
       onCast: () => unawaited(startCast()),
       onGoLive: widget.live && casting == null ? goLive : null,
+      onRecord: widget.live && !playingLocal
+          ? () => unawaited(toggleRecording())
+          : null,
+      recordingLabel: activeRecordingLabel,
       castingTo: casting?.name,
       onStopCast: casting != null ? () => unawaited(stopCast()) : null,
       onStats: () => setState(() {
@@ -1770,6 +1887,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(setupPip());
     // PC: "Ecrã inteiro" é mesmo o ecrã todo, não só a janela da app.
     unawaited(desktopFullScreen.hold());
+    // Conta de 1 ligação: as transferências esperam enquanto se vê.
+    holdsDownloads = !playingLocal && xtreamMaxConnections == 1;
+    if (holdsDownloads) downloads.suspend();
     wakeTopBar();
     watchLatency();
     subscriptions
@@ -2018,9 +2138,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     }
     unawaited(
-      player.open(Media(playingUrl.toString(), start: resume)).catchError((
-        Object _,
-      ) {
+      player.open(Media(mediaSource, start: resume)).catchError((Object _) {
         if (mine == generation) onDrop();
       }),
     );
@@ -2173,6 +2291,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       unawaited(desktopFullScreen.release());
     }
+    if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
     for (final subscription in subscriptions) {
@@ -2219,6 +2338,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Barra de cima (nome do canal + voltar): por cima do vídeo e some
   /// sozinha, como noutros leitores; volta ao mexer o rato ou tocar.
   bool showTopBar = true;
+  bool holdsDownloads = false;
   Timer? topBarTimer;
 
   void wakeTopBar() {
