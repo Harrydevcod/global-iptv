@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.12.0 — 2026-12-18
+
+- Legendas: procura exata como o VLsub do VLC. A app calcula o "hash"
+  do OpenSubtitles do vídeo (início e fim do ficheiro: 2 pedidos pequenos
+  ao servidor, ou o ficheiro descarregado) e mostra primeiro, com ✔
+  "Sincronizada com este vídeo", as legendas feitas para essa versão.
+  Em contas de 1 ligação só usa o ficheiro descarregado (não corta a
+  imagem). Continua a procurar pelo nome, como antes.
+
 ## 0.11.0 — 2026-12-18
 
 **Transferências (ver sem internet)**

@@ -80,9 +80,14 @@ class SubtitleQuery {
     this.season,
     this.episode,
     this.languages = const ['pt-pt', 'pt-br', 'en'],
+    this.movieHash,
   });
   final String title;
   final int? year, season, episode;
+
+  /// Hash do vídeo (como o VLsub): encontra legendas feitas para esta
+  /// versão exata, já sincronizadas.
+  final String? movieHash;
 
   /// Códigos ISO (pt-pt, pt-br, en, es, fr…).
   final List<String> languages;
@@ -141,7 +146,11 @@ class SubtitleResult {
     required this.language,
     required this.handle,
     this.downloads = 0,
+    this.exactMatch = false,
   });
+
+  /// Feita para esta versão do vídeo (hash igual): já vem sincronizada.
+  final bool exactMatch;
   final SubtitleProvider provider;
   final String name;
   final String language;
@@ -242,6 +251,7 @@ class OpenSubtitlesProvider extends SubtitleProvider {
       if (query.year != null && query.season == null) 'year': '${query.year}',
       if (query.season != null) 'season_number': '${query.season}',
       if (query.episode != null) 'episode_number': '${query.episode}',
+      if (query.movieHash != null) 'moviehash': query.movieHash!,
     };
     final keys = params.keys.toList()..sort();
     final url = base
@@ -268,6 +278,7 @@ class OpenSubtitlesProvider extends SubtitleProvider {
           language: '${a['language'] ?? ''}',
           handle: '${file['file_id']}',
           downloads: a['download_count'] is int ? a['download_count'] : 0,
+          exactMatch: a['moviehash_match'] == true,
         ),
       );
     }

@@ -14,10 +14,12 @@ Future<SubtitleDocument?> showSubtitleSearch(
   required String title,
   SubtitleSettings? settings,
   SubtitleHttp? http,
+  Future<String?>? movieHash,
 }) => showDialog<SubtitleDocument>(
   context: context,
   builder: (_) => SubtitleSearchDialog(
     title: title,
+    movieHash: movieHash,
     settings: settings ?? subtitleSettings,
     http: http,
   ),
@@ -29,8 +31,12 @@ class SubtitleSearchDialog extends StatefulWidget {
     required this.title,
     required this.settings,
     this.http,
+    this.movieHash,
   });
   final String title;
+
+  /// Hash do vídeo a calcular (procura exata, como o VLsub do VLC).
+  final Future<String?>? movieHash;
   final SubtitleSettings settings;
   final SubtitleHttp? http;
   @override
@@ -93,12 +99,17 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
         if (languages.contains(l)) l,
     ];
     unawaited(settings.save());
+    final hash = await widget.movieHash
+        ?.timeout(const Duration(seconds: 20), onTimeout: () => null)
+        .catchError((Object _) => null);
+    if (!mounted) return;
     final q = SubtitleQuery(
       title: titleField.text.trim(),
       year: query.year,
       season: query.season,
       episode: query.episode,
       languages: settings.languages,
+      movieHash: hash,
     );
     setState(() {
       busy = true;
@@ -128,6 +139,8 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     }
 
     found.sort((a, b) {
+      // Sincronizadas com este vídeo primeiro.
+      if (a.exactMatch != b.exactMatch) return a.exactMatch ? -1 : 1;
       final byLang = rank(a).compareTo(rank(b));
       return byLang != 0 ? byLang : b.downloads.compareTo(a.downloads);
     });
@@ -248,7 +261,12 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                     final r = list[i];
                     return ListTile(
                       dense: true,
-                      leading: const Icon(Icons.subtitles_outlined),
+                      leading: Icon(
+                        r.exactMatch
+                            ? Icons.verified
+                            : Icons.subtitles_outlined,
+                        color: r.exactMatch ? const Color(0xff4caf50) : null,
+                      ),
                       title: Text(
                         r.name,
                         maxLines: 2,
@@ -256,6 +274,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                       ),
                       subtitle: Text(
                         [
+                          if (r.exactMatch) 'Sincronizada com este vídeo',
                           r.language,
                           r.provider.name,
                           if (r.downloads > 0) '${r.downloads} descargas',

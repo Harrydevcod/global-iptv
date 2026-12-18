@@ -24,6 +24,7 @@ import 'core/watch_progress.dart';
 import 'core/catalog_cache.dart';
 import 'core/stream_quality.dart';
 import 'core/xtream.dart';
+import 'subtitles/movie_hash.dart';
 import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
@@ -1271,7 +1272,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> searchSubtitle() async {
     closeOptions();
-    final doc = await showSubtitleSearch(context, title: current.title);
+    // Procura exata como o VLsub do VLC: hash do ficheiro (2 pedidos
+    // pequenos ao servidor, ou o ficheiro descarregado). Em contas de 1
+    // ligação só com o ficheiro no aparelho, para não cortar a imagem.
+    final local = downloads.localPathFor(current);
+    final Future<String?>? hash = local != null
+        ? osdbHashOfFile(local)
+        : xtreamMaxConnections == 1 || current.url.scheme == 'file'
+        ? (current.url.scheme == 'file'
+              ? osdbHashOfFile(current.url.toFilePath())
+              : null)
+        : osdbHashOfUrl(playingUrl);
+    final doc = await showSubtitleSearch(
+      context,
+      title: current.title,
+      movieHash: hash,
+    );
     if (doc != null && mounted) await loadSubtitle(doc);
     refocusPlayer();
   }
