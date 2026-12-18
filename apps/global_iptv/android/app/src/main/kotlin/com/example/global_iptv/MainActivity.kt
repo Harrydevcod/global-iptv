@@ -9,6 +9,10 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Rational
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -53,6 +57,51 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Atualização automática: instala o APK descarregado pela app.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/update")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "install" -> result.success(installApk(call.argument<String>("path") ?: ""))
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * "permission": abriu as definições para autorizar a app a instalar
+     * (o utilizador volta e carrega de novo); "started": abriu o instalador.
+     */
+    private fun installApk(path: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (_: ActivityNotFoundException) {
+                try {
+                    startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                }
+            }
+            return "permission"
+        }
+        val file = File(path)
+        if (!file.exists()) return "missing"
+        val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            startActivity(intent)
+            "started"
+        } catch (_: ActivityNotFoundException) {
+            "failed"
+        }
     }
 
     private var multicast: WifiManager.MulticastLock? = null

@@ -21,18 +21,21 @@ import 'pin_dialog.dart';
 import 'poster_grid.dart';
 import 'source_test_screen.dart';
 import '../l10n/strings.dart';
+import '../core/app_update.dart';
+import 'update_dialog.dart';
 
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.15.0',
+  defaultValue: '0.16.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
 const appBuild = String.fromEnvironment('GLOBAL_BUILD');
 
-String get appVersionLabel =>
-    appBuild.isEmpty ? appVersion : '$appVersion (compilação $appBuild)';
+String get appVersionLabel => appBuild.isEmpty
+    ? appVersion
+    : tr('{0} (compilação {1})', [appVersion, appBuild]);
 
 /// Definições comuns: perfis, contas, aparência, legendas, controlo
 /// parental e sobre.
@@ -760,6 +763,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
+                      if (appUpdater.supported)
+                        ListTile(
+                          key: const ValueKey('procurar-atualizacoes'),
+                          leading: const Icon(Icons.system_update),
+                          title: Text(tr('Procurar atualizações')),
+                          subtitle: Text(
+                            tr(
+                              'A app também procura sozinha, uma vez por dia.',
+                            ),
+                          ),
+                          onTap: () => checkForUpdatesNow(context, appVersion),
+                        ),
                     ]),
                   ],
                 ),

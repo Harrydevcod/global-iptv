@@ -751,4 +751,25 @@ const enStrings = <String, String>{
   'transferência {0}': 'transfer {0}',
   'tratamento {0}': 'processing {0}',
   '{0} itens': '{0} items',
+  '{0} (compilação {1})': '{0} (build {1})',
+  'Procurar atualizações': 'Check for updates',
+  'A app também procura sozinha, uma vez por dia.':
+      'The app also checks by itself, once a day.',
+  'A procurar atualizações…': 'Checking for updates…',
+  'Já tem a versão mais recente ({0}).':
+      'You already have the latest version ({0}).',
+  'A descarregar…': 'Downloading…',
+  'A descarregar… {0}%': 'Downloading… {0}%',
+  'A abrir o instalador…': 'Opening the installer…',
+  'Confirme "Instalar" no ecrã do Android.':
+      'Confirm "Install" on the Android screen.',
+  'Autorize "Instalar apps desconhecidas" para a GLOBAL IPTV, volte e carregue de novo em Atualizar.':
+      'Allow "Install unknown apps" for GLOBAL IPTV, come back and press Update again.',
+  'Não foi possível abrir o instalador. Pode descarregar a versão na página.':
+      'Could not open the installer. You can download the version from the page.',
+  'A transferência falhou. Confirme a internet e tente outra vez.':
+      'The download failed. Check the internet and try again.',
+  'Nova versão {0}': 'New version {0}',
+  'Ver na página': 'View page',
+  'Atualizar': 'Update',
 };

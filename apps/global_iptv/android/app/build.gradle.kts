@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -15,8 +17,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.global_iptv"
+        // Identificador definitivo: NUNCA mudar depois de distribuído (as
+        // atualizações só instalam por cima com o mesmo id e a mesma chave).
+        applicationId = "cv.globaliptv.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +32,35 @@ android {
         versionName = flutter.versionName
     }
 
+    // Chave de assinatura definitiva. Vem de android/key.properties (no PC,
+    // fora do git) ou das variáveis ANDROID_KEYSTORE_* (GitHub Actions).
+    // Sem nenhuma das duas, assina com a chave de depuração (só para testes).
+    val keyProps = Properties().apply {
+        val file = rootProject.file("key.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+    fun keyValue(prop: String, env: String): String? =
+        keyProps.getProperty(prop) ?: System.getenv(env)
+    val storePath = keyValue("storeFile", "ANDROID_KEYSTORE_PATH")
+
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = keyValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = keyValue("keyAlias", "ANDROID_KEY_ALIAS")
+                keyPassword = keyValue("keyPassword", "ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (storePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
@@ -46,4 +73,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // FileProvider (instalar atualizações).
+    implementation("androidx.core:core:1.13.1")
 }

@@ -9,6 +9,17 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.16.0 — 2026-12-18
+
+- **Atualização automática.** A app procura uma versão nova uma vez por dia
+  (e em Definições > Sobre > Procurar atualizações), mostra o que mudou e
+  instala com um toque: no Android abre o instalador do sistema, no Windows
+  atualiza sozinha e volta a abrir.
+- **Identificador definitivo da app Android: `cv.globaliptv.app`**, assinada
+  com a chave definitiva. Esta versão instala-se como app nova: desinstale a
+  antiga (`com.example.global_iptv`) depois de entrar na conta na nova.
+- Cada versão fica publicada em GitHub Releases (APK e instalador).
+
 ## 0.15.0 — 2026-12-18
 
 - App em **Português ou Inglês**. A língua escolhe-se no 1.º arranque (ou no

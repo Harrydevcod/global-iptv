@@ -62,6 +62,8 @@ import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
 import 'l10n/strings.dart';
 import 'l10n/language_screen.dart';
+import 'core/app_update.dart';
+import 'tv/update_dialog.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,6 +71,8 @@ Future<void> main(List<String> args) async {
   await initMiniWindow();
   // Língua da interface (ou a escolhida no instalador do Windows).
   await loadAppLanguage();
+  // Procura versões novas (uma vez por dia, só na janela principal).
+  autoUpdateChecks = true;
   // Cópia local dos catálogos: as secções abrem logo e atualizam depois.
   defaultCatalogCache = CatalogDiskCache();
   // Qualidade escolhida (Automática por defeito) antes do 1.º canal.
@@ -120,6 +124,19 @@ class _GlobalIptvState extends State<GlobalIptv> {
   void initState() {
     super.initState();
     appLanguage.addListener(_languageChanged);
+    if (autoUpdateChecks && widget.home == null && appUpdater.supported) {
+      unawaited(_checkUpdates());
+    }
+  }
+
+  /// Versão nova: avisa no ecrã inicial (nunca por cima de um vídeo).
+  Future<void> _checkUpdates() async {
+    await Future<void>.delayed(const Duration(seconds: 8));
+    final release = await appUpdater.checkDaily(appVersion);
+    final navigator = appNavigator.currentState;
+    if (release == null || !mounted || navigator == null) return;
+    if (navigator.canPop() || !appLanguageChosen.value) return;
+    await showUpdateDialog(navigator.context, release);
   }
 
   @override

@@ -10,6 +10,9 @@ on:
       - '.github/workflows/windows-installer.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
@@ -83,3 +86,14 @@ jobs:
           name: global-iptv-windows-setup-${{ steps.ver.outputs.name }}-${{ github.run_number }}
           path: apps/global_iptv/build/installer/*.exe
           retention-days: 30
+
+      # Atualização automática: nome fixo por versão na release.
+      - name: Publicar na release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.ver.outputs.name }}
+          cp build/installer/*.exe "build/installer/GlobalIPTV-Setup-$v.exe" 2>/dev/null || true
+          ../../.github/scripts/publish-release.sh "$v" "build/installer/GlobalIPTV-Setup-$v.exe"
