@@ -8,6 +8,8 @@ import android.provider.Settings
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Environment
+import android.os.storage.StorageManager
 import android.util.Rational
 import android.content.ActivityNotFoundException
 import android.net.Uri
@@ -116,6 +118,16 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Conteúdo local: ler discos, pens e cartões SD.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/storage")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasAccess" -> result.success(hasStorageAccess())
+                    "requestAccess" -> { requestStorageAccess(); result.success(null) }
+                    "volumes" -> result.success(storageVolumes())
+                    else -> result.notImplemented()
+                }
+            }
         // Atualização automática: instala o APK descarregado pela app.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/update")
             .setMethodCallHandler { call, result ->
@@ -161,6 +173,77 @@ class MainActivity : FlutterActivity() {
         } catch (_: ActivityNotFoundException) {
             "failed"
         }
+    }
+
+    private fun hasStorageAccess(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Environment.isExternalStorageManager()
+        } else {
+            checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+
+    /**
+     * Android 11+: abre "Acesso a todos os ficheiros" desta app (algumas
+     * boxes só têm a lista geral). Android 10 ou anterior: pede a
+     * permissão de armazenamento.
+     */
+    private fun requestStorageAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val intents = listOf(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName"),
+                ),
+                Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+            for (intent in intents) {
+                try {
+                    startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    return
+                } catch (_: Exception) {
+                }
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 42)
+        }
+    }
+
+    /** Memória interna, cartões SD e discos/pens USB montados. */
+    private fun storageVolumes(): List<Map<String, Any>> {
+        val found = mutableListOf<Map<String, Any>>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                val manager = getSystemService(Context.STORAGE_SERVICE) as StorageManager
+                for (volume in manager.storageVolumes) {
+                    if (volume.state != Environment.MEDIA_MOUNTED &&
+                        volume.state != Environment.MEDIA_MOUNTED_READ_ONLY
+                    ) continue
+                    val path = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        volume.directory?.absolutePath
+                    } else {
+                        try {
+                            volume.javaClass.getMethod("getPath").invoke(volume) as? String
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } ?: continue
+                    found.add(
+                        mapOf(
+                            "path" to path,
+                            "label" to (volume.getDescription(this) ?: path),
+                            "removable" to volume.isRemovable,
+                        ),
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return found
     }
 
     private var askedNotifications = false

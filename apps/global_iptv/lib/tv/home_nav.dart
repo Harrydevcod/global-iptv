@@ -12,7 +12,8 @@ enum HomeNav {
   movies('Filmes', Icons.movie_outlined),
   series('Séries', Icons.video_library_outlined),
   search('Pesquisa', Icons.search),
-  downloads('Transferências', Icons.download_outlined);
+  downloads('Transferências', Icons.download_outlined),
+  local('Conteúdo local', Icons.sd_storage_outlined);
 
   const HomeNav(this.label, this.icon);
   final String label;

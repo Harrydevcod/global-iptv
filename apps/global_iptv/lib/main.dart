@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 // media_kit_video ainda usa os widgets Material do SDK; migrar em conjunto.
 // ignore: deprecated_member_use
@@ -13,6 +14,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/content_language.dart';
 import 'core/downloads.dart';
+import 'core/local_library.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/pip.dart';
@@ -34,6 +36,7 @@ import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
+import 'tv/local_screen.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
 import 'tv/history_dialog.dart';
@@ -93,6 +96,8 @@ Future<void> main(List<String> args) async {
   unawaited(contentLanguage.load());
   unawaited(trailerFinder.load());
   unawaited(subtitleSettings.load());
+  // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
+  unawaited(localLibrary.load());
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)
@@ -587,8 +592,27 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(openXtream(searchSection));
       case HomeNav.downloads:
         unawaited(openDownloads());
+      case HomeNav.local:
+        unawaited(openLocal());
     }
   }
+
+  /// Conteúdo local: filmes e séries de discos, pens e cartões SD.
+  Future<void> openLocal() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => LocalLibraryScreen(
+        onPlay: (context, entries, index) => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => entries.length > 1
+                ? PlayerScreen.episodes(episodes: entries, episodeIndex: index)
+                : PlayerScreen(entry: entries[index]),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Transferências e gravações (funciona sem internet).
   Future<void> openDownloads() => Navigator.push(
@@ -767,6 +791,15 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: tr('Temporadas e episódios'),
             icon: Icons.video_library_outlined,
             onPressed: () => openXtream(2),
+          ),
+          HomeTile(
+            key: const Key('inicio-conteudo-local'),
+            width: double.infinity,
+            title: tr('Conteúdo local'),
+            subtitle: tr('Discos, pens e cartões SD'),
+            icon: Icons.sd_storage_outlined,
+            accent: const Color(0xff4fc3f7),
+            onPressed: openLocal,
           ),
           HomeTile(
             width: double.infinity,
@@ -2236,10 +2269,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
       });
     }
     unawaited(
-      player.open(Media(mediaSource, start: resume)).catchError((Object _) {
-        if (mine == generation) onDrop();
-      }),
+      applyLocalSubtitles()
+          .then((_) => player.open(Media(mediaSource, start: resume)))
+          .catchError((Object _) {
+            if (mine == generation) onDrop();
+          }),
     );
+  }
+
+  /// Conteúdo local: as legendas ao lado do vídeo (mesmo nome, pasta Subs)
+  /// entram como faixas; o mpv escolhe pela língua da app.
+  Future<void> applyLocalSubtitles() async {
+    final native = player.platform;
+    if (native is! NativePlayer || widget.live) return;
+    final path = current.url.scheme == 'file' ? current.url.toFilePath() : null;
+    final separator = Platform.isWindows ? ';' : ':';
+    final subs = [
+      if (path != null)
+        for (final s in localLibrary.subtitlesFor(path))
+          if (!s.path.contains(separator) || Platform.isWindows) s.path,
+    ];
+    try {
+      await native.setProperty('sub-auto', subs.isEmpty ? 'exact' : 'no');
+      await native.setProperty('sub-files', subs.join(separator));
+      if (subs.isNotEmpty) {
+        await native.setProperty(
+          'slang',
+          appLanguage.value == 'en'
+              ? 'en,eng'
+              : 'pt,por,pt-PT,pob,pt-BR,en,eng',
+        );
+      }
+    } catch (_) {
+      // mpv sem estas opções: toca sem as legendas externas.
+    }
   }
 
   /// Vídeo parado a carregar demasiado tempo sem erro: volta a ligar.

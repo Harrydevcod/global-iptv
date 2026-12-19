@@ -805,4 +805,54 @@ const enStrings = <String, String>{
   'Copiar': 'Copy',
   'A sua conta declara {0} ligação(ões) e está a ver {1} canais. Se algum quadro parar, o fornecedor está a aplicar o limite.':
       'Your account allows {0} connection(s) and you are watching {1} channels. If a tile stops, the provider is enforcing the limit.',
+  'A app precisa de autorização para ler discos, pens e cartões SD.':
+      'The app needs permission to read drives, USB sticks and SD cards.',
+  'A app procura em todas as pastas': 'The app looks in every folder',
+  'A app separa filmes, séries e documentários':
+      'The app sorts movies, series and documentaries',
+  'A ler {0}: {1} vídeos em {2} pastas':
+      'Reading {0}: {1} videos in {2} folders',
+  'Adicionar conteúdo': 'Add content',
+  'Adicionar esta pasta': 'Add this folder',
+  'Conteúdo local': 'Local content',
+  'Conteúdo local: {0} vídeos.': 'Local content: {0} videos.',
+  'Dar acesso': 'Allow access',
+  'Disco desligado': 'Drive disconnected',
+  'Discos, pens e cartões SD': 'Drives, USB sticks and SD cards',
+  'Episódio {0}': 'Episode {0}',
+  'Escolher disco': 'Choose drive',
+  'Escolher pasta': 'Choose folder',
+  'Escolher um ou mais vídeos': 'Choose one or more videos',
+  'Escolher vídeos': 'Choose videos',
+  'Especiais': 'Specials',
+  'Ficheiros soltos': 'Single files',
+  'Filmes, séries ou documentários dentro dela':
+      'Movies, series or documentaries inside it',
+  'Ler de novo': 'Read again',
+  'Ligue um disco, uma pen ou um cartão SD e adicione as pastas com filmes, séries ou documentários.':
+      'Connect a drive, USB stick or SD card and add the folders with movies, series or documentaries.',
+  'Não encontrei discos ligados a este aparelho.':
+      'No drives found on this device.',
+  'Não há vídeos nas pastas escolhidas, ou o disco está desligado.':
+      'There are no videos in the chosen folders, or the drive is disconnected.',
+  'O que tem esta pasta?': 'What is in this folder?',
+  'Opções': 'Options',
+  'Pasta pelo seletor do sistema': 'Folder using the system picker',
+  'Pastas e discos': 'Folders and drives',
+  'Tirar da biblioteca': 'Remove from library',
+  'Toque em "Dar acesso" e ative "Permitir acesso a todos os ficheiros" para a GLOBAL IPTV. Depois volte aqui.':
+      'Tap "Allow access" and turn on "Allow access to manage all files" for GLOBAL IPTV. Then come back here.',
+  'Um disco, pen ou cartão SD inteiro': 'A whole drive, USB stick or SD card',
+  'Uma pasta': 'A folder',
+  'Usar {0}': 'Use {0}',
+  'Ver tudo': 'See all',
+  'legendas': 'subtitles',
+  'lido às {0}': 'read at {0}',
+  '{0} episódios': '{0} episodes',
+  '{0} temporadas': '{0} seasons',
+  '{0} versões': '{0} versions',
+  '{0} vídeos': '{0} videos',
+  '{0} vídeos nesta pasta': '{0} videos in this folder',
+  'Memória interna': 'Internal storage',
+  'Pasta pessoal': 'Home folder',
 };

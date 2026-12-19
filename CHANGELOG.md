@@ -9,6 +9,20 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.19.0 — 2026-12-19
+
+- **Conteúdo local.** Novo cartão "Conteúdo local" no ecrã inicial e no menu:
+  ligue um disco, uma pen ou um cartão SD e adicione uma pasta, o disco
+  inteiro ou ficheiros soltos. A app separa Filmes, Séries e Documentários,
+  junta versões (1080p, 4K), temporadas e episódios, e toca ali mesmo.
+- **Legendas ao lado do vídeo** (`Filme.pt.srt`, `.en.forced.srt`, pasta
+  `Subs`) entram sozinhas como faixas; escolhe a da língua da app.
+- **Nomes como no Jellyfin/Plex:** `Título (Ano)/`, `Season 01`, `S01E01`,
+  `1x01`, `Temporada 1`; também aceita nomes de "release" desarrumados.
+- **Disco desligado:** os títulos saem da lista e voltam ao ligar de novo.
+- **Android:** pede "Acesso a todos os ficheiros" para ler pens e cartões SD;
+  navegador de pastas com o comando da TV.
+
 ## 0.18.1 — 2026-12-19
 
 - **Multiview sem limite.** Abre sempre 2 ou 4 canais, mesmo que a conta
