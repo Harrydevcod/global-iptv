@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { width: 1920px; height: 1080px; overflow: hidden; margin: 0; }
+body { background: #05070d; color: #e8edf7; font-family: 'Samsung One', 'LG Smart', Roboto, Arial, sans-serif; }
+body.playing, body.playing #root { background: transparent; }
+* { box-sizing: border-box; }
+
+/* Foco de TV: contorno branco com brilho laranja (igual à app Flutter). */
+.focus-ring { outline: 4px solid #fff; outline-offset: -4px; box-shadow: 0 0 0 2px #ff7a1a, 0 0 28px rgba(255, 122, 26, 0.55); }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Configuração da app Samsung Tizen. O scripts/package.mjs copia isto para build/tizen
+     e põe a versão do package.json. O id do pacote (GlbIPTV001) tem 10 caracteres, como a Samsung exige. -->
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="http://globaliptv.cv/tv" version="__VERSION__" viewmodes="maximized">
+    <access origin="*" subdomains="true"></access>
+    <tizen:application id="GlbIPTV001.GlobalIPTV" package="GlbIPTV001" required_version="2.3"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+    <icon src="icon.png"/>
+    <name>Global IPTV</name>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/productinfo"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

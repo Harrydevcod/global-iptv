@@ -1,0 +1,50 @@
+# Gera a app Samsung Tizen (apps/global_iptv_web) pronta a assinar e instalar.
+# Descarregar: separador Actions > última execução > Artifacts > GlobalIPTV-tizen.
+# Depois, no PC: descompactar e correr instalar-samsung.ps1 (ver docs/tv-samsung.md).
+name: App Samsung Tizen
+
+on:
+  push:
+    paths:
+      - 'apps/global_iptv_web/**'
+      - '.github/workflows/tv-samsung.yml'
+  pull_request:
+    paths:
+      - 'apps/global_iptv_web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tizen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tizen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/global_iptv_web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/global_iptv_web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        # Servidor do operador pré-preenchido: variável do repositório
+        # GLOBAL_DEFAULT_SERVER (Settings > Secrets and variables > Actions > Variables).
+        env:
+          VITE_DEFAULT_SERVER: ${{ vars.GLOBAL_DEFAULT_SERVER }}
+        run: npm run build
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalIPTV-tizen
+          path: apps/global_iptv_web/build/*.zip
+          retention-days: 30
