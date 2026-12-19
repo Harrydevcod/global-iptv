@@ -2027,7 +2027,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     wakeTopBar();
     watchLatency();
     subscriptions
-      ..add(player.stream.error.listen((_) => onDrop()))
+      ..add(player.stream.error.listen(onPlayerError))
       ..add(player.stream.width.listen((_) => updatePip()))
       ..add(
         player.stream.playing.listen((playing) {
@@ -2287,12 +2287,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (native is! NativePlayer || widget.live) return;
     final path = current.url.scheme == 'file' ? current.url.toFilePath() : null;
     final separator = Platform.isWindows ? ';' : ':';
-    final subs = [
+    // Línguas preferidas primeiro; no máximo 12 ficheiros (as pastas Subs
+    // das "releases" trazem 30+ e cada uma atrasa a abertura). `.sub` sem
+    // o `.idx` não abre e dava erro no leitor.
+    final preferred = appLanguage.value == 'en'
+        ? const ['en']
+        : const ['pt', 'pt-BR', 'en'];
+    int rank(LocalSubtitle s) {
+      final i = preferred.indexOf(s.language ?? '');
+      return i < 0 ? preferred.length : i;
+    }
+
+    final candidates = [
       if (path != null)
         for (final s in localLibrary.subtitlesFor(path))
-          if (!s.path.contains(separator) || Platform.isWindows) s.path,
-    ];
+          if (!s.path.contains(separator) &&
+              !s.path.toLowerCase().endsWith('.sub'))
+            s,
+    ]..sort((a, b) => rank(a).compareTo(rank(b)));
+    final subs = [for (final s in candidates.take(12)) s.path];
     try {
+      // Ficheiro no disco: não precisa de 10 min de memória à frente (num
+      // disco USB lento isso só gasta leitura); filmes da internet sim.
+      final local = path != null;
+      await native.setProperty('demuxer-readahead-secs', local ? '60' : '600');
+      await native.setProperty('cache-secs', local ? '60' : '600');
+      await native.setProperty('cache-pause-wait', local ? '1' : '3');
       await native.setProperty('sub-auto', subs.isEmpty ? 'exact' : 'no');
       await native.setProperty('sub-files', subs.join(separator));
       if (subs.isNotEmpty) {
@@ -2306,6 +2326,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } catch (_) {
       // mpv sem estas opções: toca sem as legendas externas.
     }
+  }
+
+  /// O mpv avisa de muitos erros que não param o vídeo (legenda que não
+  /// abre, faixa de áudio rara, capa dentro do MKV). Em filmes, séries e
+  /// conteúdo local só volta a abrir se o vídeo não arrancou ou parou de
+  /// andar; antes, cada aviso recomeçava o vídeo.
+  void onPlayerError(String message) {
+    unawaited(
+      errorLog.record(
+        'Leitor: $message',
+        null,
+        context: widget.live
+            ? 'direto'
+            : playingLocal
+            ? 'local'
+            : 'filme/série',
+      ),
+    );
+    if (widget.live) {
+      onDrop();
+      return;
+    }
+    final mine = generation;
+    final before = player.state.position;
+    Timer(const Duration(seconds: 3), () {
+      if (!mounted || mine != generation || failed) return;
+      final opened = player.state.duration > Duration.zero;
+      final moving = player.state.position != before;
+      if (!opened || (player.state.playing && !moving)) onDrop();
+    });
   }
 
   /// Vídeo parado a carregar demasiado tempo sem erro: volta a ligar.

@@ -9,6 +9,18 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.20.1 — 2026-12-19
+
+- **Vídeos locais que recomeçavam ou paravam:** avisos do leitor que não
+  param o vídeo (legenda que não abre, faixa de áudio rara, capa dentro do
+  MKV) já não fazem o vídeo voltar a abrir; só volta a tentar se não
+  arrancar ou deixar de andar. Vale também para filmes e séries online.
+- **Conteúdo local mais leve:** lê 1 min à frente do disco (em vez de 10),
+  no máximo 12 legendas por vídeo (línguas preferidas primeiro), e ignora
+  `.sub` sem `.idx`.
+- **Registo de erros:** os erros do leitor ficam em Definições > Sobre >
+  Registo de erros, para se perceber que ficheiros falham.
+
 ## 0.20.0 — 2026-12-19
 
 - **Conteúdo local organizado como uma videoteca:** capas em mosaico (ou
