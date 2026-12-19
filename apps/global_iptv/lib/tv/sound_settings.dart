@@ -23,6 +23,7 @@ class SoundPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          FilterNotice(prefs: p),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Wrap(
@@ -149,6 +150,7 @@ class MusicSoundPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            FilterNotice(prefs: p),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Wrap(
@@ -270,3 +272,38 @@ Future<void> showMusicSoundSheet(BuildContext context) =>
         ),
       ),
     );
+
+/// Aviso quando o leitor deste aparelho não tem os filtros de som.
+class FilterNotice extends StatelessWidget {
+  const FilterNotice({super.key, required this.prefs});
+  final AudioPrefs prefs;
+
+  @override
+  Widget build(BuildContext context) {
+    if (prefs.available == null || prefs.supported) {
+      return const SizedBox.shrink();
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      key: const Key('som-sem-filtros'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: scheme.tertiary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tr(
+                'O leitor deste aparelho não tem os filtros de graves e '
+                'equalizador. O som toca sem efeitos, mas os graves do 5.1 '
+                'continuam na mistura.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

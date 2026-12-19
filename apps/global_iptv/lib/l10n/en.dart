@@ -1081,4 +1081,6 @@ const enStrings = <String, String>{
       'Bypasses the Windows mixer: better quality, but other apps are muted while it plays',
   'Graves, agudos e diálogos (toda a app)':
       'Bass, treble and dialogue (whole app)',
+  'O leitor deste aparelho não tem os filtros de graves e equalizador. O som toca sem efeitos, mas os graves do 5.1 continuam na mistura.':
+      "This device's player doesn't have the bass and equalizer filters. Sound plays without effects, but the 5.1 bass is still in the mix.",
 };

@@ -70,29 +70,58 @@ String soundFilter({
   bool loud = false,
   bool night = false,
   List<double> bands = const [],
+  Set<String>? available,
 }) {
+  // O mpv de cada aparelho traz filtros diferentes (o do Windows vem sem
+  // quase nenhum). Um filtro que falte deita abaixo o som e o vídeo, por
+  // isso só se usa o que existe, com alternativas equivalentes.
+  bool has(String f) => available == null || available.contains(f);
+  String? pick(List<String> options) => options.where(has).firstOrNull;
+  final low = pick(const ['bass', 'lowshelf']);
+  final high = pick(const ['treble', 'highshelf']);
+  final peak = has('equalizer') ? 'equalizer' : null;
   String n(double v) => v.toStringAsFixed(1);
-  final chain = <String>[
+  String? shelf(String? name, double g, num f, double w) =>
+      name == null ? null : '$name=g=${n(g)}:f=$f:w=$w';
+  final chain = <String?>[
     // Graves: prateleira abaixo dos ~100 Hz (bombo, baixo, explosões).
-    if (bass != 0) 'bass=g=${n(bass)}:f=100:w=0.7',
-    if (treble != 0) 'treble=g=${n(treble)}:f=6000:w=0.7',
+    if (bass != 0) shelf(low, bass, 100, 0.7),
+    if (treble != 0) shelf(high, treble, 6000, 0.7),
     // Equalizador da música: picos de uma oitava em cada banda.
     for (final (i, g) in bands.indexed)
       if (g != 0 && i < eqBands.length)
         i == 0
-            ? 'bass=g=${n(g)}:f=${eqBands[i].toStringAsFixed(0)}:w=0.8'
+            ? shelf(low, g, eqBands[i].round(), 0.8)
             : i == eqBands.length - 1
-            ? 'treble=g=${n(g)}:f=${eqBands[i].toStringAsFixed(0)}:w=0.8'
-            : 'equalizer=f=${eqBands[i].toStringAsFixed(0)}:t=o:w=1:g=${n(g)}',
-    if (night)
+            ? shelf(high, g, eqBands[i].round(), 0.8)
+            : peak == null
+            ? null
+            : '$peak=f=${eqBands[i].round()}:t=o:w=1:g=${n(g)}',
+    if (night && has('acompressor'))
       'acompressor=threshold=0.08:ratio=4:attack=15:release=200:makeup=2.5',
-    if (loud) 'dynaudnorm=f=300:g=15:p=0.9:m=8',
-  ];
+    if (loud && has('dynaudnorm')) 'dynaudnorm=f=300:g=15:p=0.9:m=8',
+  ].whereType<String>().toList();
   if (chain.isEmpty) return '';
   // No fim, um limitador: o reforço dos graves nunca "rebenta" (distorção).
-  chain.add('alimiter=limit=0.97:attack=5:release=50:level=disabled');
+  if (has('alimiter')) {
+    chain.add('alimiter=limit=0.97:attack=5:release=50:level=disabled');
+  }
   return 'lavfi=[${chain.join(',')}]';
 }
+
+/// Lê a lista "Available libavfilter filters" que o mpv escreve com af=help.
+Set<String> parseFilterHelp(Iterable<String> lines) {
+  final names = <String>{};
+  for (final line in lines) {
+    final m = RegExp(r'^\s*([a-z0-9_-]+)\s{2,}\S').firstMatch(line);
+    if (m != null) names.add(m.group(1)!);
+  }
+  return names;
+}
+
+/// Erro do mpv quando um filtro de som não existe ou falha.
+bool isAudioFilterError(String message) =>
+    message.toLowerCase().contains('audio filter');
 
 /// Propriedades de som aplicadas a todos os leitores.
 Map<String, String> soundProperties(
@@ -100,12 +129,15 @@ Map<String, String> soundProperties(
   bool music = false,
   bool normalize = false,
   bool exclusive = false,
+  double headroom = 0,
 }) => {
   // Filmes 5.1/7.1 em colunas/auscultadores de 2 canais: o mpv deita fora
   // o canal dos graves (LFE) ao misturar. Aqui entra na mistura. A troca de
   // frequência (ex.: 44,1 → 48 kHz) usa o filtro mais fino.
   'audio-swresample-o': 'lfe_mix_level=1,filter_size=64,phase_shift=12',
   'af': filter,
+  // Sem limitador, baixa um pouco o volume para o reforço não distorcer.
+  'volume-gain': headroom.toStringAsFixed(1),
   if (music) ...{
     // Volume igual entre faixas e álbuns (etiquetas ReplayGain).
     'replaygain': normalize ? 'album' : 'no',
@@ -132,6 +164,7 @@ class AudioPrefs extends ChangeNotifier {
 
   final _players = <NativePlayer>{};
   final _music = <NativePlayer>{};
+  final _guards = <NativePlayer, StreamSubscription<String>>{};
 
   /// Leitor de música: equalizador, volume igual entre faixas, exclusivo.
   MusicEq musicEq = MusicEq.off;
@@ -139,8 +172,28 @@ class AudioPrefs extends ChangeNotifier {
   bool normalize = true;
   bool exclusive = false;
 
-  String get filter =>
-      soundFilter(bass: bass, treble: treble, loud: loud, night: night);
+  /// Filtros que o mpv deste aparelho tem (null = ainda não se sabe).
+  Set<String>? available;
+
+  /// Os filtros falharam num leitor: o som fica sem efeitos até reiniciar.
+  bool broken = false;
+  Future<void>? _probing;
+
+  /// Este aparelho consegue reforçar graves/agudos e equalizar?
+  bool get supported =>
+      !broken &&
+      available != null &&
+      (available!.contains('bass') || available!.contains('lowshelf'));
+
+  Set<String>? get _usable => broken ? const {} : available;
+
+  String get filter => soundFilter(
+    bass: bass,
+    treble: treble,
+    loud: loud,
+    night: night,
+    available: _usable,
+  );
 
   String get musicFilter => soundFilter(
     bass: bass,
@@ -148,7 +201,59 @@ class AudioPrefs extends ChangeNotifier {
     loud: loud,
     night: night,
     bands: musicEq == MusicEq.off ? const [] : bands,
+    available: _usable,
   );
+
+  double _headroom(String filter) {
+    if (filter.isEmpty || filter.contains('alimiter')) return 0;
+    final boost = [
+      bass,
+      treble,
+      if (musicEq != MusicEq.off) ...bands,
+    ].fold<double>(0, (a, b) => b > a ? b : a);
+    return -(boost / 2).clamp(0, 6).toDouble();
+  }
+
+  /// Pergunta ao mpv que filtros tem (af=help). Uma vez por arranque.
+  Future<void> probe() => _probing ??= () async {
+    Player? player;
+    try {
+      player = Player(
+        configuration: const PlayerConfiguration(logLevel: MPVLogLevel.info),
+      );
+      final lines = <String>[];
+      final done = Completer<void>();
+      var inList = false;
+      final sub = player.stream.log.listen((l) {
+        final text = l.text.trim();
+        if (text.startsWith('Available libavfilter filters')) {
+          inList = true;
+        } else if (text.startsWith('If libavfilter filters clash')) {
+          if (!done.isCompleted) done.complete();
+        } else if (inList) {
+          lines.add(text);
+        }
+      });
+      final native = player.platform;
+      if (native is NativePlayer) {
+        await native.setProperty('vo', 'null');
+        await native.setProperty('ao', 'null');
+        try {
+          await native.setProperty('af', 'help');
+        } catch (_) {}
+        await done.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+      }
+      await sub.cancel();
+      available = parseFilterHelp(lines);
+    } catch (_) {
+      available = const {};
+    } finally {
+      try {
+        await player?.dispose();
+      } catch (_) {}
+    }
+    notifyListeners();
+  }();
 
   void chooseEq(MusicEq eq) {
     musicEq = eq;
@@ -252,6 +357,16 @@ class AudioPrefs extends ChangeNotifier {
     if (native is! NativePlayer) return;
     _players.add(native);
     if (music) _music.add(native);
+    // Rede de segurança: se um filtro falhar, tira-os logo (o leitor volta
+    // a ligar sozinho e já sem filtros).
+    _guards[native] ??= player.stream.error.listen((message) {
+      if (!isAudioFilterError(message) || broken) return;
+      broken = true;
+      notifyListeners();
+      for (final p in [..._players]) {
+        unawaited(_apply(p));
+      }
+    });
     await _apply(native);
   }
 
@@ -260,16 +375,24 @@ class AudioPrefs extends ChangeNotifier {
     if (native is NativePlayer) {
       _players.remove(native);
       _music.remove(native);
+      unawaited(_guards.remove(native)?.cancel());
     }
   }
 
   Future<void> _apply(NativePlayer p) async {
+    if (available == null) {
+      await probe().timeout(const Duration(seconds: 4), onTimeout: () {});
+      // Sem resposta do mpv: sem filtros (seguro).
+      available ??= const {};
+    }
     final music = _music.contains(p);
+    final chosen = music ? musicFilter : filter;
     final props = soundProperties(
-      music ? musicFilter : filter,
+      chosen,
       music: music,
       normalize: normalize,
       exclusive: exclusive && Platform.isWindows,
+      headroom: _headroom(chosen),
     );
     for (final e in props.entries) {
       try {
@@ -278,6 +401,7 @@ class AudioPrefs extends ChangeNotifier {
         // Leitor já fechado.
         _players.remove(p);
         _music.remove(p);
+        unawaited(_guards.remove(p)?.cancel());
         return;
       } catch (_) {
         // Propriedade que este mpv não conhece: segue com as outras.

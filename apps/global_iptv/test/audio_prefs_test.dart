@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/audio_prefs.dart';
 import 'package:global_iptv/tv/sound_settings.dart';
+import 'package:media_kit/media_kit.dart';
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -116,4 +117,71 @@ void main() {
     await tester.pump();
     expect(p.normalize, isFalse);
   });
+
+  test('só usa os filtros que o mpv do aparelho tem', () {
+    // Windows (media_kit): quase nada. Sem filtros: sem efeitos.
+    expect(soundFilter(bass: 7, treble: 2, available: const {}), '');
+    expect(
+      soundFilter(bass: 0, treble: 0, night: true, available: const {}),
+      '',
+    );
+    // Alternativas: prateleiras em vez de bass/treble, sem limitador.
+    final shelves = soundFilter(
+      bass: 7,
+      treble: 2,
+      night: true,
+      bands: const [3, 0, 2, 0, 0, 4],
+      available: const {'lowshelf', 'highshelf'},
+    );
+    expect(shelves, contains('lowshelf=g=7.0:f=100'));
+    expect(shelves, contains('lowshelf=g=3.0:f=60'));
+    expect(shelves, contains('highshelf=g=4.0:f=15000'));
+    expect(shelves, isNot(contains('equalizer')));
+    expect(shelves, isNot(contains('alimiter')));
+    expect(shelves, isNot(contains('acompressor')));
+    expect(
+      parseFilterHelp([
+        'bass             Boost or cut lower frequencies.',
+        'equalizer        Apply two-pole peaking equalization (EQ) filter.',
+        'prefix them with lavfi- to select the libavfilter one.',
+      ]),
+      {'bass', 'equalizer'},
+    );
+    expect(isAudioFilterError('Audio filter initialized failed!'), isTrue);
+    expect(isAudioFilterError('Failed to open http://x'), isFalse);
+    expect(soundProperties('', headroom: -3)['volume-gain'], '-3.0');
+  });
+
+  testWidgets('aviso quando o aparelho não tem filtros', (tester) async {
+    final p = AudioPrefs()..available = const {};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: SoundPanel(prefs: p)),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('som-sem-filtros')), findsOneWidget);
+    p.available = const {'bass', 'treble', 'alimiter'};
+    p.notifyListeners();
+    await tester.pump();
+    expect(find.byKey(const Key('som-sem-filtros')), findsNothing);
+  });
+
+  test('pergunta ao mpv que filtros tem (libmpv real)', () async {
+    try {
+      MediaKit.ensureInitialized();
+    } catch (_) {
+      markTestSkipped('sem libmpv');
+      return;
+    }
+    final p = AudioPrefs();
+    await p.probe();
+    if (p.available!.isEmpty) {
+      markTestSkipped('sem libmpv');
+      return;
+    }
+    expect(p.available, contains('bass'));
+    expect(p.supported, isTrue);
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }

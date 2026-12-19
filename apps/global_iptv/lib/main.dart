@@ -103,6 +103,7 @@ Future<void> main(List<String> args) async {
   unawaited(contentLanguage.load());
   unawaited(trailerFinder.load());
   unawaited(audioPrefs.load());
+  unawaited(audioPrefs.probe());
   unawaited(subtitleSettings.load());
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
   localLibrary.onCatalog = localMetadata.apply;

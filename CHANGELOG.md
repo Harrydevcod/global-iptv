@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.25.1 — 2026-12-19
+
+Correção:
+- Canais em direto a falhar (som e vídeo aos soluços) com qualquer modo de som que não fosse "Original". O leitor do Windows vem sem a maioria dos filtros de som e o canal religava sem parar. Agora a app pergunta ao leitor que filtros tem e só usa esses (com alternativas equivalentes); se mesmo assim algum falhar, tira os efeitos e o canal continua.
+- Definições > Som e o equalizador avisam quando o aparelho não tem estes filtros. Os graves do 5.1 continuam na mistura estéreo em todos os aparelhos.
+
 ## 0.25.0 — 2026-12-19
 
 - **Equalizador no leitor de música** (botão "Equalizador" no ecrã "A
