@@ -8,6 +8,7 @@ import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import { PosterArt } from '../ui/Poster';
 import { Spinner } from '../ui/Spinner';
+import { tr } from '../i18n';
 
 // Temporadas e episódios de uma série (episodesView em xtream_screen.dart).
 
@@ -78,7 +79,7 @@ export function Episodes({ series }: { series: VodItem }) {
       seasonsCache.set(cacheKey, g);
       setGroups(g);
     } catch (e) {
-      setError(e instanceof XtreamError ? e.message : 'Não foi possível carregar os episódios. Verifique a ligação e tente de novo.');
+      setError(e instanceof XtreamError ? e.message : tr('Não foi possível carregar os episódios. Verifique a ligação e tente de novo.'));
     }
   }
 
@@ -127,7 +128,7 @@ export function Episodes({ series }: { series: VodItem }) {
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="flex flex-wrap">
                 {seasons.map((s) => (
-                  <SeasonChip key={s} label={Number(s) === 0 ? 'Especiais' : `Temporada ${s}`} selected={s === current} onPress={() => setSeason(s)} />
+                  <SeasonChip key={s} label={Number(s) === 0 ? tr('Especiais') : tr('Temporada {0}', s)} selected={s === current} onPress={() => setSeason(s)} />
                 ))}
               </div>
               <div className="mt-2 flex-1 min-h-0 overflow-y-auto">

@@ -8,6 +8,7 @@ import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
+import { tr } from '../i18n';
 
 // Leitor em direto (PlayerScreen.live da app Flutter): cima/baixo e CH±
 // mudam de canal, esquerda volta ao canal anterior, OK mostra o mini-guia,
@@ -44,7 +45,7 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
           )}
         </>
       ) : (
-        programs && <div className="mt-[6px] text-[17px] text-muted">Guia indisponível para este canal</div>
+        programs && <div className="mt-[6px] text-[17px] text-muted">{tr('Guia indisponível para este canal')}</div>
       )}
       {zap && <div className="mt-2 text-[12px] text-[#7f8aa3]">{zap}</div>}
     </div>
@@ -145,11 +146,12 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       }
       return showGuide(8000);
     }
-    if (key === 'info' || key === 'guide' || key === 'right') return showGuide(8000);
+    if (key === 'guide') return app.replace({ name: 'guide', channels, index: current });
+    if (key === 'info' || key === 'right') return showGuide(8000);
     if (key === 'red') {
       if (!app.library || !channel) return;
       const on = app.library.toggleFavorite(channel);
-      return app.toast(on ? `${channel.name} adicionado aos favoritos.` : `${channel.name} removido dos favoritos.`);
+      return app.toast(on ? tr('{0} adicionado aos favoritos.', channel.name) : tr('{0} removido dos favoritos.', channel.name));
     }
     if (key.startsWith('digit')) {
       const next = (digits + key.slice(5)).slice(-4);
@@ -160,7 +162,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         const n = Number(next);
         const i = channels.findIndex((c, k) => (c.num || k + 1) === n);
         if (i >= 0) goTo(i);
-        else app.toast(`Canal ${n} não existe nesta lista.`);
+        else app.toast(tr('Canal {0} não existe nesta lista.', n));
       }, 1500);
       return;
     }
@@ -170,7 +172,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const sum = summarize(samples);
   const zapText =
     lastZap !== null
-      ? `Zapping ${lastZap} ms${sum && samples.length > 1 ? ` · média ${sum.avg} ms (${samples.length})` : ''} · ${video.state.engine} · ${app.settings.format.toUpperCase()}`
+      ? `Zapping ${lastZap} ms${sum && samples.length > 1 ? ` · ${tr('média')} ${sum.avg} ms (${samples.length})` : ''} · ${video.state.engine} · ${app.settings.format.toUpperCase()}`
       : '';
 
   return (
@@ -186,9 +188,9 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
           <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
             <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
-            <div className="mt-3 text-[20px] font-bold">Este canal não abriu</div>
+            <div className="mt-3 text-[20px] font-bold">{tr('Este canal não abriu')}</div>
             <div className="mt-2 text-[15px] text-muted">{error}</div>
-            <div className="mt-4 text-[14px]">OK tenta de novo · cima/baixo muda de canal · Voltar sai · em Definições pode trocar TS/HLS</div>
+            <div className="mt-4 text-[14px]">{tr('OK tenta de novo · cima/baixo muda de canal · Voltar sai · em Definições pode trocar TS/HLS')}</div>
           </div>
         </div>
       )}

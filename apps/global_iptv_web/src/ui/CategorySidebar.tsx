@@ -15,6 +15,7 @@ import { useTv } from './focus';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { TextField } from './TextField';
+import { tr } from '../i18n';
 
 // Barra lateral do catálogo (xtream_screen.dart): pesquisa, atalhos e
 // categorias agrupadas por país ou por tipo.
@@ -58,7 +59,7 @@ export function buildGroups(categories: Category[], counts: Map<string, number>,
     }
     return Array.from(by.entries())
       .sort((a, b) => compareCountries(a[1].country, b[1].country))
-      .map(([id, v]) => ({ id: 'c' + id, label: v.country.name, code: v.country.code || undefined, icon: 'public' as IconName, items: v.items }));
+      .map(([id, v]) => ({ id: 'c' + id, label: tr(v.country.name), code: v.country.code || undefined, icon: 'public' as IconName, items: v.items }));
   }
   const by = new Map<CategoryGenre, Group['items']>();
   for (const cat of cats) {
@@ -66,7 +67,7 @@ export function buildGroups(categories: Category[], counts: Map<string, number>,
     if (!by.has(g)) by.set(g, []);
     by.get(g)!.push({ cat, label: cat.name, count: counts.get(cat.id) ?? 0 });
   }
-  return genreOrder.filter((g) => by.has(g)).map((g) => ({ id: 'g' + g, label: genreLabels[g], icon: 'category' as IconName, items: by.get(g)! }));
+  return genreOrder.filter((g) => by.has(g)).map((g) => ({ id: 'g' + g, label: tr(genreLabels[g]), icon: 'category' as IconName, items: by.get(g)! }));
 }
 
 export function countBy<T extends { categoryId: string }>(list: T[]): Map<string, number> {
@@ -145,8 +146,8 @@ export function CategorySidebar({
         value={mode}
         onChange={onMode}
         options={[
-          { value: 'countries', label: 'Países', icon: 'public' },
-          { value: 'genres', label: 'Tipos', icon: 'category' },
+          { value: 'countries', label: tr('Países'), icon: 'public' },
+          { value: 'genres', label: tr('Tipos'), icon: 'category' },
         ]}
       />
       <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">

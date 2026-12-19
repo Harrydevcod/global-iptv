@@ -7,6 +7,7 @@ import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
+import { tr } from '../i18n';
 
 // Leitor de filmes e episódios: OK pausa/continua, esquerda/direita andam
 // 10 s (carregar várias vezes soma), CH± muda de episódio, guarda onde ficou.
@@ -74,12 +75,12 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     try {
       url = wrapUrl(client.vodUrl(item));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Conteúdo inválido.');
+      setError(e instanceof Error ? e.message : tr('Conteúdo inválido.'));
       setBuffering(false);
       return;
     }
     const startAt = app.progress?.resumeAt(item, !!series) ?? 0;
-    if (startAt) app.toast(`A continuar em ${clock(startAt)}.`);
+    if (startAt) app.toast(tr('A continuar em {0}.', clock(startAt)));
     video.play(
       url,
       FULL,
@@ -171,9 +172,9 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
           <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
             <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
-            <div className="mt-3 text-[20px] font-bold">Este vídeo não abriu</div>
+            <div className="mt-3 text-[20px] font-bold">{tr('Este vídeo não abriu')}</div>
             <div className="mt-2 text-[15px] text-muted">{error}</div>
-            <div className="mt-4 text-[14px]">OK tenta de novo · Voltar sai · em Definições pode experimentar o outro motor de vídeo</div>
+            <div className="mt-4 text-[14px]">{tr('OK tenta de novo · Voltar sai · em Definições pode experimentar o outro motor de vídeo')}</div>
           </div>
         </div>
       )}
@@ -192,7 +193,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
             <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
           </div>
           <div className="mt-3 text-[13px] text-[#7f8aa3]">
-            OK pausa · ◀ ▶ 10 s{queue.length > 1 ? ` · CH± episódio${hasNext ? ` (a seguir: ${queue[index + 1].name})` : ''}` : ''}
+            {tr('OK pausa · ◀ ▶ 10 s')}{queue.length > 1 ? ` · ${tr('CH± episódio')}${hasNext ? ` (${tr('a seguir: {0}', queue[index + 1].name)})` : ''}` : ''}
           </div>
         </div>
       )}

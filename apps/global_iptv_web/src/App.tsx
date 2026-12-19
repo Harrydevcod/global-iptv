@@ -3,6 +3,10 @@ import { AppContext, type AppState, type Route } from './app/state';
 import { handleBack } from './app/back';
 import { ChannelLibrary } from './core/library';
 import { WatchProgress } from './core/progress';
+import { ParentalControl } from './core/parental';
+import { ProfileStore } from './core/profiles';
+import { categoryGenre } from './core/categories';
+import { Profiles } from './screens/Profiles';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
 import { XtreamClient, type XtreamAccount } from './core/xtream';
 import { exitApp, keyOf, wrapUrl } from './platform/platform';
@@ -15,6 +19,9 @@ import { SettingsScreen } from './screens/Settings';
 import { Details } from './screens/Details';
 import { Episodes } from './screens/Episodes';
 import { VodPlayer } from './screens/VodPlayer';
+import { Search } from './screens/Search';
+import { Guide } from './screens/Guide';
+import { lang, onLangChange } from './i18n';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
   if (!a) return null;
@@ -62,11 +69,27 @@ export function App() {
   const [client, setClient] = useState<XtreamClient | null>(() => makeClient(loadAccount()));
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
   const [privateMode, setPrivateMode] = useState(false);
-  const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  const parental = useMemo(() => new ParentalControl(), []);
+  const profiles = useMemo(() => new ProfileStore(), []);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    const a = parental.subscribe(bump);
+    const b = profiles.subscribe(bump);
+    const c = onLangChange(bump);
+    document.documentElement.lang = lang();
+    return () => {
+      a();
+      b();
+      c();
+    };
+  }, []);
+  const profile = profiles.active;
+  const [stack, setStack] = useState<Route[]>(() => (profiles.shouldAsk ? [{ name: 'home' }, { name: 'profiles' }] : [{ name: 'home' }]));
   const [toastText, setToastText] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
-  const library = useMemo(() => (client ? new ChannelLibrary(client.accountKey) : null), [client]);
-  const progress = useMemo(() => (client ? new WatchProgress(client.accountKey) : null), [client]);
+  const library = useMemo(() => (client ? new ChannelLibrary(profiles.scoped(client.accountKey)) : null), [client, profile.id]);
+  const progress = useMemo(() => (client ? new WatchProgress(profiles.scoped(client.accountKey)) : null), [client, profile.id]);
 
   useEffect(() => video.setEngine(settings.engine), [settings.engine]);
 
@@ -89,6 +112,10 @@ export function App() {
     client,
     library,
     progress,
+    parental,
+    profiles,
+    profile,
+    allowCategory: (cat) => !parental.hides(cat.id, cat.name) && (!profile.kids || categoryGenre(cat.name) === 'kids'),
     settings,
     privateMode,
     route: stack[stack.length - 1],
@@ -135,6 +162,9 @@ export function App() {
   else if (route.name === 'catalog' && client) screen = <Catalog key={client.accountKey + route.tab} tab={route.tab} search={route.search} />;
   else if (route.name === 'player' && client) screen = <LivePlayer key="player" channels={route.channels} start={route.index} />;
   else if (route.name === 'settings') screen = <SettingsScreen />;
+  else if (route.name === 'search' && client) screen = <Search />;
+  else if (route.name === 'profiles') screen = <Profiles />;
+  else if (route.name === 'guide' && client) screen = <Guide key="guide" channels={route.channels} start={route.index} />;
   else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;
   else if (route.name === 'episodes' && client) screen = <Episodes key={route.series.id} series={route.series} />;
   else if (route.name === 'vod' && client) screen = <VodPlayer key="vod" queue={route.queue} start={route.index} series={route.series} />;

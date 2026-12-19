@@ -7,6 +7,7 @@ import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
 import { TextField } from '../ui/TextField';
+import { tr } from '../i18n';
 
 // "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
 export function Login() {
@@ -30,7 +31,7 @@ export function Login() {
       await client.login();
       app.login(account, client);
     } catch (e) {
-      setError(e instanceof XtreamError ? e.message : 'Não foi possível ligar.');
+      setError(e instanceof XtreamError ? e.message : tr('Não foi possível ligar.'));
       setBusy(false);
     }
   }
@@ -38,21 +39,21 @@ export function Login() {
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="w-full h-full flex flex-col">
-        <AppBar title="Fontes Xtream" onBack={app.back} />
+        <AppBar title={tr('Fontes Xtream')} onBack={app.back} />
         <div className="flex-1 flex items-center justify-center overflow-y-auto">
           <div className="w-[520px] p-6">
-            <div className="text-[28px] font-bold">Ligue o seu provedor</div>
-            <div className="mt-3 text-[14px]">A fonte será validada e guardada neste dispositivo.</div>
+            <div className="text-[28px] font-bold">{tr('Ligue o seu provedor')}</div>
+            <div className="mt-3 text-[14px]">{tr('A fonte será validada e guardada neste dispositivo.')}</div>
             <div className="mt-6 space-y-3">
-              <TextField label="Nome da fonte (opcional)" value={name} onChange={setName} maxLength={80} />
-              <TextField focusKey="login-server" label="Servidor" type="url" value={server} onChange={setServer} />
-              <TextField focusKey="login-user" label="Utilizador" value={username} onChange={setUsername} />
-              <TextField label="Palavra-passe" type="password" value={password} onChange={setPassword} onSubmit={login} />
+              <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
+              <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} />
+              <TextField focusKey="login-user" label={tr('Utilizador')} value={username} onChange={setUsername} />
+              <TextField label={tr('Palavra-passe')} type="password" value={password} onChange={setPassword} onSubmit={login} />
             </div>
-            <div className="mt-3 text-[14px]">Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.</div>
+            <div className="mt-3 text-[14px]">{tr('Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.')}</div>
             {error && <div className="mt-3 text-[14px] text-[#ff5252]">{error}</div>}
             <div className="mt-5">
-              <Button full label={busy ? 'A ligar…' : 'Ligar'} disabled={busy} onPress={login} />
+              <Button full label={busy ? tr('A ligar…') : tr('Ligar')} disabled={busy} onPress={login} />
             </div>
           </div>
         </div>

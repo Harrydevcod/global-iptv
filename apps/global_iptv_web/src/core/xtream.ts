@@ -2,6 +2,7 @@
 // Só o que o protótipo precisa: conta, categorias, canais e endereço do vídeo.
 
 import { parseShortEpg, type EpgProgram } from './epg';
+import { tr } from '../i18n';
 
 export interface XtreamAccount {
   server: string;
@@ -132,7 +133,7 @@ export function parseVodInfo(data: unknown): VodInfo {
 /** Episódios por temporada ("1" → [...]). */
 export function parseEpisodes(data: unknown): Map<string, VodItem[]> {
   const groups = data && typeof data === 'object' ? (data as { episodes?: unknown }).episodes : null;
-  if (!groups || typeof groups !== 'object') throw new XtreamError('O servidor enviou os episódios com erros. Tente de novo mais tarde.');
+  if (!groups || typeof groups !== 'object') throw new XtreamError(tr('O servidor enviou os episódios com erros. Tente de novo mais tarde.'));
   const out = new Map<string, VodItem[]>();
   for (const [season, rows] of Object.entries(groups as Record<string, unknown>)) {
     if (!Array.isArray(rows)) continue;
@@ -169,10 +170,10 @@ export function parseServer(value: string): string {
   try {
     url = new URL(value.trim());
   } catch {
-    throw new XtreamError('Introduza um endereço de servidor HTTP ou HTTPS válido.');
+    throw new XtreamError(tr('Introduza um endereço de servidor HTTP ou HTTPS válido.'));
   }
   if (!/^https?:$/.test(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) {
-    throw new XtreamError('Introduza um endereço de servidor HTTP ou HTTPS válido.');
+    throw new XtreamError(tr('Introduza um endereço de servidor HTTP ou HTTPS válido.'));
   }
   return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
 }
@@ -212,11 +213,11 @@ export class XtreamClient {
     let text: string;
     try {
       const res = await this.fetcher(this.wrap(this.apiUrl(action, extra)), { signal: ctrl?.signal, cache: 'no-store' });
-      if (!res.ok) throw new XtreamError(`O servidor respondeu com o erro ${res.status}.`);
+      if (!res.ok) throw new XtreamError(tr('O servidor respondeu com o erro {0}.', res.status));
       text = await res.text();
     } catch (e) {
       if (e instanceof XtreamError) throw e;
-      throw new XtreamError('Não foi possível ligar ao servidor. Verifique a internet e o endereço.');
+      throw new XtreamError(tr('Não foi possível ligar ao servidor. Verifique a internet e o endereço.'));
     } finally {
       clearTimeout(timer);
     }
@@ -224,7 +225,7 @@ export class XtreamClient {
     try {
       return JSON.parse(text);
     } catch {
-      throw new XtreamError('O servidor não respondeu como um servidor Xtream.');
+      throw new XtreamError(tr('O servidor não respondeu como um servidor Xtream.'));
     }
   }
 
@@ -233,7 +234,7 @@ export class XtreamClient {
     const data = (await this.api()) as Record<string, unknown> | null;
     const info = data && typeof data === 'object' ? (data.user_info as Record<string, unknown> | undefined) : undefined;
     if (!info || String(info.auth) !== '1') {
-      throw new XtreamError('Utilizador ou palavra-passe incorretos.');
+      throw new XtreamError(tr('Utilizador ou palavra-passe incorretos.'));
     }
     const exp = Number(info.exp_date);
     const max = Number(info.max_connections);
@@ -297,7 +298,7 @@ export class XtreamClient {
   /** Catálogo completo de filmes ou séries. */
   async vodItems(kind: VodKind): Promise<VodItem[]> {
     const data = await this.api(kind === 'movie' ? 'get_vod_streams' : 'get_series');
-    if (!Array.isArray(data)) throw new XtreamError('O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.');
+    if (!Array.isArray(data)) throw new XtreamError(tr('O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.'));
     return data
       .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object')
       .map((r) => {
@@ -319,21 +320,21 @@ export class XtreamClient {
 
   /** Sinopse, elenco, imagens de um filme ou série. */
   async vodInfo(item: Pick<VodItem, 'id' | 'kind'>): Promise<VodInfo> {
-    if (!/^\d+$/.test(item.id)) throw new XtreamError('Conteúdo inválido.');
+    if (!/^\d+$/.test(item.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const series = item.kind === 'series';
     return parseVodInfo(await this.api(series ? 'get_series_info' : 'get_vod_info', { [series ? 'series_id' : 'vod_id']: item.id }));
   }
 
   async episodes(seriesId: string): Promise<Map<string, VodItem[]>> {
-    if (!/^\d+$/.test(seriesId)) throw new XtreamError('Série inválida.');
+    if (!/^\d+$/.test(seriesId)) throw new XtreamError(tr('Série inválida.'));
     return parseEpisodes(await this.api('get_series_info', { series_id: seriesId }));
   }
 
   /** Endereço de um filme ou episódio. */
   vodUrl(item: Pick<VodItem, 'id' | 'kind' | 'ext'>): string {
-    if (!/^\d+$/.test(item.id)) throw new XtreamError('Conteúdo inválido.');
+    if (!/^\d+$/.test(item.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const ext = item.ext.toLowerCase();
-    if (!/^[a-z0-9]{1,8}$/.test(ext)) throw new XtreamError('O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.');
+    if (!/^[a-z0-9]{1,8}$/.test(ext)) throw new XtreamError(tr('O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.'));
     const u = encodeURIComponent(this.account.username);
     const p = encodeURIComponent(this.account.password);
     return `${this.base}/${item.kind === 'movie' ? 'movie' : 'series'}/${u}/${p}/${item.id}.${ext}`;
@@ -346,7 +347,7 @@ export class XtreamClient {
 
   /** Endereço do vídeo em direto (TS ou HLS). */
   liveUrl(channel: Pick<Channel, 'id'>, format: LiveFormat): string {
-    if (!/^\d+$/.test(channel.id)) throw new XtreamError('Conteúdo inválido.');
+    if (!/^\d+$/.test(channel.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const u = encodeURIComponent(this.account.username);
     const p = encodeURIComponent(this.account.password);
     return `${this.base}/live/${u}/${p}/${channel.id}.${format}`;

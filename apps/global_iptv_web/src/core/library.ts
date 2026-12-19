@@ -11,7 +11,7 @@ interface Data {
 const MAX_RECENTS = 30;
 const prefix = 'giptv.library.';
 
-function key(account: string): string {
+export function libraryKey(account: string): string {
   let h = 2166136261;
   for (let i = 0; i < account.length; i++) h = Math.imul(h ^ account.charCodeAt(i), 16777619);
   return prefix + (h >>> 0).toString(16);
@@ -26,7 +26,7 @@ export class ChannelLibrary {
   constructor(private readonly account: string, private readonly storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
     let d: Partial<Data> = {};
     try {
-      d = JSON.parse(storage.getItem(key(account)) ?? '{}');
+      d = JSON.parse(storage.getItem(libraryKey(account)) ?? '{}');
     } catch {
       d = {};
     }
@@ -76,7 +76,7 @@ export class ChannelLibrary {
 
   private save(): void {
     try {
-      this.storage.setItem(key(this.account), JSON.stringify(this.data));
+      this.storage.setItem(libraryKey(this.account), JSON.stringify(this.data));
     } catch {
       // armazenamento cheio: fica só em memória
     }

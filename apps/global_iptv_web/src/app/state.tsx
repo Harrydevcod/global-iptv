@@ -2,7 +2,9 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ChannelLibrary } from '../core/library';
 import type { Settings } from '../core/storage';
 import type { WatchProgress } from '../core/progress';
-import type { Channel, VodItem, XtreamAccount, XtreamClient } from '../core/xtream';
+import type { ParentalControl } from '../core/parental';
+import type { Profile, ProfileStore } from '../core/profiles';
+import type { Category, Channel, VodItem, XtreamAccount, XtreamClient } from '../core/xtream';
 
 export type Route =
   | { name: 'home' }
@@ -10,6 +12,9 @@ export type Route =
   | { name: 'catalog'; tab: 0 | 1 | 2; search?: boolean }
   | { name: 'player'; channels: Channel[]; index: number }
   | { name: 'settings' }
+  | { name: 'search' }
+  | { name: 'profiles' }
+  | { name: 'guide'; channels: Channel[]; index: number }
   | { name: 'details'; item: VodItem }
   | { name: 'episodes'; series: VodItem }
   | { name: 'vod'; queue: VodItem[]; index: number; series?: VodItem };
@@ -19,6 +24,11 @@ export interface AppState {
   client: XtreamClient | null;
   library: ChannelLibrary | null;
   progress: WatchProgress | null;
+  parental: ParentalControl;
+  profiles: ProfileStore;
+  profile: Profile;
+  /** Categoria à vista (PIN parental e perfil Crianças). */
+  allowCategory(cat: Category): boolean;
   settings: Settings;
   privateMode: boolean;
   route: Route;
@@ -49,4 +59,26 @@ export function useProgressVersion(): number {
   const [v, setV] = useState(0);
   useEffect(() => progress?.subscribe(() => setV((x) => x + 1)), [progress]);
   return v;
+}
+
+/** Só os itens de categorias permitidas (PIN e perfil Crianças). */
+export function filterAllowed<T extends { categoryId: string }>(
+  app: Pick<AppState, 'allowCategory' | 'profile'>,
+  items: T[],
+  categories: Category[] | undefined,
+): { items: T[]; categories: Category[]; hidden: number } {
+  const cats = categories ?? [];
+  const ok = cats.filter((c) => app.allowCategory(c));
+  if (ok.length === cats.length) return { items, categories: cats, hidden: 0 };
+  const ids = new Set(ok.map((c) => c.id));
+  const known = new Set(cats.map((c) => c.id));
+  return {
+    items: items.filter((i) => ids.has(i.categoryId) || (!known.has(i.categoryId) && !app.profile.kids)),
+    categories: ok,
+    hidden: cats.length - ok.length,
+  };
+}
+
+export function useAllowed<T extends { categoryId: string }>(items: T[], categories: Category[] | undefined): { items: T[]; categories: Category[]; hidden: number } {
+  return filterAllowed(useApp(), items, categories);
 }

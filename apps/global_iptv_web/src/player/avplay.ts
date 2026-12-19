@@ -1,4 +1,5 @@
 import type { OpenOptions, Player, PlayerEvents, Rect } from './types';
+import { tr } from '../i18n';
 
 // Leitor nativo da Samsung: https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html
 // O vídeo é desenhado por baixo da página; as coordenadas são sempre de 1920x1080.
@@ -59,7 +60,7 @@ export class AvPlayPlayer implements Player {
 
   open(url: string, events: PlayerEvents, options: OpenOptions = {}): void {
     const av = api();
-    if (!av) return events.onError('AVPlay não está disponível nesta TV.');
+    if (!av) return events.onError(tr('AVPlay não está disponível nesta TV.'));
     this.close(av);
     const id = ++this.session;
     const live = () => id === this.session;
@@ -79,11 +80,11 @@ export class AvPlayPlayer implements Player {
             events.onFirstFrame();
           }
         },
-        onerror: (e: unknown) => live() && events.onError(`Erro do leitor: ${String(e)}`),
+        onerror: (e: unknown) => live() && events.onError(tr('Erro do leitor: {0}', String(e))),
         onstreamcompleted: () => {
           if (!live()) return;
           if (events.onEnded) events.onEnded();
-          else events.onError('O canal terminou a emissão.');
+          else events.onError(tr('O canal terminou a emissão.'));
         },
       });
       av.prepareAsync(
@@ -98,10 +99,10 @@ export class AvPlayPlayer implements Player {
           }
           av.play();
         },
-        (e) => live() && events.onError(`O canal não abriu: ${String((e as { name?: string })?.name ?? e)}`),
+        (e) => live() && events.onError(tr('O canal não abriu: {0}', String((e as { name?: string })?.name ?? e))),
       );
     } catch (e) {
-      events.onError(`O canal não abriu: ${String((e as { name?: string })?.name ?? e)}`);
+      events.onError(tr('O canal não abriu: {0}', String((e as { name?: string })?.name ?? e)));
     }
   }
 

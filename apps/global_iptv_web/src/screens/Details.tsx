@@ -6,6 +6,7 @@ import { Button, IconButton } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
 import { PosterArt, PosterCard, PosterRow } from '../ui/Poster';
 import { usePlayItem } from './VodBrowse';
+import { tr } from '../i18n';
 
 // Página do filme/série (lib/tv/movie_details.dart): imagem larga, cartaz,
 // sinopse, elenco, "Ver"/"Continuar", "Desde o início" e títulos parecidos.
@@ -82,14 +83,14 @@ export function Details({ item }: { item: VodItem }) {
               )}
               {series && last && <div className="mt-3 text-[14px] text-accent-soft">Último visto: {last.item.name}</div>}
               <div className="mt-[18px] flex">
-                <Button focusKey="details-play" icon="play_arrow" label={series ? (last ? 'Continuar' : 'Episódios') : started ? 'Continuar' : 'Ver'} onPress={onPlay} />
+                <Button focusKey="details-play" icon="play_arrow" label={series ? (last ? tr('Continuar') : tr('Episódios')) : started ? tr('Continuar') : tr('Ver')} onPress={onPlay} />
                 {!series && started && (
                   <>
                     <div className="w-3" />
                     <Button
                       variant="outlined"
                       icon="replay"
-                      label="Desde o início"
+                      label={tr('Desde o início')}
                       onPress={() => {
                         app.progress?.forget(item);
                         play(item);
@@ -100,7 +101,7 @@ export function Details({ item }: { item: VodItem }) {
                 {series && last && (
                   <>
                     <div className="w-3" />
-                    <Button variant="outlined" icon="video_library" label="Todos os episódios" onPress={() => app.push({ name: 'episodes', series: item })} />
+                    <Button variant="outlined" icon="video_library" label={tr('Todos os episódios')} onPress={() => app.push({ name: 'episodes', series: item })} />
                   </>
                 )}
               </div>
@@ -112,15 +113,15 @@ export function Details({ item }: { item: VodItem }) {
                 ) : (
                   info?.plot && <div className="text-[16px] leading-[1.45]">{info.plot}</div>
                 )}
-                {fact('Género', info?.genre)}
+                {fact(tr('Género'), info?.genre)}
                 {fact('Elenco', info?.cast)}
-                {fact('Realização', info?.director)}
+                {fact(tr('Realização'), info?.director)}
               </div>
             </div>
           </div>
           {similar.length > 0 && (
             <div className="px-10 pb-8">
-              <PosterRow id="similar" title={series ? 'Séries parecidas' : 'Filmes parecidos'}>
+              <PosterRow id="similar" title={series ? tr('Séries parecidas') : tr('Filmes parecidos')}>
                 {similar.map((it) => (
                   <PosterCard key={it.id} item={it} progress={app.progress?.fraction(it)} onPress={() => app.replace({ name: 'details', item: it })} />
                 ))}

@@ -1,6 +1,7 @@
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 import type { OpenOptions, Player, PlayerEvents, Rect } from './types';
+import { tr } from '../i18n';
 
 // Leitor HTML5: HLS nativo ou hls.js; MPEG-TS com mpegts.js (MSE).
 // Usado na LG, no PC e na Samsung quando se escolhe "HTML5" nas opções.
@@ -35,7 +36,7 @@ export class Html5Player implements Player {
       }
     };
     v.onwaiting = () => live() && events.onBuffering(true);
-    v.onerror = () => live() && events.onError(`Erro do leitor (${v.error?.code ?? '?'}).`);
+    v.onerror = () => live() && events.onError(tr('Erro do leitor ({0}).', v.error?.code ?? '?'));
     const fail = (msg: string) => live() && events.onError(msg);
     const isHls = /\.m3u8(\?|$)/.test(url) || url.includes('.m3u8%');
     // Filmes e episódios (mp4, mkv…): o próprio vídeo HTML5.
@@ -55,7 +56,7 @@ export class Html5Player implements Player {
       v.src = url;
     } else if (isHls && Hls.isSupported()) {
       const hls = new Hls({ lowLatencyMode: false, maxBufferLength: 10 });
-      hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && fail(`O canal não abriu (HLS: ${d.details}).`));
+      hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && fail(tr('O canal não abriu ({0}).', `HLS: ${d.details}`)));
       hls.loadSource(url);
       hls.attachMedia(v);
       this.hls = hls;
@@ -64,12 +65,12 @@ export class Html5Player implements Player {
         { type: 'mpegts', isLive: true, url },
         { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1 },
       );
-      p.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`O canal não abriu (${type}: ${detail}).`));
+      p.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(tr('O canal não abriu ({0}).', `${type}: ${detail}`)));
       p.attachMediaElement(v);
       p.load();
       this.ts = p;
     } else {
-      fail('Este aparelho não consegue tocar este formato. Experimente mudar TS/HLS nas opções.');
+      fail(tr('Este aparelho não consegue tocar este formato. Experimente mudar TS/HLS nas opções.'));
       return;
     }
     const played = v.play();

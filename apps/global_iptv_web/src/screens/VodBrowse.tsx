@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, useProgressVersion } from '../app/state';
+import { useAllowed, useApp, useProgressVersion } from '../app/state';
 import { useBack } from '../app/back';
 import { cleanCategoryName } from '../core/categories';
 import { formatTime } from '../core/epg';
@@ -13,8 +13,10 @@ import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } fr
 import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import { focusFrame, PosterArt, PosterCard, PosterRow, POSTER_H, POSTER_W } from '../ui/Poster';
+import { PinDialog } from '../ui/PinDialog';
 import { Spinner } from '../ui/Spinner';
 import { VirtualGrid } from '../ui/VirtualGrid';
+import { tr } from '../i18n';
 
 // Filmes e Séries ao estilo das plataformas de streaming (lib/tv/movie_browse.dart):
 // destaque grande que roda, filas (Continuar a ver, Novidades, Mais bem
@@ -119,7 +121,7 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, #0b1020 0%, rgba(11,16,32,0) 50%)' }} />
         <div className="absolute left-0 bottom-0 max-w-[620px]" style={{ padding: '28px 36px 32px 36px' }}>
           <div className="text-[12px] font-extrabold tracking-[2px] text-accent">
-            EM DESTAQUE{items.length > 1 ? `  ·  ${index + 1} / ${items.length}` : ''}
+            {tr('EM DESTAQUE')}{items.length > 1 ? `  ·  ${index + 1} / ${items.length}` : ''}
           </div>
           <div className="mt-2 text-[36px] font-black leading-[1.1]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {info?.title || item.name}
@@ -131,15 +133,15 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
             </div>
           )}
           <div className="mt-[18px] flex items-center">
-            <Button focusKey="hero-play" icon="play_arrow" label={words[kind].play} onPress={() => play(item)} />
+            <Button focusKey="hero-play" icon="play_arrow" label={tr(words[kind].play)} onPress={() => play(item)} />
             <div className="w-3" />
-            <Button variant="outlined" icon="info" label="Mais informações" onPress={() => open(item)} />
+            <Button variant="outlined" icon="info" label={tr('Mais informações')} onPress={() => open(item)} />
             {items.length > 1 && (
               <>
                 <div className="w-3" />
-                <IconButton icon="chevron_left" title="Destaque anterior" onPress={() => step(-1)} />
+                <IconButton icon="chevron_left" title={tr('Destaque anterior')} onPress={() => step(-1)} />
                 <div className="w-1" />
-                <IconButton icon="chevron_right" title="Destaque seguinte" onPress={() => step(1)} />
+                <IconButton icon="chevron_right" title={tr('Destaque seguinte')} onPress={() => step(1)} />
               </>
             )}
           </div>
@@ -175,8 +177,8 @@ function YearPicker({ years, value, onPick, onClose }: { years: number[]; value:
     <FocusContext.Provider value={focusKey}>
       <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'rgba(0,0,0,0.5)', zIndex: 20 }}>
         <div ref={ref} className="absolute right-6 top-[120px] w-[260px] max-h-[540px] overflow-y-auto rounded-2xl bg-surface p-3" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
-          <div className="px-4 pb-2 text-[14px] font-bold text-primary">Ano de lançamento</div>
-          <YearItem focusKey="year-all" label="Todos" selected={value === null} onPress={() => onPick(null)} />
+          <div className="px-4 pb-2 text-[14px] font-bold text-primary">{tr('Ano de lançamento')}</div>
+          <YearItem focusKey="year-all" label={tr('Todos')} selected={value === null} onPress={() => onPick(null)} />
           {years.map((y) => (
             <YearItem key={y} focusKey={`year-${y}`} label={String(y)} selected={value === y} onPress={() => onPick(y)} />
           ))}
@@ -202,6 +204,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
   const [mode, setMode] = useState<GroupMode>(mem?.mode ?? 'countries');
   const [open, setOpen] = useState<string[]>(mem?.open ?? []);
   const [layout, setLayout] = useState<Layout>(mem?.layout ?? 'grid');
+  const [pinOpen, setPinOpen] = useState(false);
   const [year, setYear] = useState<number | null>(mem?.year ?? null);
   const [cursor, setCursor] = useState(mem?.cursor ?? 0);
   const [query, setQuery] = useState('');
@@ -215,7 +218,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
     try {
       setData(await loadVod(client, kind, force));
     } catch (e) {
-      setError(e instanceof XtreamError ? e.message : `${w.error} Verifique a ligação à internet e tente de novo.`);
+      setError(e instanceof XtreamError ? e.message : `${tr(w.error)} ${tr('Verifique a ligação à internet e tente de novo.')}`);
     } finally {
       setLoading(false);
     }
@@ -241,10 +244,12 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
 
   useBack(() => false);
 
-  const all = data?.items ?? [];
-  const counts = useMemo(() => countBy(all), [data]);
-  const groups = useMemo(() => buildGroups(data?.categories ?? [], counts, mode), [data, counts, mode]);
-  const years = useMemo(() => Array.from(new Set(all.map((i) => i.year).filter(Boolean))).sort((a, b) => b - a), [data]);
+  const allowed = useAllowed(data?.items ?? [], data?.categories);
+  const all = allowed.items;
+  const lockKey = `${allowed.hidden}|${app.profile.id}`;
+  const counts = useMemo(() => countBy(all), [data, lockKey]);
+  const groups = useMemo(() => buildGroups(allowed.categories, counts, mode), [data, counts, mode, lockKey]);
+  const years = useMemo(() => Array.from(new Set(all.map((i) => i.year).filter(Boolean))).sort((a, b) => b - a), [data, lockKey]);
   const fraction = (i: VodItem) => app.progress?.fraction(i) ?? 0;
 
   const browsing = sel === 'all' && !query.trim() && year === null && layout === 'grid';
@@ -254,12 +259,12 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
     if (sel.startsWith('cat:')) list = list.filter((i) => i.categoryId === sel.slice(4));
     if (year !== null) list = list.filter((i) => i.year === year);
     return list;
-  }, [data, sel, query, year]);
+  }, [data, sel, query, year, lockKey]);
 
   const featured = useMemo(() => {
     const liked = new Set(all.filter((i) => fraction(i) > 0).map((i) => i.categoryId));
     return pickFeatured(all, { liked, fraction });
-  }, [data]);
+  }, [data, lockKey]);
 
   const rows = useMemo(() => {
     const out: { id: string; title: string; items: VodItem[]; categoryId?: string }[] = [];
@@ -269,10 +274,10 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
           : Array.from(new Set(app.progress.entries.filter((e) => e.series).map((e) => e.series!.id))).map((id) => all.find((i) => i.id === id))
         ).filter((i): i is VodItem => !!i && (kind === 'series' || fraction(i) < 0.95))
       : [];
-    if (started.length) out.push({ id: 'continue', title: 'Continuar a ver', items: started.slice(0, 20) });
-    if (all.some((i) => i.added > 0)) out.push({ id: 'new', title: 'Novidades', items: all.slice().sort((a, b) => b.added - a.added).slice(0, 20) });
+    if (started.length) out.push({ id: 'continue', title: tr('Continuar a ver'), items: started.slice(0, 20) });
+    if (all.some((i) => i.added > 0)) out.push({ id: 'new', title: tr('Novidades'), items: all.slice().sort((a, b) => b.added - a.added).slice(0, 20) });
     const rated = all.filter((i) => ratingOf(i) > 0).sort((a, b) => ratingOf(b) - ratingOf(a));
-    if (rated.length >= 5) out.push({ id: 'top', title: 'Mais bem avaliados', items: rated.slice(0, 20) });
+    if (rated.length >= 5) out.push({ id: 'top', title: tr('Mais bem avaliados'), items: rated.slice(0, 20) });
     const byCat = new Map<string, VodItem[]>();
     for (const i of all) {
       const l = byCat.get(i.categoryId);
@@ -280,14 +285,14 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         if (l.length < 20) l.push(i);
       } else byCat.set(i.categoryId, [i]);
     }
-    for (const c of data?.categories ?? []) {
+    for (const c of allowed.categories) {
       const l = byCat.get(c.id);
       if (!l) continue;
       out.push({ id: 'c' + c.id, title: cleanCategoryName(c.name), items: l, categoryId: c.id });
       if (out.length >= 24) break;
     }
     return out;
-  }, [data, app.progress?.entries]);
+  }, [data, lockKey, app.progress?.entries]);
 
   // Foco ao abrir: onde estava (ex.: ao voltar dos detalhes) ou o destaque.
   useEffect(() => {
@@ -307,7 +312,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
   };
 
   const catName = sel.startsWith('cat:') ? cleanCategoryName(data?.categories.find((c) => c.id === sel.slice(4))?.name ?? '') : '';
-  const title = query.trim() ? `Resultados para "${query.trim()}"` : catName || w.all;
+  const title = query.trim() ? tr('Resultados para "{0}"', query.trim()) : catName || tr(w.all);
 
   const grid = (
     <VirtualGrid
@@ -345,13 +350,18 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
   return (
     <>
       <CategorySidebar
-        searchLabel={w.search}
+        searchLabel={tr(w.search)}
         query={query}
         onQuery={(v) => {
           setQuery(v);
           setCursor(0);
         }}
-        shortcuts={<SideNavItem focusKey="side-all" icon="apps" label="Todas as categorias" selected={sel === 'all' && !query} onPress={() => choose('all')} />}
+        shortcuts={
+          <>
+            <SideNavItem focusKey="side-all" icon="apps" label={tr('Todas as categorias')} selected={sel === 'all' && !query} onPress={() => choose('all')} />
+            {allowed.hidden > 0 && app.parental.hasPin && !app.profile.kids && <SideNavItem icon="lock" label={tr('Desbloquear ({0} grupos)', allowed.hidden)} selected={false} onPress={() => setPinOpen(true)} />}
+          </>
+        }
         groups={groups}
         mode={mode}
         onMode={setMode}
@@ -362,13 +372,13 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
       />
       <div className="w-px mx-4 bg-line" />
       <div className="flex-1 min-w-0 flex flex-col">
-        <CatalogTopBar tab={tab} onRefresh={() => void load(true)} updated={data ? `Atualizado às ${formatTime(data.at)}` : ''} />
+        <CatalogTopBar tab={tab} onRefresh={() => void load(true)} updated={data ? tr('Atualizado às {0}', formatTime(data.at)) : ''} />
         <div className="mt-5 flex items-center">
           <div className="flex-1 min-w-0">
             <div className="text-[26px] font-bold leading-tight ellipsis">{title}</div>
             {!browsing && <div className="mt-1 text-[14px] text-muted">{filtered.length} títulos</div>}
           </div>
-          <Button variant="outlined" icon="calendar_today" label={`Ano: ${year ?? 'Todos'}`} onPress={() => setPicking(true)} />
+          <Button variant="outlined" icon="calendar_today" label={tr('Ano: {0}', year ?? tr('Todos'))} onPress={() => setPicking(true)} />
           <div className="w-2" />
           <Segmented<Layout>
             className="w-[260px]"
@@ -378,20 +388,20 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
               setCursor(0);
             }}
             options={[
-              { value: 'grid', label: 'Mosaico', icon: 'grid_view' },
-              { value: 'list', label: 'Lista', icon: 'view_list' },
+              { value: 'grid', label: tr('Mosaico'), icon: 'grid_view' },
+              { value: 'list', label: tr('Lista'), icon: 'view_list' },
             ]}
           />
         </div>
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center">
             <Spinner />
-            <div className="mt-4 text-[15px] text-muted">{w.loading}</div>
+            <div className="mt-4 text-[15px] text-muted">{tr(w.loading)}</div>
           </div>
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />
         ) : !all.length ? (
-          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">{w.empty}</div>
+          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">{tr(w.empty)}</div>
         ) : browsing ? (
           <div className="flex-1 min-h-0 overflow-y-auto">
             {featured.length > 0 && <Hero items={featured} kind={kind} onFocusKey={(k) => (lastFocus.current = k)} />}
@@ -415,9 +425,25 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         ) : filtered.length ? (
           <div className="mt-3 flex-1 min-h-0">{grid}</div>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">Nada encontrado.</div>
+          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">{tr('Nada encontrado.')}</div>
         )}
       </div>
+      {pinOpen && (
+        <PinDialog
+          title={tr('Desbloquear grupos')}
+          text={tr('Os grupos bloqueados ficam à vista até fechar a app.')}
+          onClose={() => {
+            setPinOpen(false);
+            setFocus('side-all');
+          }}
+          onSubmit={(pin) => {
+            if (!app.parental.unlock(pin)) return false;
+            setPinOpen(false);
+            setTimeout(() => setFocus('side-all'), 0);
+            return true;
+          }}
+        />
+      )}
       {picking && (
         <YearPicker
           years={years}

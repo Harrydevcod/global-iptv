@@ -3,6 +3,7 @@ import { ratingOf, type VodItem } from '../core/xtream';
 import { Button } from './Button';
 import { FocusContext, useTv } from './focus';
 import { Icon } from './Icon';
+import { tr } from '../i18n';
 
 // Capas de filmes/séries (lib/tv/poster_grid.dart) e filas horizontais.
 
@@ -81,7 +82,7 @@ export function PosterRow({ title, children, onMore, id }: { title: string; chil
           <span className="text-[22px] font-extrabold text-[#dfe4ee]">{title}</span>
           {onMore && (
             <div className="ml-3">
-              <Button variant="text" label="Ver tudo ›" onPress={onMore} />
+              <Button variant="text" label={tr('Ver tudo ›')} onPress={onMore} />
             </div>
           )}
         </div>

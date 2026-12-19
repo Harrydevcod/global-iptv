@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, useLibraryVersion } from '../app/state';
+import { useAllowed, useApp, useLibraryVersion } from '../app/state';
+import { PinDialog } from '../ui/PinDialog';
 import { useBack } from '../app/back';
 import { cleanCategoryName } from '../core/categories';
 import { cachedEpg, formatTime, nowAndNext, peekEpg, type EpgProgram } from '../core/epg';
 import { searchByName } from '../core/search';
-import type { Category, Channel, XtreamClient } from '../core/xtream';
+import type { Channel, XtreamClient } from '../core/xtream';
+import { loadLive, peekLive, type LiveData } from '../core/liveCache';
 import { XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
 import { video } from '../player';
@@ -19,26 +21,15 @@ import { Spinner } from '../ui/Spinner';
 import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } from '../ui/CategorySidebar';
 import { VodTab } from './VodBrowse';
 import { CatalogTopBar, ErrorCard } from '../ui/CatalogParts';
+import { tr } from '../i18n';
 
 // "Catálogo Xtream" > TV em direto (xtream_screen.dart + tv/channel_preview.dart):
 // barra lateral, lista de canais e pré-visualização à direita.
 // 1.º OK pré-visualiza, 2.º OK (ou "Ecrã inteiro") passa a ecrã inteiro sem
 // voltar a abrir o canal.
 
-interface Data {
-  categories: Category[];
-  channels: Channel[];
-  at: Date;
-}
-
-// Fica em memória enquanto a app está aberta (volta do leitor sem recarregar).
-const dataCache = new Map<string, Data>();
 const memory = new Map<string, { sel: string; cursor: number; mode: GroupMode; open: string[] }>();
 
-async function loadData(client: XtreamClient): Promise<Data> {
-  const [categories, channels] = await Promise.all([client.liveCategories(), client.liveStreams()]);
-  return { categories, channels, at: new Date() };
-}
 
 /* ---------- lista de canais (virtual: um só elemento focável) ---------- */
 
@@ -226,7 +217,7 @@ function Preview({ channel, client, onFull, onClose }: { channel: Channel | null
     return (
       <div className="h-[245px] rounded-[14px] bg-surface flex flex-col items-center justify-center">
         <Icon name="smart_display" size={48} />
-        <div className="mt-4 text-[15px]">Escolha um canal para pré-visualizar</div>
+        <div className="mt-4 text-[15px]">{tr('Escolha um canal para pré-visualizar')}</div>
       </div>
     );
   }
@@ -248,15 +239,15 @@ function Preview({ channel, client, onFull, onClose }: { channel: Channel | null
       </div>
       {now && (
         <div className="mt-2 text-[14px] text-muted ellipsis">
-          Agora: {now.title} · {formatTime(now.start)}–{formatTime(now.end)}
+          {tr('Agora')}: {now.title} · {formatTime(now.start)}–{formatTime(now.end)}
         </div>
       )}
       <div className="mt-4 flex">
-        <Button focusKey="preview-full" icon="fullscreen" label="Ecrã inteiro" onPress={onFull} />
+        <Button focusKey="preview-full" icon="fullscreen" label={tr('Ecrã inteiro')} onPress={onFull} />
         <div className="w-3" />
-        <Button variant="outlined" icon="close" label="Fechar" onPress={onClose} />
+        <Button variant="outlined" icon="close" label={tr('Fechar')} onPress={onClose} />
       </div>
-      <div className="mt-3 text-[13px] text-muted">OK de novo no mesmo canal também abre em ecrã inteiro.</div>
+      <div className="mt-3 text-[13px] text-muted">{tr('OK de novo no mesmo canal também abre em ecrã inteiro.')}</div>
     </div>
   );
 }
@@ -270,7 +261,7 @@ export function Catalog({ tab }: { tab: 0 | 1 | 2; search?: boolean }) {
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="w-full h-full flex flex-col">
-        <AppBar title="Catálogo Xtream" onBack={app.back} />
+        <AppBar title={tr('Catálogo Xtream')} onBack={app.back} />
         <div className="relative flex-1 flex min-h-0" style={{ padding: 24 }}>
           {tab === 0 ? <LiveTab /> : <VodTab kind={tab === 1 ? 'movie' : 'series'} tab={tab} />}
         </div>
@@ -285,7 +276,7 @@ function LiveTab() {
   const key = client.accountKey;
   useLibraryVersion();
   const mem = memory.get(key);
-  const [data, setData] = useState<Data | null>(dataCache.get(key) ?? null);
+  const [data, setData] = useState<LiveData | null>(peekLive(client) ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!data);
   const [sel, setSel] = useState(mem?.sel ?? 'all');
@@ -294,17 +285,16 @@ function LiveTab() {
   const [open, setOpen] = useState<string[]>(mem?.open ?? []);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Channel | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
 
   async function load(force = false) {
-    if (!force && dataCache.get(key)) return;
+    if (!force && peekLive(client)) return;
     setLoading(true);
     setError('');
     try {
-      const d = await loadData(client);
-      dataCache.set(key, d);
-      setData(d);
+      setData(await loadLive(client, force));
     } catch (e) {
-      setError(e instanceof XtreamError ? e.message : 'Não foi possível carregar os canais. Verifique a ligação à internet e tente de novo.');
+      setError(e instanceof XtreamError ? e.message : tr('Não foi possível carregar os canais. Verifique a ligação à internet e tente de novo.'));
     } finally {
       setLoading(false);
     }
@@ -318,11 +308,13 @@ function LiveTab() {
     memory.set(key, { sel, cursor, mode, open });
   }, [sel, cursor, mode, open]);
 
-  const counts = useMemo(() => countBy(data?.channels ?? []), [data]);
-  const groups = useMemo(() => buildGroups(data?.categories ?? [], counts, mode), [data, counts, mode]);
+  const allowed = useAllowed(data?.channels ?? [], data?.categories);
+  const lockKey = `${allowed.hidden}|${app.profile.id}`;
+  const counts = useMemo(() => countBy(allowed.items), [data, lockKey]);
+  const groups = useMemo(() => buildGroups(allowed.categories, counts, mode), [data, counts, mode, lockKey]);
 
   const items = useMemo<Channel[]>(() => {
-    const all = data?.channels ?? [];
+    const all = allowed.items;
     if (query.trim()) return searchByName(all, query, 300);
     if (sel === 'fav') {
       const ids = new Set(app.library?.favorites.map((f) => f.id));
@@ -334,19 +326,19 @@ function LiveTab() {
     }
     if (sel.startsWith('cat:')) return all.filter((c) => c.categoryId === sel.slice(4));
     return all;
-  }, [data, sel, query, sel === 'fav' ? app.library?.favorites : null]);
+  }, [data, sel, query, lockKey, sel === 'fav' ? app.library?.favorites : null]);
 
   const safeCursor = Math.min(cursor, Math.max(0, items.length - 1));
 
   const title = query.trim()
-    ? `Resultados para "${query.trim()}"`
+    ? tr('Resultados para "{0}"', query.trim())
     : sel === 'fav'
-      ? 'Favoritos'
+      ? tr('Favoritos')
       : sel === 'recent'
-        ? 'Recentes'
+        ? tr('Recentes')
         : sel.startsWith('cat:')
           ? cleanCategoryName(data?.categories.find((c) => c.id === sel.slice(4))?.name ?? '')
-          : 'Todos os canais';
+          : tr('Todos os canais');
 
   // Ao voltar do leitor, o cursor fica no último canal visto.
   useEffect(() => {
@@ -387,7 +379,7 @@ function LiveTab() {
     const ch = items[i];
     if (!ch || !app.library) return;
     const on = app.library.toggleFavorite(ch);
-    app.toast(on ? `${ch.name} adicionado aos favoritos.` : `${ch.name} removido dos favoritos.`);
+    app.toast(on ? tr('{0} adicionado aos favoritos.', ch.name) : tr('{0} removido dos favoritos.', ch.name));
   };
 
   useBack(() => {
@@ -402,7 +394,7 @@ function LiveTab() {
   return (
     <>
       <CategorySidebar
-        searchLabel="Pesquisar canais"
+        searchLabel={tr('Pesquisar canais')}
         query={query}
         onQuery={(v) => {
           setQuery(v);
@@ -410,9 +402,10 @@ function LiveTab() {
         }}
         shortcuts={
           <>
-            <SideNavItem focusKey="side-all" icon="live_tv" label="Todos os canais" selected={sel === 'all' && !query} onPress={() => choose('all')} />
-            <SideNavItem icon="star" label="Favoritos" selected={sel === 'fav' && !query} onPress={() => choose('fav')} />
-            <SideNavItem icon="history" label="Recentes" selected={sel === 'recent' && !query} onPress={() => choose('recent')} />
+            <SideNavItem focusKey="side-all" icon="live_tv" label={tr('Todos os canais')} selected={sel === 'all' && !query} onPress={() => choose('all')} />
+            <SideNavItem icon="star" label={tr('Favoritos')} selected={sel === 'fav' && !query} onPress={() => choose('fav')} />
+            <SideNavItem icon="history" label={tr('Recentes')} selected={sel === 'recent' && !query} onPress={() => choose('recent')} />
+            {allowed.hidden > 0 && app.parental.hasPin && !app.profile.kids && <SideNavItem icon="lock" label={tr('Desbloquear ({0} grupos)', allowed.hidden)} selected={false} onPress={() => setPinOpen(true)} />}
           </>
         }
         groups={groups}
@@ -425,11 +418,11 @@ function LiveTab() {
       />
       <div className="w-px mx-4 bg-line" />
       <div className="flex-1 min-w-0 flex flex-col">
-        <CatalogTopBar tab={0} onRefresh={() => void load(true)} updated={data ? `Atualizado às ${formatTime(data.at)}` : ''} />
+        <CatalogTopBar tab={0} onRefresh={() => void load(true)} updated={data ? tr('Atualizado às {0}', formatTime(data.at)) : ''} />
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center">
             <Spinner />
-            <div className="mt-4 text-[15px] text-muted">A carregar canais…</div>
+            <div className="mt-4 text-[15px] text-muted">{tr('A carregar canais…')}</div>
           </div>
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />
@@ -440,7 +433,7 @@ function LiveTab() {
                 <div className="text-[26px] font-bold leading-tight ellipsis">{title}</div>
                 <div className="mt-1 text-[14px] text-muted">{items.length} canais</div>
               </div>
-              <Button variant="tonal" icon="grid_view" label="Guia de TV" onPress={() => app.toast('A grelha "Guia de TV" chega na próxima versão.')} />
+              <Button variant="tonal" icon="grid_view" label={tr('Guia de TV')} onPress={() => items.length && app.push({ name: 'guide', channels: items, index: safeCursor })} />
             </div>
             <div className="mt-4 flex-1 min-h-0 flex">
               <div className="w-[465px] flex-none h-full">
@@ -448,7 +441,7 @@ function LiveTab() {
                   <ChannelList items={items} cursor={safeCursor} setCursor={setCursor} previewId={preview?.id ?? null} onOk={onOk} onFavorite={onFavorite} client={client} />
                 ) : (
                   <div className="pt-10 text-center text-[15px] text-muted">
-                    {sel === 'fav' ? 'Ainda não tem favoritos. Carregue no botão vermelho num canal para o marcar.' : 'Sem canais aqui.'}
+                    {sel === 'fav' ? tr('Ainda não tem favoritos. Carregue no botão vermelho num canal para o marcar.') : tr('Sem canais aqui.')}
                   </div>
                 )}
               </div>
@@ -460,6 +453,22 @@ function LiveTab() {
           </>
         )}
       </div>
+      {pinOpen && (
+        <PinDialog
+          title={tr('Desbloquear grupos')}
+          text={tr('Os grupos bloqueados ficam à vista até fechar a app.')}
+          onClose={() => {
+            setPinOpen(false);
+            setFocus('side-all');
+          }}
+          onSubmit={(pin) => {
+            if (!app.parental.unlock(pin)) return false;
+            setPinOpen(false);
+            setTimeout(() => setFocus('side-all'), 0);
+            return true;
+          }}
+        />
+      )}
     </>
   );
 }

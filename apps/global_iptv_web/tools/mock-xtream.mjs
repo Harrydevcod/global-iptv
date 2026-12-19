@@ -14,10 +14,11 @@ const cats = [
   { category_id: '4', category_name: 'BR | Notícias' },
   { category_id: '5', category_name: 'FR | Kids' },
   { category_id: '6', category_name: 'UK | Sports' },
+  { category_id: '7', category_name: 'XXX | Adultos' },
 ];
 const named = [
   ['RTC', '1'], ['TCV', '1'], ['Record CV', '1'], ['RTP 1', '2'], ['SIC', '2'], ['TVI', '2'], ['RTP África', '2'],
-  ['Sport TV 1 HD', '3'], ['Sport TV 2 FHD', '3'], ['Eleven 1 4K', '3'], ['Globo News', '4'], ['Gulli', '5'], ['Sky Sports Main Event HD', '6'],
+  ['Sport TV 1 HD', '3'], ['Sport TV 2 FHD', '3'], ['Eleven 1 4K', '3'], ['Globo News', '4'], ['Gulli', '5'], ['Sky Sports Main Event HD', '6'], ['Canal Adulto', '7'],
 ];
 const streams = Array.from({ length: 300 }, (_, i) => ({
   num: i + 1,

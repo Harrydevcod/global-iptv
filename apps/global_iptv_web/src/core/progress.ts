@@ -13,7 +13,7 @@ export interface ProgressEntry {
 
 const MAX = 60;
 
-function key(account: string): string {
+export function progressKey(account: string): string {
   let h = 2166136261;
   for (let i = 0; i < account.length; i++) h = Math.imul(h ^ account.charCodeAt(i), 16777619);
   return 'giptv.progress.' + (h >>> 0).toString(16);
@@ -29,7 +29,7 @@ export class WatchProgress {
 
   constructor(private readonly account: string, private readonly storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
     try {
-      const v = JSON.parse(storage.getItem(key(account)) ?? '[]');
+      const v = JSON.parse(storage.getItem(progressKey(account)) ?? '[]');
       this.list = Array.isArray(v) ? v : [];
     } catch {
       this.list = [];
@@ -92,7 +92,7 @@ export class WatchProgress {
 
   private save(): void {
     try {
-      this.storage.setItem(key(this.account), JSON.stringify(this.list));
+      this.storage.setItem(progressKey(this.account), JSON.stringify(this.list));
     } catch {
       // cheio
     }

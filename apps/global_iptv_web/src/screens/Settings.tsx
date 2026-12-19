@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp, useLibraryVersion } from '../app/state';
 import type { Engine } from '../core/storage';
 import type { LiveFormat } from '../core/xtream';
@@ -6,9 +6,11 @@ import { avplayAvailable } from '../player/avplay';
 import { deviceLabel } from '../platform/platform';
 import { AppBar } from '../ui/AppBar';
 import { Button, Segmented } from '../ui/Button';
-import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
+import { FocusContext, setFocus, useInitialFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
+import { PinDialog } from '../ui/PinDialog';
+import { lang, languages, setLang, tr, type Lang } from '../i18n';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -37,6 +39,100 @@ function Row({ icon, title, subtitle, children }: { icon: IconName; title: strin
   );
 }
 
+type PinStep = { kind: 'verify'; then: 'change' | 'remove' } | { kind: 'new' } | { kind: 'confirm'; first: string };
+
+/** PIN parental: definir (2x para confirmar), mudar e remover (pede o atual). */
+function ParentalSection() {
+  const app = useApp();
+  const p = app.parental;
+  const [, setTick] = useState(0);
+  useEffect(() => p.subscribe(() => setTick((x) => x + 1)), [p]);
+  const [step, setStep] = useState<PinStep | null>(null);
+  const seq = useRef(0);
+  const back = (key: string) => {
+    setStep(null);
+    setTimeout(() => setFocus(key), 0);
+  };
+  const go = (next: PinStep) => {
+    seq.current += 1;
+    setStep(next);
+  };
+
+  const dialog = (() => {
+    if (!step) return null;
+    if (step.kind === 'verify')
+      return {
+        title: tr('PIN atual'),
+        text: step.then === 'remove' ? tr('Introduza o PIN para o remover.') : tr('Introduza o PIN atual para o mudar.'),
+        submit: (pin: string) => {
+          if (!p.check(pin)) return false;
+          if (step.then === 'remove') {
+            p.removePin();
+            app.toast(tr('PIN removido. Os grupos adultos ficam à vista.'));
+            back('pin-set');
+          } else go({ kind: 'new' });
+          return true;
+        },
+      };
+    if (step.kind === 'new')
+      return {
+        title: tr('Novo PIN'),
+        text: tr('Escolha 4 algarismos.'),
+        submit: (pin: string) => {
+          go({ kind: 'confirm', first: pin });
+          return true;
+        },
+      };
+    return {
+      title: tr('Confirmar PIN'),
+      text: tr('Introduza o mesmo PIN outra vez.'),
+      submit: (pin: string) => {
+        if (pin !== step.first) return false;
+        p.setPin(pin);
+        app.toast(tr('PIN guardado. Os grupos adultos ficam bloqueados.'));
+        back('pin-change');
+        return true;
+      },
+    };
+  })();
+
+  return (
+    <Section title={tr('Controlo parental')}>
+      <Row
+        icon="lock"
+        title={tr('PIN de 4 algarismos')}
+        subtitle={p.hasPin ? tr('Ativo: grupos adultos e bloqueados ficam escondidos até introduzir o PIN.') : tr('Sem PIN: todos os grupos estão à vista.')}
+      >
+        {p.hasPin ? (
+          <div className="flex">
+            <Button focusKey="pin-change" variant="outlined" label={tr('Mudar')} onPress={() => go({ kind: 'verify', then: 'change' })} />
+            <div className="w-2" />
+            <Button variant="outlined" label={tr('Remover')} onPress={() => go({ kind: 'verify', then: 'remove' })} />
+          </div>
+        ) : (
+          <Button focusKey="pin-set" icon="lock" label={tr('Definir PIN')} onPress={() => go({ kind: 'new' })} />
+        )}
+      </Row>
+      {p.hasPin && p.sessionUnlocked && (
+        <Row icon="lock_open" title={tr('Grupos desbloqueados')} subtitle={tr('Ficam à vista até fechar a app.')}>
+          <Button
+            variant="outlined"
+            label={tr('Bloquear agora')}
+            onPress={() => {
+              p.lockAgain();
+              app.toast(tr('Grupos bloqueados de novo.'));
+              setTimeout(() => setFocus('pin-change'), 0);
+            }}
+          />
+        </Row>
+      )}
+      {dialog && (
+        <PinDialog key={seq.current} title={dialog.title} text={dialog.text} onSubmit={dialog.submit} onClose={() => back(p.hasPin ? 'pin-change' : 'pin-set')} />
+      )}
+    </Section>
+  );
+}
+
 export function SettingsScreen() {
   const app = useApp();
   useLibraryVersion();
@@ -54,22 +150,33 @@ export function SettingsScreen() {
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="w-full h-full flex flex-col">
-        <AppBar title="Definições" onBack={app.back} />
+        <AppBar title={tr('Definições')} onBack={app.back} />
         <div className="flex-1 overflow-y-auto">
           <div className="w-[760px] mx-auto pb-10">
-            <Section title="Conta">
+            <Section title={tr('Conta')}>
               {app.account ? (
                 <Row icon="person" title={app.account.name || app.account.username} subtitle={`${app.account.username} · ${host}`}>
-                  <Button variant="outlined" icon="logout" label="Terminar sessão" onPress={app.logout} />
+                  <Button variant="outlined" icon="logout" label={tr('Terminar sessão')} onPress={app.logout} />
                 </Row>
               ) : (
-                <Row icon="person" title="Sem conta ligada">
-                  <Button focusKey="set-login" icon="link" label="Ligar Xtream" onPress={() => app.push({ name: 'login' })} />
+                <Row icon="person" title={tr('Sem conta ligada')}>
+                  <Button focusKey="set-login" icon="link" label={tr('Ligar Xtream')} onPress={() => app.push({ name: 'login' })} />
                 </Row>
               )}
             </Section>
-            <Section title="Leitor">
-              <Row icon="smart_display" title="Formato do direto" subtitle="TS abre mais depressa; HLS ajuda em redes instáveis.">
+            <Section title={tr('Perfis')}>
+              <Row icon="manage_accounts" title={tr('A ver: {0}', app.profile.name)} subtitle={tr('{0} perfis · favoritos, recentes e "continuar a ver" são de cada perfil.', app.profiles.profiles.length)}>
+                <Button variant="outlined" label={tr('Gerir perfis')} onPress={() => app.push({ name: 'profiles' })} />
+              </Row>
+            </Section>
+            {!app.profile.kids && <ParentalSection />}
+            <Section title={tr('Idioma')}>
+              <Row icon="public" title={tr('Idioma da app')} subtitle={tr('Os nomes dos canais e dos filmes vêm do fornecedor e não mudam.')}>
+                <Segmented<Lang> className="w-[300px]" focusPrefix="lang" value={lang()} onChange={setLang} options={languages} />
+              </Row>
+            </Section>
+            <Section title={tr('Leitor')}>
+              <Row icon="smart_display" title={tr('Formato do direto')} subtitle={tr('TS abre mais depressa; HLS ajuda em redes instáveis.')}>
                 <Segmented<LiveFormat>
                   className="w-[240px]"
                   focusPrefix="fmt"
@@ -81,46 +188,46 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
-              <Row icon="speed" title="Motor de vídeo" subtitle={avplayAvailable() ? 'AVPlay é o leitor da Samsung (recomendado).' : 'AVPlay só existe nas TVs Samsung.'}>
+              <Row icon="speed" title={tr('Motor de vídeo')} subtitle={avplayAvailable() ? tr('AVPlay é o leitor da Samsung (recomendado).') : tr('AVPlay só existe nas TVs Samsung.')}>
                 <Segmented<Engine>
                   className="w-[330px]"
                   value={s.engine}
                   onChange={(engine) => app.setSettings({ ...s, engine })}
                   options={[
-                    { value: 'auto', label: 'Auto' },
+                    { value: 'auto', label: tr('Auto') },
                     { value: 'avplay', label: 'AVPlay' },
                     { value: 'html5', label: 'HTML5' },
                   ]}
                 />
               </Row>
             </Section>
-            <Section title="Privacidade">
-              <Row icon="visibility_off" title="Modo anónimo" subtitle="Até fechar a app, os canais vistos não ficam no histórico.">
+            <Section title={tr('Privacidade')}>
+              <Row icon="visibility_off" title={tr('Modo anónimo')} subtitle={tr('Até fechar a app, os canais vistos não ficam no histórico.')}>
                 <Segmented<number>
                   className="w-[200px]"
                   value={app.privateMode ? 1 : 0}
                   onChange={(v) => app.setPrivateMode(v === 1)}
                   options={[
-                    { value: 0, label: 'Não' },
-                    { value: 1, label: 'Sim' },
+                    { value: 0, label: tr('Não') },
+                    { value: 1, label: tr('Sim') },
                   ]}
                 />
               </Row>
-              <Row icon="history" title="Vistos recentemente" subtitle={recents ? `${recents} canais no histórico` : 'Histórico vazio'}>
+              <Row icon="history" title={tr('Vistos recentemente')} subtitle={recents ? tr('{0} canais no histórico', recents) : tr('Histórico vazio')}>
                 <Button
                   variant="outlined"
-                  label="Apagar histórico"
+                  label={tr('Apagar histórico')}
                   disabled={!recents}
                   onPress={() => {
                     app.library?.clearRecents();
-                    app.toast('Histórico apagado.');
+                    app.toast(tr('Histórico apagado.'));
                   }}
                 />
               </Row>
             </Section>
-            <Section title="Sobre">
-              <Row icon="info" title="GLOBAL IPTV para Samsung" subtitle={`Versão ${__APP_VERSION__}`} />
-              <Row icon="tv" title="Aparelho" subtitle={deviceLabel()} />
+            <Section title={tr('Sobre')}>
+              <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={tr('Versão {0}', __APP_VERSION__)} />
+              <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
             </Section>
           </div>
         </div>
