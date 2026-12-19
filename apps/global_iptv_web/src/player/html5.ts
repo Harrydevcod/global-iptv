@@ -1,6 +1,6 @@
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
-import type { Player, PlayerEvents, Rect } from './types';
+import type { OpenOptions, Player, PlayerEvents, Rect } from './types';
 
 // Leitor HTML5: HLS nativo ou hls.js; MPEG-TS com mpegts.js (MSE).
 // Usado na LG, no PC e na Samsung quando se escolhe "HTML5" nas opções.
@@ -20,7 +20,7 @@ export class Html5Player implements Player {
     host.appendChild(this.video);
   }
 
-  open(url: string, events: PlayerEvents): void {
+  open(url: string, events: PlayerEvents, options: OpenOptions = {}): void {
     this.teardown();
     const id = ++this.session;
     const live = () => id === this.session;
@@ -38,8 +38,20 @@ export class Html5Player implements Player {
     v.onerror = () => live() && events.onError(`Erro do leitor (${v.error?.code ?? '?'}).`);
     const fail = (msg: string) => live() && events.onError(msg);
     const isHls = /\.m3u8(\?|$)/.test(url) || url.includes('.m3u8%');
+    // Filmes e episódios (mp4, mkv…): o próprio vídeo HTML5.
+    const isFile = !isHls && !/\.ts(\?|$)/.test(url) && !url.includes('.ts%') && !url.includes('.ts&');
+    v.onended = () => live() && events.onEnded?.();
+    if (options.startAt && options.startAt > 0) {
+      const at = options.startAt / 1000;
+      v.onloadedmetadata = () => {
+        if (live()) v.currentTime = at;
+        v.onloadedmetadata = null;
+      };
+    } else v.onloadedmetadata = null;
 
-    if (isHls && v.canPlayType('application/vnd.apple.mpegurl')) {
+    if (isFile) {
+      v.src = url;
+    } else if (isHls && v.canPlayType('application/vnd.apple.mpegurl')) {
       v.src = url;
     } else if (isHls && Hls.isSupported()) {
       const hls = new Hls({ lowLatencyMode: false, maxBufferLength: 10 });
@@ -70,6 +82,28 @@ export class Html5Player implements Player {
     st.top = `${r.y}px`;
     st.width = `${r.w}px`;
     st.height = `${r.h}px`;
+  }
+
+  pause(): void {
+    this.video.pause();
+  }
+
+  resume(): void {
+    const p = this.video.play();
+    if (p && typeof p.catch === 'function') p.catch(() => undefined);
+  }
+
+  seek(ms: number): void {
+    try {
+      this.video.currentTime = Math.max(0, ms / 1000);
+    } catch {
+      // segue
+    }
+  }
+
+  time(): { position: number; duration: number } {
+    const d = this.video.duration;
+    return { position: (this.video.currentTime || 0) * 1000, duration: Number.isFinite(d) ? d * 1000 : 0 };
   }
 
   private teardown(): void {

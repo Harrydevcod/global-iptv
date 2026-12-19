@@ -1,7 +1,7 @@
 import type { Engine } from '../core/storage';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
 import { Html5Player } from './html5';
-import { FULL, type Player, type PlayerEvents, type Rect } from './types';
+import { FULL, type OpenOptions, type Player, type PlayerEvents, type Rect } from './types';
 
 export type { Player, PlayerEvents, Rect } from './types';
 export { FULL } from './types';
@@ -53,7 +53,7 @@ class VideoController {
    * Abre [url] em [rect]. Se já estiver a tocar o mesmo endereço, só muda o
    * retângulo e devolve true (o vídeo já está no ecrã).
    */
-  play(url: string, rect: Rect, events: PlayerEvents): boolean {
+  play(url: string, rect: Rect, events: PlayerEvents, options?: OpenOptions): boolean {
     const p = this.ensure();
     p.setRect(rect);
     this.events = events;
@@ -65,7 +65,8 @@ class VideoController {
       onFirstFrame: () => this.events?.onFirstFrame(),
       onBuffering: (b) => this.events?.onBuffering(b),
       onError: (m) => this.events?.onError(m),
-    });
+      onEnded: () => this.events?.onEnded?.(),
+    }, options);
     this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name });
     return false;
   }
@@ -73,6 +74,22 @@ class VideoController {
   /** Muda quem recebe os eventos (ex.: a pré-visualização passa ao ecrã inteiro). */
   listen(events: PlayerEvents | null): void {
     this.events = events;
+  }
+
+  pause(): void {
+    this.player?.pause();
+  }
+
+  resume(): void {
+    this.player?.resume();
+  }
+
+  seek(ms: number): void {
+    this.player?.seek(ms);
+  }
+
+  time(): { position: number; duration: number } {
+    return this.player?.time() ?? { position: 0, duration: 0 };
   }
 
   setRect(rect: Rect): void {

@@ -28,10 +28,14 @@ function devProxy(): Plugin {
         try {
           const target = new URL(req.url ?? '', 'http://x').searchParams.get('url');
           if (!target || !/^https?:\/\//.test(target)) throw new Error('url inválido');
-          const upstream = await fetch(target, { redirect: 'follow' });
+          // Range: para andar para a frente/trás nos filmes.
+          const range = req.headers.range;
+          const upstream = await fetch(target, { redirect: 'follow', headers: range ? { range } : {} });
           res.statusCode = upstream.status;
-          const type = upstream.headers.get('content-type');
-          if (type) res.setHeader('content-type', type);
+          for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+            const v = upstream.headers.get(h);
+            if (v) res.setHeader(h, v);
+          }
           res.setHeader('access-control-allow-origin', '*');
           if (!upstream.body) return res.end();
           const stream = Readable.fromWeb(upstream.body as never);

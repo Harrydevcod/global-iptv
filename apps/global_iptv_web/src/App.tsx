@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext, type AppState, type Route } from './app/state';
 import { handleBack } from './app/back';
 import { ChannelLibrary } from './core/library';
+import { WatchProgress } from './core/progress';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
 import { XtreamClient, type XtreamAccount } from './core/xtream';
 import { exitApp, keyOf, wrapUrl } from './platform/platform';
@@ -11,6 +12,9 @@ import { Home } from './screens/Home';
 import { Login } from './screens/Login';
 import { LivePlayer } from './screens/Player';
 import { SettingsScreen } from './screens/Settings';
+import { Details } from './screens/Details';
+import { Episodes } from './screens/Episodes';
+import { VodPlayer } from './screens/VodPlayer';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
   if (!a) return null;
@@ -62,6 +66,7 @@ export function App() {
   const [toastText, setToastText] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const library = useMemo(() => (client ? new ChannelLibrary(client.accountKey) : null), [client]);
+  const progress = useMemo(() => (client ? new WatchProgress(client.accountKey) : null), [client]);
 
   useEffect(() => video.setEngine(settings.engine), [settings.engine]);
 
@@ -83,6 +88,7 @@ export function App() {
     account,
     client,
     library,
+    progress,
     settings,
     privateMode,
     route: stack[stack.length - 1],
@@ -126,9 +132,12 @@ export function App() {
   const route = state.route;
   let screen: JSX.Element;
   if (route.name === 'login') screen = <Login />;
-  else if (route.name === 'catalog' && client) screen = <Catalog key={client.accountKey} tab={route.tab} search={route.search} />;
+  else if (route.name === 'catalog' && client) screen = <Catalog key={client.accountKey + route.tab} tab={route.tab} search={route.search} />;
   else if (route.name === 'player' && client) screen = <LivePlayer key="player" channels={route.channels} start={route.index} />;
   else if (route.name === 'settings') screen = <SettingsScreen />;
+  else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;
+  else if (route.name === 'episodes' && client) screen = <Episodes key={route.series.id} series={route.series} />;
+  else if (route.name === 'vod' && client) screen = <VodPlayer key="vod" queue={route.queue} start={route.index} series={route.series} />;
   else screen = <Home />;
 
   return (

@@ -1,16 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useLibraryVersion } from '../app/state';
 import { useBack } from '../app/back';
-import {
-  categoryCountry,
-  categoryGenre,
-  cleanCategoryName,
-  compareCountries,
-  genreLabels,
-  genreOrder,
-  type CategoryCountry,
-  type CategoryGenre,
-} from '../core/categories';
+import { cleanCategoryName } from '../core/categories';
 import { cachedEpg, formatTime, nowAndNext, peekEpg, type EpgProgram } from '../core/epg';
 import { searchByName } from '../core/search';
 import type { Category, Channel, XtreamClient } from '../core/xtream';
@@ -18,15 +9,16 @@ import { XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
 import { video } from '../player';
 import { AppBar } from '../ui/AppBar';
-import { Button, Segmented } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { ChannelLogo } from '../ui/ChannelLogo';
 import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
-import type { IconName } from '../ui/icons';
 import { QualityBadge } from '../ui/QualityBadge';
 import { designRect } from '../ui/scale';
 import { Spinner } from '../ui/Spinner';
-import { TextField } from '../ui/TextField';
+import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } from '../ui/CategorySidebar';
+import { VodTab } from './VodBrowse';
+import { CatalogTopBar, ErrorCard } from '../ui/CatalogParts';
 
 // "Catálogo Xtream" > TV em direto (xtream_screen.dart + tv/channel_preview.dart):
 // barra lateral, lista de canais e pré-visualização à direita.
@@ -41,80 +33,11 @@ interface Data {
 
 // Fica em memória enquanto a app está aberta (volta do leitor sem recarregar).
 const dataCache = new Map<string, Data>();
-const memory = new Map<string, { sel: string; cursor: number; mode: 'countries' | 'genres'; open: string[] }>();
+const memory = new Map<string, { sel: string; cursor: number; mode: GroupMode; open: string[] }>();
 
 async function loadData(client: XtreamClient): Promise<Data> {
   const [categories, channels] = await Promise.all([client.liveCategories(), client.liveStreams()]);
   return { categories, channels, at: new Date() };
-}
-
-/* ---------- barra lateral ---------- */
-
-function SideNavItem({ icon, label, selected, onPress, focusKey }: { icon: IconName; label: string; selected: boolean; onPress(): void; focusKey?: string }) {
-  const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
-  return (
-    <div
-      ref={ref}
-      onClick={onPress}
-      className="relative flex items-center h-11 rounded-xl pl-4 pr-3 my-[2px]"
-      style={{
-        background: focused ? '#222b45' : selected ? 'rgba(255,152,0,0.16)' : 'transparent',
-        boxShadow: focused ? '0 0 0 3px #fff' : undefined,
-      }}
-    >
-      {selected && <div className="absolute left-[2px] top-[10px] w-1 h-6 rounded-sm bg-accent" />}
-      <Icon name={icon} size={22} style={{ color: selected ? '#ff9800' : '#b6bfd3' }} />
-      <span className={`ml-3 text-[15px] ellipsis ${selected ? 'font-bold text-white' : 'text-[#dfe4ee]'}`}>{label}</span>
-    </div>
-  );
-}
-
-interface Group {
-  id: string;
-  label: string;
-  code?: string;
-  icon?: IconName;
-  items: { cat: Category; label: string; count: number }[];
-}
-
-function GroupHeader({ g, open, onToggle }: { g: Group; open: boolean; onToggle(): void }) {
-  const { ref, focused } = useTv<HTMLDivElement>({ focusKey: `grp-${g.id}`, onEnterPress: onToggle });
-  return (
-    <div
-      ref={ref}
-      onClick={onToggle}
-      className="flex items-center h-12 rounded-xl px-2"
-      style={{ background: focused ? '#222b45' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
-    >
-      {g.code ? (
-        <span className="flex-none w-[38px] h-6 flex items-center justify-center rounded-md text-[12px] font-extrabold" style={{ border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(255,255,255,0.06)' }}>
-          {g.code}
-        </span>
-      ) : (
-        <Icon name={g.icon ?? 'public'} size={24} className="flex-none" style={{ color: '#dfe4ee' }} />
-      )}
-      <span className="ml-4 flex-1 text-[15px] font-medium ellipsis">
-        {g.label} ({g.items.length})
-      </span>
-      <Icon name={open ? 'expand_less' : 'expand_more'} size={22} />
-    </div>
-  );
-}
-
-function CategoryItem({ label, count, selected, onPress }: { label: string; count: number; selected: boolean; onPress(): void }) {
-  const { ref, focused } = useTv<HTMLDivElement>({ onEnterPress: onPress });
-  return (
-    <div
-      ref={ref}
-      onClick={onPress}
-      className="relative flex items-center h-10 rounded-xl pl-[58px] pr-3"
-      style={{ background: focused ? '#222b45' : selected ? 'rgba(255,152,0,0.16)' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
-    >
-      {selected && <div className="absolute left-[44px] top-[10px] w-1 h-5 rounded-sm bg-accent" />}
-      <span className={`flex-1 text-[14px] ellipsis ${selected ? 'font-bold text-white' : 'text-[#dfe4ee]'}`}>{label}</span>
-      <span className="ml-2 text-[13px] text-muted">{count}</span>
-    </div>
-  );
 }
 
 /* ---------- lista de canais (virtual: um só elemento focável) ---------- */
@@ -340,33 +263,37 @@ function Preview({ channel, client, onFull, onClose }: { channel: Channel | null
 
 /* ---------- ecrã ---------- */
 
-function Placeholder({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+
+export function Catalog({ tab }: { tab: 0 | 1 | 2; search?: boolean }) {
+  const app = useApp();
+  const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true, scroll: false });
   return (
-    <div className="h-full flex flex-col items-center justify-center text-center">
-      <Icon name={icon} size={56} style={{ color: '#a77cff' }} />
-      <div className="mt-4 text-[22px] font-bold">{title}</div>
-      <div className="mt-2 text-[15px] text-muted max-w-[460px]">{text}</div>
-    </div>
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className="w-full h-full flex flex-col">
+        <AppBar title="Catálogo Xtream" onBack={app.back} />
+        <div className="relative flex-1 flex min-h-0" style={{ padding: 24 }}>
+          {tab === 0 ? <LiveTab /> : <VodTab kind={tab === 1 ? 'movie' : 'series'} tab={tab} />}
+        </div>
+      </div>
+    </FocusContext.Provider>
   );
 }
 
-export function Catalog({ tab: initialTab }: { tab: 0 | 1 | 2; search?: boolean }) {
+function LiveTab() {
   const app = useApp();
   const client = app.client!;
   const key = client.accountKey;
   useLibraryVersion();
   const mem = memory.get(key);
-  const [tab, setTab] = useState<0 | 1 | 2>(initialTab);
   const [data, setData] = useState<Data | null>(dataCache.get(key) ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!data);
   const [sel, setSel] = useState(mem?.sel ?? 'all');
   const [cursor, setCursor] = useState(mem?.cursor ?? 0);
-  const [mode, setMode] = useState<'countries' | 'genres'>(mem?.mode ?? 'countries');
+  const [mode, setMode] = useState<GroupMode>(mem?.mode ?? 'countries');
   const [open, setOpen] = useState<string[]>(mem?.open ?? []);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Channel | null>(null);
-  const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true, scroll: false });
 
   async function load(force = false) {
     if (!force && dataCache.get(key)) return;
@@ -391,35 +318,8 @@ export function Catalog({ tab: initialTab }: { tab: 0 | 1 | 2; search?: boolean 
     memory.set(key, { sel, cursor, mode, open });
   }, [sel, cursor, mode, open]);
 
-  // Contagem de canais por categoria e grupos (países ou tipos).
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of data?.channels ?? []) m.set(c.categoryId, (m.get(c.categoryId) ?? 0) + 1);
-    return m;
-  }, [data]);
-
-  const groups = useMemo<Group[]>(() => {
-    const cats = (data?.categories ?? []).filter((c) => counts.get(c.id));
-    if (mode === 'countries') {
-      const by = new Map<string, { country: CategoryCountry; items: Group['items'] }>();
-      for (const cat of cats) {
-        const country = categoryCountry(cat.name);
-        const id = country.code || 'other';
-        if (!by.has(id)) by.set(id, { country, items: [] });
-        by.get(id)!.items.push({ cat, label: cleanCategoryName(cat.name), count: counts.get(cat.id) ?? 0 });
-      }
-      return Array.from(by.entries())
-        .sort((a, b) => compareCountries(a[1].country, b[1].country))
-        .map(([id, v]) => ({ id: 'c' + id, label: v.country.name, code: v.country.code || undefined, icon: 'public' as IconName, items: v.items }));
-    }
-    const by = new Map<CategoryGenre, Group['items']>();
-    for (const cat of cats) {
-      const g = categoryGenre(cat.name);
-      if (!by.has(g)) by.set(g, []);
-      by.get(g)!.push({ cat, label: cat.name, count: counts.get(cat.id) ?? 0 });
-    }
-    return genreOrder.filter((g) => by.has(g)).map((g) => ({ id: 'g' + g, label: genreLabels[g], icon: 'category' as IconName, items: by.get(g)! }));
-  }, [data, counts, mode]);
+  const counts = useMemo(() => countBy(data?.channels ?? []), [data]);
+  const groups = useMemo(() => buildGroups(data?.categories ?? [], counts, mode), [data, counts, mode]);
 
   const items = useMemo<Channel[]>(() => {
     const all = data?.channels ?? [];
@@ -457,10 +357,10 @@ export function Catalog({ tab: initialTab }: { tab: 0 | 1 | 2; search?: boolean 
 
   // Foco inicial: o canal onde estava (ou o primeiro).
   useEffect(() => {
-    if (loading || tab !== 0) return;
+    if (loading) return;
     const t = setTimeout(() => setFocus(items.length ? 'channel-list' : 'side-all'), 0);
     return () => clearTimeout(t);
-  }, [loading, tab]);
+  }, [loading]);
 
   const choose = (s: string) => {
     setSel(s);
@@ -474,9 +374,7 @@ export function Catalog({ tab: initialTab }: { tab: 0 | 1 | 2; search?: boolean 
     setFocus('channel-list');
   };
 
-  const fullScreen = (i: number) => {
-    app.push({ name: 'player', channels: items, index: i });
-  };
+  const fullScreen = (i: number) => app.push({ name: 'player', channels: items, index: i });
 
   const onOk = (i: number) => {
     const ch = items[i];
@@ -501,132 +399,68 @@ export function Catalog({ tab: initialTab }: { tab: 0 | 1 | 2; search?: boolean 
     return false;
   });
 
-  const tabs = (
-    <Segmented<0 | 1 | 2>
-      className="w-[380px]"
-      focusPrefix="tab"
-      value={tab}
-      onChange={(v) => {
-        if (v !== 0 && preview) closePreview();
-        setTab(v);
-      }}
-      options={[
-        { value: 0 as const, label: 'TV em direto' },
-        { value: 1 as const, label: 'Filmes' },
-        { value: 2 as const, label: 'Séries' },
-      ]}
-    />
-  );
-
-  const updated = data ? `Atualizado às ${formatTime(data.at)}` : '';
-
   return (
-    <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="w-full h-full flex flex-col">
-        <AppBar title="Catálogo Xtream" onBack={app.back} />
-        <div className="flex-1 flex min-h-0" style={{ padding: '24px 24px 24px 24px' }}>
-          {/* Barra lateral */}
-          <div className="w-[280px] flex-none flex flex-col min-h-0">
-            <TextField dense icon="search" label="Pesquisar canais" value={query} onChange={(v) => { setQuery(v); setCursor(0); setTab(0); }} />
-            <div className="mt-3">
-              <SideNavItem focusKey="side-all" icon="live_tv" label="Todos os canais" selected={sel === 'all' && !query} onPress={() => choose('all')} />
-              <SideNavItem icon="star" label="Favoritos" selected={sel === 'fav' && !query} onPress={() => choose('fav')} />
-              <SideNavItem icon="history" label="Recentes" selected={sel === 'recent' && !query} onPress={() => choose('recent')} />
-            </div>
-            <div className="my-3 h-px bg-line" />
-            <Segmented<'countries' | 'genres'>
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'countries' as const, label: 'Países', icon: 'public' },
-                { value: 'genres' as const, label: 'Tipos', icon: 'category' },
-              ]}
-            />
-            <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
-              {groups.map((g) => {
-                const isOpen = open.includes(g.id);
-                return (
-                  <div key={g.id}>
-                    <GroupHeader g={g} open={isOpen} onToggle={() => setOpen((o) => (isOpen ? o.filter((x) => x !== g.id) : [...o, g.id]))} />
-                    {isOpen &&
-                      g.items.map((it) => (
-                        <CategoryItem key={it.cat.id} label={it.label} count={it.count} selected={!query && sel === 'cat:' + it.cat.id} onPress={() => choose('cat:' + it.cat.id)} />
-                      ))}
-                  </div>
-                );
-              })}
-            </div>
+    <>
+      <CategorySidebar
+        searchLabel="Pesquisar canais"
+        query={query}
+        onQuery={(v) => {
+          setQuery(v);
+          setCursor(0);
+        }}
+        shortcuts={
+          <>
+            <SideNavItem focusKey="side-all" icon="live_tv" label="Todos os canais" selected={sel === 'all' && !query} onPress={() => choose('all')} />
+            <SideNavItem icon="star" label="Favoritos" selected={sel === 'fav' && !query} onPress={() => choose('fav')} />
+            <SideNavItem icon="history" label="Recentes" selected={sel === 'recent' && !query} onPress={() => choose('recent')} />
+          </>
+        }
+        groups={groups}
+        mode={mode}
+        onMode={setMode}
+        open={open}
+        onOpen={setOpen}
+        selected={!query && sel.startsWith('cat:') ? sel.slice(4) : null}
+        onSelect={(id) => choose('cat:' + id)}
+      />
+      <div className="w-px mx-4 bg-line" />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <CatalogTopBar tab={0} onRefresh={() => void load(true)} updated={data ? `Atualizado às ${formatTime(data.at)}` : ''} />
+        {loading ? (
+          <div className="flex-1 flex flex-col items-center justify-center">
+            <Spinner />
+            <div className="mt-4 text-[15px] text-muted">A carregar canais…</div>
           </div>
-          <div className="w-px mx-4 bg-line" />
-          {/* Conteúdo */}
-          <div className="flex-1 min-w-0 flex flex-col">
-            <div className="flex items-center">
-              {tabs}
-              <div className="w-4" />
-              {tab === 0 && (
-                <Button
-                  variant="text"
-                  icon="refresh"
-                  label="Atualizar agora"
-                  onPress={() => {
-                    void load(true);
-                  }}
-                />
-              )}
-              <div className="flex-1" />
-              {tab === 0 && updated && <span className="text-[13px] text-muted">{updated}</span>}
+        ) : error ? (
+          <ErrorCard message={error} onRetry={() => void load(true)} />
+        ) : (
+          <>
+            <div className="mt-5 flex items-start">
+              <div className="flex-1 min-w-0">
+                <div className="text-[26px] font-bold leading-tight ellipsis">{title}</div>
+                <div className="mt-1 text-[14px] text-muted">{items.length} canais</div>
+              </div>
+              <Button variant="tonal" icon="grid_view" label="Guia de TV" onPress={() => app.toast('A grelha "Guia de TV" chega na próxima versão.')} />
             </div>
-            {tab !== 0 ? (
-              <Placeholder
-                icon={tab === 1 ? 'movie' : 'video_library'}
-                title={tab === 1 ? 'Filmes' : 'Séries'}
-                text="Esta secção chega na próxima versão da app Samsung, igual à da Android TV (destaques, filas, detalhes e continuar a ver)."
-              />
-            ) : loading ? (
-              <div className="flex-1 flex flex-col items-center justify-center">
-                <Spinner />
-                <div className="mt-4 text-[15px] text-muted">A carregar canais…</div>
+            <div className="mt-4 flex-1 min-h-0 flex">
+              <div className="w-[465px] flex-none h-full">
+                {items.length ? (
+                  <ChannelList items={items} cursor={safeCursor} setCursor={setCursor} previewId={preview?.id ?? null} onOk={onOk} onFavorite={onFavorite} client={client} />
+                ) : (
+                  <div className="pt-10 text-center text-[15px] text-muted">
+                    {sel === 'fav' ? 'Ainda não tem favoritos. Carregue no botão vermelho num canal para o marcar.' : 'Sem canais aqui.'}
+                  </div>
+                )}
               </div>
-            ) : error ? (
-              <div className="flex-1 flex items-center justify-center">
-                <div className="w-[460px] rounded-[14px] bg-surface p-6">
-                  <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
-                  <div className="mt-3 text-[18px] font-bold">Não foi possível carregar</div>
-                  <div className="mt-2 text-[14px] text-muted">{error}</div>
-                  <div className="mt-5">
-                    <Button focusKey="retry" icon="refresh" label="Tentar novamente" onPress={() => void load(true)} />
-                  </div>
-                </div>
+              <div className="w-5" />
+              <div className="flex-1 min-w-0">
+                <Preview channel={preview} client={client} onFull={() => fullScreen(Math.max(0, items.findIndex((c) => c.id === preview?.id)))} onClose={closePreview} />
               </div>
-            ) : (
-              <>
-                <div className="mt-5 flex items-start">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[26px] font-bold leading-tight ellipsis">{title}</div>
-                    <div className="mt-1 text-[14px] text-muted">{items.length} canais</div>
-                  </div>
-                  <Button variant="tonal" icon="grid_view" label="Guia de TV" onPress={() => app.toast('A grelha "Guia de TV" chega na próxima versão.')} />
-                </div>
-                <div className="mt-4 flex-1 min-h-0 flex">
-                  <div className="w-[465px] flex-none h-full">
-                    {items.length ? (
-                      <ChannelList items={items} cursor={safeCursor} setCursor={setCursor} previewId={preview?.id ?? null} onOk={onOk} onFavorite={onFavorite} client={client} />
-                    ) : (
-                      <div className="pt-10 text-center text-[15px] text-muted">
-                        {sel === 'fav' ? 'Ainda não tem favoritos. Carregue no botão vermelho num canal para o marcar.' : 'Sem canais aqui.'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="w-5" />
-                  <div className="flex-1 min-w-0">
-                    <Preview channel={preview} client={client} onFull={() => fullScreen(Math.max(0, items.findIndex((c) => c.id === preview?.id)))} onClose={closePreview} />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+            </div>
+          </>
+        )}
       </div>
-    </FocusContext.Provider>
+    </>
   );
 }
+

@@ -1,4 +1,4 @@
-import type { Player, PlayerEvents, Rect } from './types';
+import type { OpenOptions, Player, PlayerEvents, Rect } from './types';
 
 // Leitor nativo da Samsung: https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html
 // O vídeo é desenhado por baixo da página; as coordenadas são sempre de 1920x1080.
@@ -14,6 +14,10 @@ interface AVPlay {
   setListener(l: Record<string, (...a: unknown[]) => void>): void;
   setTimeoutForBuffering?(s: number): void;
   getState(): string;
+  pause(): void;
+  seekTo(ms: number, ok?: () => void, fail?: () => void): void;
+  getCurrentTime(): number;
+  getDuration(): number;
 }
 
 function api(): AVPlay | null {
@@ -53,7 +57,7 @@ export class AvPlayPlayer implements Player {
     if (av && av.getState() !== 'NONE') this.applyRect(av);
   }
 
-  open(url: string, events: PlayerEvents): void {
+  open(url: string, events: PlayerEvents, options: OpenOptions = {}): void {
     const av = api();
     if (!av) return events.onError('AVPlay não está disponível nesta TV.');
     this.close(av);
@@ -76,11 +80,23 @@ export class AvPlayPlayer implements Player {
           }
         },
         onerror: (e: unknown) => live() && events.onError(`Erro do leitor: ${String(e)}`),
-        onstreamcompleted: () => live() && events.onError('O canal terminou a emissão.'),
+        onstreamcompleted: () => {
+          if (!live()) return;
+          if (events.onEnded) events.onEnded();
+          else events.onError('O canal terminou a emissão.');
+        },
       });
       av.prepareAsync(
         () => {
-          if (live()) av.play();
+          if (!live()) return;
+          if (options.startAt && options.startAt > 0) {
+            try {
+              av.seekTo(options.startAt);
+            } catch {
+              // começa do início
+            }
+          }
+          av.play();
         },
         (e) => live() && events.onError(`O canal não abriu: ${String((e as { name?: string })?.name ?? e)}`),
       );
@@ -97,6 +113,40 @@ export class AvPlayPlayer implements Player {
       }
     } catch {
       // já fechado
+    }
+  }
+
+  pause(): void {
+    try {
+      api()?.pause();
+    } catch {
+      // segue
+    }
+  }
+
+  resume(): void {
+    try {
+      api()?.play();
+    } catch {
+      // segue
+    }
+  }
+
+  seek(ms: number): void {
+    try {
+      api()?.seekTo(Math.max(0, Math.round(ms)));
+    } catch {
+      // segue
+    }
+  }
+
+  time(): { position: number; duration: number } {
+    try {
+      const av = api();
+      if (!av || av.getState() === 'NONE') return { position: 0, duration: 0 };
+      return { position: av.getCurrentTime() || 0, duration: av.getDuration() || 0 };
+    } catch {
+      return { position: 0, duration: 0 };
     }
   }
 

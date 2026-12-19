@@ -34,6 +34,133 @@ export interface Channel {
 
 export type LiveFormat = 'ts' | 'm3u8';
 
+export type VodKind = 'movie' | 'series';
+
+/** Filme, série ou episódio. */
+export interface VodItem {
+  id: string;
+  name: string;
+  kind: VodKind;
+  /** Formato do ficheiro (mp4, mkv…). Séries: vazio (só os episódios têm). */
+  ext: string;
+  categoryId: string;
+  cover: string;
+  rating: string;
+  /** Segundos Unix em que entrou no catálogo (0 = não se sabe). */
+  added: number;
+  year: number;
+  /** Episódios: sinopse e número. */
+  plot?: string;
+  episode?: number;
+}
+
+export interface VodInfo {
+  title: string;
+  plot: string;
+  cast: string;
+  director: string;
+  genre: string;
+  year: string;
+  duration: string;
+  rating: string;
+  backdrop: string;
+  poster: string;
+}
+
+const yearField = /(?:^|\D)((?:19|20)\d\d)(?!\d)/;
+const yearInName = /(?:[([]\s*((?:19|20)\d\d)\s*[)\]])|(?:[-–|:]\s*((?:19|20)\d\d)\s*$)/;
+
+/** Ano: campos year/releaseDate… ou "(2023)" no nome. 0 se não houver. */
+export function releaseYearOf(row: Record<string, unknown>, name: string): number {
+  const max = new Date().getFullYear() + 1;
+  for (const k of ['year', 'releaseDate', 'release_date', 'releasedate']) {
+    const m = yearField.exec(String(row[k] ?? ''));
+    const y = m ? Number(m[1]) : 0;
+    if (y >= 1900 && y <= max) return y;
+  }
+  const m = yearInName.exec(name);
+  const y = m ? Number(m[1] ?? m[2]) : 0;
+  return y >= 1900 && y <= max ? y : 0;
+}
+
+export const ratingOf = (i: Pick<VodItem, 'rating'>): number => Number(String(i.rating).replace(',', '.')) || 0;
+
+const text = (o: Record<string, unknown>, keys: string[]): string => {
+  for (const k of keys) {
+    const v = o[k];
+    if (v === undefined || v === null) continue;
+    const t = (Array.isArray(v) ? v.join(', ') : String(v)).trim();
+    if (t) return t;
+  }
+  return '';
+};
+
+const firstUrl = (v: unknown): string => {
+  for (const x of Array.isArray(v) ? v : [v]) {
+    const t = String(x ?? '').trim();
+    if (/^https?:\/\//.test(t)) return t;
+  }
+  return '';
+};
+
+export function parseVodInfo(data: unknown): VodInfo {
+  const info = (data && typeof data === 'object' ? (data as { info?: unknown }).info : null) as Record<string, unknown> | null;
+  const empty: VodInfo = { title: '', plot: '', cast: '', director: '', genre: '', year: '', duration: '', rating: '', backdrop: '', poster: '' };
+  if (!info || typeof info !== 'object' || Array.isArray(info)) return empty;
+  const date = text(info, ['releasedate', 'release_date', 'releaseDate']);
+  let duration = text(info, ['duration']);
+  const secs = Number(info.duration_secs);
+  if (secs > 0) {
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    duration = h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+  }
+  return {
+    title: text(info, ['name', 'title']),
+    plot: text(info, ['plot', 'description', 'overview']),
+    cast: text(info, ['cast', 'actors']),
+    director: text(info, ['director']),
+    genre: text(info, ['genre']),
+    year: /(19|20)\d\d/.exec(date)?.[0] ?? text(info, ['year']),
+    duration,
+    rating: text(info, ['rating', 'rating_5based']),
+    backdrop: firstUrl(info.backdrop_path),
+    poster: firstUrl(info.movie_image ?? info.cover_big ?? info.cover),
+  };
+}
+
+/** Episódios por temporada ("1" → [...]). */
+export function parseEpisodes(data: unknown): Map<string, VodItem[]> {
+  const groups = data && typeof data === 'object' ? (data as { episodes?: unknown }).episodes : null;
+  if (!groups || typeof groups !== 'object') throw new XtreamError('O servidor enviou os episódios com erros. Tente de novo mais tarde.');
+  const out = new Map<string, VodItem[]>();
+  for (const [season, rows] of Object.entries(groups as Record<string, unknown>)) {
+    if (!Array.isArray(rows)) continue;
+    const items = rows
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object')
+      .map((r) => {
+        const info = (r.info && typeof r.info === 'object' ? r.info : {}) as Record<string, unknown>;
+        const image = String(info.movie_image ?? '').trim();
+        return {
+          id: String(r.id ?? ''),
+          name: String(r.title ?? '').trim(),
+          kind: 'series' as const,
+          ext: String(r.container_extension ?? ''),
+          categoryId: '',
+          cover: /^https?:\/\//.test(image) ? image : '',
+          rating: '',
+          added: 0,
+          year: 0,
+          plot: String(info.plot ?? '').trim(),
+          episode: Number(r.episode_num) || 0,
+        };
+      })
+      .filter((i) => /^\d+$/.test(i.id) && i.name);
+    if (items.length) out.set(season, items);
+  }
+  return out;
+}
+
 export class XtreamError extends Error {}
 
 /** Valida e normaliza o endereço do servidor (sem barra final). */
@@ -155,6 +282,61 @@ export class XtreamClient {
     } catch {
       return [];
     }
+  }
+
+  async vodCategories(kind: VodKind): Promise<Category[]> {
+    const data = await this.api(kind === 'movie' ? 'get_vod_categories' : 'get_series_categories');
+    if (!Array.isArray(data)) return [];
+    const seen = new Set<string>();
+    return data
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object')
+      .map((r) => ({ id: String(r.category_id ?? ''), name: String(r.category_name ?? '').trim() }))
+      .filter((c) => c.id && c.name && !seen.has(c.id) && !!seen.add(c.id));
+  }
+
+  /** Catálogo completo de filmes ou séries. */
+  async vodItems(kind: VodKind): Promise<VodItem[]> {
+    const data = await this.api(kind === 'movie' ? 'get_vod_streams' : 'get_series');
+    if (!Array.isArray(data)) throw new XtreamError('O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.');
+    return data
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object')
+      .map((r) => {
+        const name = String(r.name ?? '').trim();
+        return {
+          id: String((kind === 'series' ? r.series_id : r.stream_id) ?? ''),
+          name,
+          kind,
+          ext: String(r.container_extension ?? ''),
+          categoryId: String(r.category_id ?? ''),
+          cover: String((kind === 'series' ? r.cover : r.stream_icon) ?? '').trim(),
+          rating: String(r.rating ?? '').trim(),
+          added: Number(r.added ?? r.last_modified) || 0,
+          year: releaseYearOf(r, name),
+        };
+      })
+      .filter((i) => /^\d+$/.test(i.id) && i.name);
+  }
+
+  /** Sinopse, elenco, imagens de um filme ou série. */
+  async vodInfo(item: Pick<VodItem, 'id' | 'kind'>): Promise<VodInfo> {
+    if (!/^\d+$/.test(item.id)) throw new XtreamError('Conteúdo inválido.');
+    const series = item.kind === 'series';
+    return parseVodInfo(await this.api(series ? 'get_series_info' : 'get_vod_info', { [series ? 'series_id' : 'vod_id']: item.id }));
+  }
+
+  async episodes(seriesId: string): Promise<Map<string, VodItem[]>> {
+    if (!/^\d+$/.test(seriesId)) throw new XtreamError('Série inválida.');
+    return parseEpisodes(await this.api('get_series_info', { series_id: seriesId }));
+  }
+
+  /** Endereço de um filme ou episódio. */
+  vodUrl(item: Pick<VodItem, 'id' | 'kind' | 'ext'>): string {
+    if (!/^\d+$/.test(item.id)) throw new XtreamError('Conteúdo inválido.');
+    const ext = item.ext.toLowerCase();
+    if (!/^[a-z0-9]{1,8}$/.test(ext)) throw new XtreamError('O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.');
+    const u = encodeURIComponent(this.account.username);
+    const p = encodeURIComponent(this.account.password);
+    return `${this.base}/${item.kind === 'movie' ? 'movie' : 'series'}/${u}/${p}/${item.id}.${ext}`;
   }
 
   /** Chave da conta para guardar favoritos e recentes (sem a palavra-passe). */

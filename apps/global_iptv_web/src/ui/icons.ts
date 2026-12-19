@@ -44,6 +44,11 @@ import i41 from '@material-design-icons/svg/filled/add.svg?raw';
 import i42 from '@material-design-icons/svg/filled/swap_horiz.svg?raw';
 import i43 from '@material-design-icons/svg/filled/playlist_add.svg?raw';
 import i44 from '@material-design-icons/svg/filled/sports_soccer.svg?raw';
+import i45 from '@material-design-icons/svg/filled/replay.svg?raw';
+import i46 from '@material-design-icons/svg/filled/pause.svg?raw';
+import i47 from '@material-design-icons/svg/filled/fast_forward.svg?raw';
+import i48 from '@material-design-icons/svg/filled/fast_rewind.svg?raw';
+import i49 from '@material-design-icons/svg/filled/skip_next.svg?raw';
 
 export const icons = {
   home: i0,
@@ -91,6 +96,11 @@ export const icons = {
   swap_horiz: i42,
   playlist_add: i43,
   sports_soccer: i44,
+  replay: i45,
+  pause: i46,
+  fast_forward: i47,
+  fast_rewind: i48,
+  skip_next: i49,
 };
 
 export type IconName = keyof typeof icons;

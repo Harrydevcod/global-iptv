@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import logo from '../assets/logo.png';
-import { useApp, useLibraryVersion } from '../app/state';
+import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
 import type { ChannelRef } from '../core/library';
 import { Button, IconButton } from '../ui/Button';
@@ -131,7 +131,9 @@ function HomeRow({ title, count, children, action }: { title: string; count: num
 export function Home() {
   const app = useApp();
   useLibraryVersion();
+  useProgressVersion();
   const recents = app.library?.recents ?? [];
+  const watching = (app.progress?.entries ?? []).filter((e) => e.duration && e.position / e.duration < 0.95).slice(0, 12);
   const last = recents[0] ?? null;
   const [program, setProgram] = useState<EpgProgram | null>(null);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
@@ -250,6 +252,25 @@ export function Home() {
                   logoUrl={r.logo}
                   badge={app.library?.isFavorite(r.id) ? 'star' : undefined}
                   onPress={() => playRecent(i)}
+                />
+              ))}
+            </HomeRow>
+          )}
+          {watching.length > 0 && (
+            <HomeRow title="Continuar a ver" count={watching.length}>
+              {watching.map((e) => (
+                <HomeTile
+                  key={(e.series ? 'ep' : e.item.kind) + e.item.id}
+                  width={196}
+                  title={e.series ? e.series.name : e.item.name}
+                  subtitle={e.series ? e.item.name : `Faltam ${Math.max(1, Math.round((e.duration - e.position) / 60000))} min`}
+                  icon={e.series ? 'video_library' : 'movie'}
+                  progress={e.position / e.duration}
+                  onPress={() =>
+                    e.series
+                      ? app.push({ name: 'episodes', series: e.series })
+                      : app.push({ name: 'vod', queue: [e.item], index: 0 })
+                  }
                 />
               ))}
             </HomeRow>

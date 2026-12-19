@@ -3,6 +3,13 @@ export interface PlayerEvents {
   onFirstFrame(): void;
   onBuffering(buffering: boolean): void;
   onError(message: string): void;
+  /** Filme/episódio chegou ao fim. */
+  onEnded?(): void;
+}
+
+export interface OpenOptions {
+  /** Começar nesta posição (ms), para "Continuar". */
+  startAt?: number;
 }
 
 /** Retângulo no espaço de desenho da app (1280x720). */
@@ -20,7 +27,13 @@ export interface Player {
   readonly name: string;
   /** O vídeo fica por baixo da página (é preciso um "buraco" no fundo). */
   readonly underlay: boolean;
-  open(url: string, events: PlayerEvents): void;
+  open(url: string, events: PlayerEvents, options?: OpenOptions): void;
+  pause(): void;
+  resume(): void;
+  /** Salta para [ms]. */
+  seek(ms: number): void;
+  /** Posição e duração em ms (duração 0 = direto ou desconhecida). */
+  time(): { position: number; duration: number };
   setRect(rect: Rect): void;
   stop(): void;
   destroy(): void;

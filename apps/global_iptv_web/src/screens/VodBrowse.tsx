@@ -1,0 +1,439 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp, useProgressVersion } from '../app/state';
+import { useBack } from '../app/back';
+import { cleanCategoryName } from '../core/categories';
+import { formatTime } from '../core/epg';
+import { pickFeatured } from '../core/featured';
+import { searchByName } from '../core/search';
+import { loadInfo, loadVod, peekVod, type VodData } from '../core/vodCache';
+import { ratingOf, XtreamError, type VodInfo, type VodItem, type VodKind } from '../core/xtream';
+import { Button, IconButton, Segmented } from '../ui/Button';
+import { CatalogTopBar, ErrorCard } from '../ui/CatalogParts';
+import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } from '../ui/CategorySidebar';
+import { FocusContext, setFocus, useTv } from '../ui/focus';
+import { Icon } from '../ui/Icon';
+import { focusFrame, PosterArt, PosterCard, PosterRow, POSTER_H, POSTER_W } from '../ui/Poster';
+import { Spinner } from '../ui/Spinner';
+import { VirtualGrid } from '../ui/VirtualGrid';
+
+// Filmes e Séries ao estilo das plataformas de streaming (lib/tv/movie_browse.dart):
+// destaque grande que roda, filas (Continuar a ver, Novidades, Mais bem
+// avaliados, uma por categoria); com categoria, pesquisa ou ano: mosaico ou lista.
+
+type Layout = 'grid' | 'list';
+interface Memory {
+  sel: string;
+  mode: GroupMode;
+  open: string[];
+  layout: Layout;
+  year: number | null;
+  cursor: number;
+  focus: string | null;
+}
+const memory = new Map<string, Memory>();
+
+const words = {
+  movie: { search: 'Pesquisar filmes', all: 'Todos os filmes', play: 'Ver', loading: 'A carregar filmes…', error: 'Não foi possível carregar os filmes.', empty: 'Sem filmes.' },
+  series: { search: 'Pesquisar séries', all: 'Todas as séries', play: 'Episódios', loading: 'A carregar séries…', error: 'Não foi possível carregar as séries.', empty: 'Sem séries.' },
+};
+
+/** Abrir um título: filmes vão aos detalhes; séries também (com "Episódios"). */
+export function useOpenItem() {
+  const app = useApp();
+  return (item: VodItem) => app.push({ name: 'details', item });
+}
+
+/** "Ver": filme no leitor (retoma onde ficou); série vai aos episódios. */
+export function usePlayItem() {
+  const app = useApp();
+  return (item: VodItem) => {
+    if (item.kind === 'series') return app.push({ name: 'episodes', series: item });
+    app.push({ name: 'vod', queue: [item], index: 0 });
+  };
+}
+
+/* ---------- destaque ---------- */
+
+function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; onFocusKey(k: string): void }) {
+  const app = useApp();
+  const open = useOpenItem();
+  const play = usePlayItem();
+  const [index, setIndex] = useState(0);
+  const [infos, setInfos] = useState<Record<string, VodInfo>>({});
+  const lastKey = useRef(0);
+  const { ref, focusKey, hasFocusedChild } = useTv<HTMLDivElement>({ focusKey: 'hero', trackChildren: true, saveLastFocusedChild: true, focusable: true, scroll: false });
+  const item = items[index];
+
+  const fetchInfo = (i: number) => {
+    const it = items[i % items.length];
+    if (!it || infos[it.id] || !app.client) return;
+    loadInfo(app.client, it)
+      .then((info) => setInfos((m) => ({ ...m, [it.id]: info })))
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    fetchInfo(index);
+    fetchInfo(index + 1);
+  }, [index, items]);
+
+  // Roda a cada 9 s; quem está a escolher (tecla nos últimos 20 s) não perde o título.
+  useEffect(() => {
+    if (items.length < 2) return;
+    const onKey = () => {
+      if (hasFocusedChild) lastKey.current = Date.now();
+    };
+    window.addEventListener('keydown', onKey);
+    const t = setInterval(() => {
+      if (Date.now() - lastKey.current >= 20000) setIndex((i) => (i + 1) % items.length);
+    }, 9000);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [items.length, hasFocusedChild]);
+
+  useEffect(() => {
+    if (hasFocusedChild) {
+      onFocusKey('hero-play');
+      try {
+        ref.current?.scrollIntoView({ block: 'nearest' });
+      } catch {
+        // segue
+      }
+    }
+  }, [hasFocusedChild]);
+
+  if (!item) return null;
+  const info = infos[item.id];
+  const image = info?.backdrop || info?.poster || item.cover;
+  const meta = [ratingOf(item) > 0 ? `★ ${ratingOf(item).toFixed(1)}` : '', info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '', info?.genre ?? '']
+    .filter(Boolean)
+    .join('  ·  ');
+  const step = (d: number) => setIndex((i) => (i + d + items.length) % items.length);
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className="relative mt-5 h-[360px] rounded-[20px] overflow-hidden flex-none" style={{ background: '#0b1020', border: '1px solid rgba(255,255,255,0.06)' }}>
+        {image && <img key={image} src={image} alt="" className="absolute right-0 top-0 h-full" style={{ width: '70%', objectFit: 'cover', objectPosition: 'top center' }} />}
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, rgba(11,16,32,0.95) 0%, rgba(11,16,32,0.6) 45%, rgba(11,16,32,0) 85%)' }} />
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, #0b1020 0%, rgba(11,16,32,0) 50%)' }} />
+        <div className="absolute left-0 bottom-0 max-w-[620px]" style={{ padding: '28px 36px 32px 36px' }}>
+          <div className="text-[12px] font-extrabold tracking-[2px] text-accent">
+            EM DESTAQUE{items.length > 1 ? `  ·  ${index + 1} / ${items.length}` : ''}
+          </div>
+          <div className="mt-2 text-[36px] font-black leading-[1.1]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {info?.title || item.name}
+          </div>
+          {meta && <div className="mt-2 text-[14px] text-[#d0d6e6]">{meta}</div>}
+          {info?.plot && (
+            <div className="mt-[10px] text-[14px] leading-[1.35] text-[#d0d6e6]" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+              {info.plot}
+            </div>
+          )}
+          <div className="mt-[18px] flex items-center">
+            <Button focusKey="hero-play" icon="play_arrow" label={words[kind].play} onPress={() => play(item)} />
+            <div className="w-3" />
+            <Button variant="outlined" icon="info" label="Mais informações" onPress={() => open(item)} />
+            {items.length > 1 && (
+              <>
+                <div className="w-3" />
+                <IconButton icon="chevron_left" title="Destaque anterior" onPress={() => step(-1)} />
+                <div className="w-1" />
+                <IconButton icon="chevron_right" title="Destaque seguinte" onPress={() => step(1)} />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </FocusContext.Provider>
+  );
+}
+
+/* ---------- escolher o ano ---------- */
+
+function YearItem({ label, selected, onPress, focusKey }: { label: string; selected: boolean; onPress(): void; focusKey?: string }) {
+  const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
+  return (
+    <div ref={ref} onClick={onPress} className="flex items-center h-10 rounded-lg px-4 text-[15px]" style={{ background: focused ? '#222b45' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}>
+      <span className="flex-1">{label}</span>
+      {selected && <Icon name="check" size={20} style={{ color: '#a77cff' }} />}
+    </div>
+  );
+}
+
+function YearPicker({ years, value, onPick, onClose }: { years: number[]; value: number | null; onPick(y: number | null): void; onClose(): void }) {
+  const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'year-picker', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
+  useEffect(() => {
+    const t = setTimeout(() => setFocus(value === null ? 'year-all' : `year-${value}`), 0);
+    return () => clearTimeout(t);
+  }, []);
+  useBack(() => {
+    onClose();
+    return true;
+  });
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'rgba(0,0,0,0.5)', zIndex: 20 }}>
+        <div ref={ref} className="absolute right-6 top-[120px] w-[260px] max-h-[540px] overflow-y-auto rounded-2xl bg-surface p-3" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+          <div className="px-4 pb-2 text-[14px] font-bold text-primary">Ano de lançamento</div>
+          <YearItem focusKey="year-all" label="Todos" selected={value === null} onPress={() => onPick(null)} />
+          {years.map((y) => (
+            <YearItem key={y} focusKey={`year-${y}`} label={String(y)} selected={value === y} onPress={() => onPick(y)} />
+          ))}
+        </div>
+      </div>
+    </FocusContext.Provider>
+  );
+}
+
+/* ---------- separador Filmes / Séries ---------- */
+
+export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
+  const app = useApp();
+  const client = app.client!;
+  const key = client.accountKey + kind;
+  const w = words[kind];
+  useProgressVersion();
+  const mem = memory.get(key);
+  const [data, setData] = useState<VodData | null>(peekVod(client, kind) ?? null);
+  const [loading, setLoading] = useState(!data);
+  const [error, setError] = useState('');
+  const [sel, setSel] = useState(mem?.sel ?? 'all');
+  const [mode, setMode] = useState<GroupMode>(mem?.mode ?? 'countries');
+  const [open, setOpen] = useState<string[]>(mem?.open ?? []);
+  const [layout, setLayout] = useState<Layout>(mem?.layout ?? 'grid');
+  const [year, setYear] = useState<number | null>(mem?.year ?? null);
+  const [cursor, setCursor] = useState(mem?.cursor ?? 0);
+  const [query, setQuery] = useState('');
+  const [picking, setPicking] = useState(false);
+  const lastFocus = useRef<string | null>(mem?.focus ?? null);
+  const openItem = useOpenItem();
+
+  async function load(force = false) {
+    setLoading(true);
+    setError('');
+    try {
+      setData(await loadVod(client, kind, force));
+    } catch (e) {
+      setError(e instanceof XtreamError ? e.message : `${w.error} Verifique a ligação à internet e tente de novo.`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!data) void load();
+  }, []);
+
+  const snapshot = { sel, mode, open, layout, year, cursor };
+  const snap = useRef(snapshot);
+  snap.current = snapshot;
+  useEffect(() => {
+    memory.set(key, { ...snapshot, focus: lastFocus.current });
+  });
+  // Ao sair (ex.: abrir detalhes) guarda também onde estava o foco.
+  useEffect(
+    () => () => {
+      memory.set(key, { ...snap.current, focus: lastFocus.current });
+    },
+    [],
+  );
+
+  useBack(() => false);
+
+  const all = data?.items ?? [];
+  const counts = useMemo(() => countBy(all), [data]);
+  const groups = useMemo(() => buildGroups(data?.categories ?? [], counts, mode), [data, counts, mode]);
+  const years = useMemo(() => Array.from(new Set(all.map((i) => i.year).filter(Boolean))).sort((a, b) => b - a), [data]);
+  const fraction = (i: VodItem) => app.progress?.fraction(i) ?? 0;
+
+  const browsing = sel === 'all' && !query.trim() && year === null && layout === 'grid';
+  const filtered = useMemo(() => {
+    let list = all;
+    if (query.trim()) return searchByName(list, query, 300);
+    if (sel.startsWith('cat:')) list = list.filter((i) => i.categoryId === sel.slice(4));
+    if (year !== null) list = list.filter((i) => i.year === year);
+    return list;
+  }, [data, sel, query, year]);
+
+  const featured = useMemo(() => {
+    const liked = new Set(all.filter((i) => fraction(i) > 0).map((i) => i.categoryId));
+    return pickFeatured(all, { liked, fraction });
+  }, [data]);
+
+  const rows = useMemo(() => {
+    const out: { id: string; title: string; items: VodItem[]; categoryId?: string }[] = [];
+    const started = app.progress
+      ? (kind === 'movie'
+          ? app.progress.entries.filter((e) => e.item.kind === 'movie').map((e) => all.find((i) => i.id === e.item.id))
+          : Array.from(new Set(app.progress.entries.filter((e) => e.series).map((e) => e.series!.id))).map((id) => all.find((i) => i.id === id))
+        ).filter((i): i is VodItem => !!i && (kind === 'series' || fraction(i) < 0.95))
+      : [];
+    if (started.length) out.push({ id: 'continue', title: 'Continuar a ver', items: started.slice(0, 20) });
+    if (all.some((i) => i.added > 0)) out.push({ id: 'new', title: 'Novidades', items: all.slice().sort((a, b) => b.added - a.added).slice(0, 20) });
+    const rated = all.filter((i) => ratingOf(i) > 0).sort((a, b) => ratingOf(b) - ratingOf(a));
+    if (rated.length >= 5) out.push({ id: 'top', title: 'Mais bem avaliados', items: rated.slice(0, 20) });
+    const byCat = new Map<string, VodItem[]>();
+    for (const i of all) {
+      const l = byCat.get(i.categoryId);
+      if (l) {
+        if (l.length < 20) l.push(i);
+      } else byCat.set(i.categoryId, [i]);
+    }
+    for (const c of data?.categories ?? []) {
+      const l = byCat.get(c.id);
+      if (!l) continue;
+      out.push({ id: 'c' + c.id, title: cleanCategoryName(c.name), items: l, categoryId: c.id });
+      if (out.length >= 24) break;
+    }
+    return out;
+  }, [data, app.progress?.entries]);
+
+  // Foco ao abrir: onde estava (ex.: ao voltar dos detalhes) ou o destaque.
+  useEffect(() => {
+    if (loading || !data) return;
+    const t = setTimeout(() => {
+      if (!browsing) return setFocus('vod-grid');
+      setFocus(lastFocus.current ?? (featured.length ? 'hero-play' : rows.length ? `row-${rows[0].id}` : 'side-all'));
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loading, !!data]);
+
+  const choose = (s: string) => {
+    setSel(s);
+    setQuery('');
+    setCursor(0);
+    lastFocus.current = null;
+  };
+
+  const catName = sel.startsWith('cat:') ? cleanCategoryName(data?.categories.find((c) => c.id === sel.slice(4))?.name ?? '') : '';
+  const title = query.trim() ? `Resultados para "${query.trim()}"` : catName || w.all;
+
+  const grid = (
+    <VirtualGrid
+      focusKey="vod-grid"
+      items={filtered}
+      cols={layout === 'grid' ? 6 : 1}
+      rowHeight={layout === 'grid' ? POSTER_H + 24 : 84}
+      cursor={Math.min(cursor, Math.max(0, filtered.length - 1))}
+      setCursor={setCursor}
+      onOpen={(i) => {
+        lastFocus.current = 'vod-grid';
+        openItem(filtered[i]);
+      }}
+      render={(it, _i, active) =>
+        layout === 'grid' ? (
+          <div className="flex justify-center pt-2">
+            <div style={{ ...focusFrame(active), width: POSTER_W, height: POSTER_H }}>
+              <PosterArt item={it} progress={fraction(it)} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center h-full px-3 rounded-xl" style={{ background: active ? 'rgba(167,124,255,0.32)' : 'transparent' }}>
+            <PosterArt item={{ ...it, name: '', rating: '' }} width={48} height={72} />
+            <div className="ml-4 flex-1 min-w-0">
+              <div className="text-[16px] ellipsis">{it.name}</div>
+              <div className="text-[13px] text-muted">{[it.year || '', ratingOf(it) > 0 ? `★ ${ratingOf(it).toFixed(1)}` : ''].filter(Boolean).join('  ·  ')}</div>
+            </div>
+            <Icon name="chevron_right" size={24} />
+          </div>
+        )
+      }
+    />
+  );
+
+  return (
+    <>
+      <CategorySidebar
+        searchLabel={w.search}
+        query={query}
+        onQuery={(v) => {
+          setQuery(v);
+          setCursor(0);
+        }}
+        shortcuts={<SideNavItem focusKey="side-all" icon="apps" label="Todas as categorias" selected={sel === 'all' && !query} onPress={() => choose('all')} />}
+        groups={groups}
+        mode={mode}
+        onMode={setMode}
+        open={open}
+        onOpen={setOpen}
+        selected={!query && sel.startsWith('cat:') ? sel.slice(4) : null}
+        onSelect={(id) => choose('cat:' + id)}
+      />
+      <div className="w-px mx-4 bg-line" />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <CatalogTopBar tab={tab} onRefresh={() => void load(true)} updated={data ? `Atualizado às ${formatTime(data.at)}` : ''} />
+        <div className="mt-5 flex items-center">
+          <div className="flex-1 min-w-0">
+            <div className="text-[26px] font-bold leading-tight ellipsis">{title}</div>
+            {!browsing && <div className="mt-1 text-[14px] text-muted">{filtered.length} títulos</div>}
+          </div>
+          <Button variant="outlined" icon="calendar_today" label={`Ano: ${year ?? 'Todos'}`} onPress={() => setPicking(true)} />
+          <div className="w-2" />
+          <Segmented<Layout>
+            className="w-[260px]"
+            value={layout}
+            onChange={(l) => {
+              setLayout(l);
+              setCursor(0);
+            }}
+            options={[
+              { value: 'grid', label: 'Mosaico', icon: 'grid_view' },
+              { value: 'list', label: 'Lista', icon: 'view_list' },
+            ]}
+          />
+        </div>
+        {loading ? (
+          <div className="flex-1 flex flex-col items-center justify-center">
+            <Spinner />
+            <div className="mt-4 text-[15px] text-muted">{w.loading}</div>
+          </div>
+        ) : error ? (
+          <ErrorCard message={error} onRetry={() => void load(true)} />
+        ) : !all.length ? (
+          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">{w.empty}</div>
+        ) : browsing ? (
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {featured.length > 0 && <Hero items={featured} kind={kind} onFocusKey={(k) => (lastFocus.current = k)} />}
+            {rows.map((r) => (
+              <PosterRow key={r.id} id={r.id} title={r.title} onMore={r.categoryId ? () => choose('cat:' + r.categoryId) : undefined}>
+                {r.items.map((it) => (
+                  <PosterCard
+                    key={it.id}
+                    item={it}
+                    progress={fraction(it)}
+                    onPress={() => {
+                      lastFocus.current = `row-${r.id}`;
+                      openItem(it);
+                    }}
+                  />
+                ))}
+              </PosterRow>
+            ))}
+            <div className="h-6" />
+          </div>
+        ) : filtered.length ? (
+          <div className="mt-3 flex-1 min-h-0">{grid}</div>
+        ) : (
+          <div className="flex-1 flex items-center justify-center text-[16px] text-muted">Nada encontrado.</div>
+        )}
+      </div>
+      {picking && (
+        <YearPicker
+          years={years}
+          value={year}
+          onClose={() => {
+            setPicking(false);
+            setFocus('vod-grid');
+          }}
+          onPick={(y) => {
+            setYear(y);
+            setCursor(0);
+            setPicking(false);
+            setTimeout(() => setFocus(y === null && sel === 'all' ? 'hero-play' : 'vod-grid'), 0);
+          }}
+        />
+      )}
+    </>
+  );
+}

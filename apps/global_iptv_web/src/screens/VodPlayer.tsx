@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from 'react';
+import { pause as pauseNav, resume as resumeNav } from '@noriginmedia/norigin-spatial-navigation';
+import { useApp } from '../app/state';
+import type { VodItem } from '../core/xtream';
+import { useKeys } from '../keys';
+import { wrapUrl } from '../platform/platform';
+import { FULL, video } from '../player';
+import { Icon } from '../ui/Icon';
+import { Spinner } from '../ui/Spinner';
+
+// Leitor de filmes e episódios: OK pausa/continua, esquerda/direita andam
+// 10 s (carregar várias vezes soma), CH± muda de episódio, guarda onde ficou.
+
+export function clock(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return `${h ? h + ':' : ''}${mm}:${String(s).padStart(2, '0')}`;
+}
+
+export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: number; series?: VodItem }) {
+  const app = useApp();
+  const client = app.client!;
+  const [index, setIndex] = useState(start);
+  const [paused, setPaused] = useState(false);
+  const [osd, setOsd] = useState(true);
+  const [buffering, setBuffering] = useState(true);
+  const [error, setError] = useState('');
+  const [time, setTime] = useState({ position: 0, duration: 0 });
+  const [seekTo, setSeekTo] = useState<number | null>(null);
+  const osdTimer = useRef<ReturnType<typeof setTimeout>>();
+  const seekTimer = useRef<ReturnType<typeof setTimeout>>();
+  const item = queue[index];
+  const st = useRef({ item, index });
+  st.current = { item, index };
+
+  const showOsd = (ms = 4000) => {
+    setOsd(true);
+    clearTimeout(osdTimer.current);
+    osdTimer.current = setTimeout(() => setOsd(false), ms);
+  };
+
+  const save = () => {
+    const t = video.time();
+    const it = st.current.item;
+    if (it && t.duration) app.progress?.record(it, t.position, t.duration, series, app.privateMode);
+  };
+
+  useEffect(() => {
+    pauseNav();
+    const poll = setInterval(() => setTime(video.time()), 500);
+    const keep = setInterval(save, 10000);
+    return () => {
+      save();
+      clearInterval(poll);
+      clearInterval(keep);
+      clearTimeout(osdTimer.current);
+      clearTimeout(seekTimer.current);
+      video.stop();
+      resumeNav();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!item) return;
+    setError('');
+    setBuffering(true);
+    setPaused(false);
+    setSeekTo(null);
+    showOsd(5000);
+    let url: string;
+    try {
+      url = wrapUrl(client.vodUrl(item));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Conteúdo inválido.');
+      setBuffering(false);
+      return;
+    }
+    const startAt = app.progress?.resumeAt(item, !!series) ?? 0;
+    if (startAt) app.toast(`A continuar em ${clock(startAt)}.`);
+    video.play(
+      url,
+      FULL,
+      {
+        onFirstFrame: () => setBuffering(false),
+        onBuffering: setBuffering,
+        onError: (m) => {
+          setError(m);
+          setBuffering(false);
+          setOsd(true);
+        },
+        onEnded: () => {
+          const { item: it, index: i } = st.current;
+          app.progress?.forget(it, !!series);
+          if (i + 1 < queue.length) setIndex(i + 1);
+          else app.back();
+        },
+      },
+      { startAt },
+    );
+  }, [index]);
+
+  const go = (i: number) => {
+    if (i < 0 || i >= queue.length || i === index) return;
+    save();
+    setIndex(i);
+  };
+
+  const togglePause = () => {
+    if (paused) video.resume();
+    else video.pause();
+    setPaused(!paused);
+    showOsd(paused ? 3000 : 600000);
+  };
+
+  // Vários toques seguidos somam; o salto só acontece quando param.
+  const seekBy = (delta: number) => {
+    const base = seekTo ?? video.time().position;
+    const dur = time.duration || video.time().duration;
+    const target = Math.max(0, dur ? Math.min(dur - 2000, base + delta) : base + delta);
+    setSeekTo(target);
+    showOsd();
+    clearTimeout(seekTimer.current);
+    seekTimer.current = setTimeout(() => {
+      video.seek(target);
+      setSeekTo(null);
+    }, 700);
+  };
+
+  useKeys((key) => {
+    if (key === 'back') return false;
+    if (key === 'ok' || key === 'playPause') {
+      if (error) {
+        video.stop();
+        const i = index;
+        setIndex(-1);
+        setTimeout(() => setIndex(i), 0);
+        return;
+      }
+      return togglePause();
+    }
+    if (key === 'play') return paused && togglePause();
+    if (key === 'pause') return !paused && togglePause();
+    if (key === 'right') return seekBy(10000);
+    if (key === 'left') return seekBy(-10000);
+    if (key === 'chDown') return go(index + 1);
+    if (key === 'chUp') return go(index - 1);
+    if (key === 'up' || key === 'down' || key === 'info') return showOsd(5000);
+    return false;
+  });
+
+  const pos = seekTo ?? time.position;
+  const frac = time.duration ? Math.min(1, pos / time.duration) : 0;
+  const hasNext = index + 1 < queue.length;
+
+  return (
+    <div className="w-full h-full relative">
+      {buffering && !error && (
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center pointer-events-none">
+          <Spinner size={56} />
+        </div>
+      )}
+      {paused && !osd && (
+        <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'rgba(9,14,28,0.7)' }}>
+          <Icon name="pause" size={32} />
+        </div>
+      )}
+      {error && (
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
+          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+            <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
+            <div className="mt-3 text-[20px] font-bold">Este vídeo não abriu</div>
+            <div className="mt-2 text-[15px] text-muted">{error}</div>
+            <div className="mt-4 text-[14px]">OK tenta de novo · Voltar sai · em Definições pode experimentar o outro motor de vídeo</div>
+          </div>
+        </div>
+      )}
+      {osd && item && (
+        <div className="absolute left-0 bottom-0 w-full px-12 pb-10 pt-24" style={{ background: 'linear-gradient(rgba(9,14,28,0), rgba(9,14,28,0.92))' }}>
+          {series && <div className="text-[15px] font-bold tracking-[1px] text-accent">{series.name.toUpperCase()}</div>}
+          <div className="mt-1 flex items-center">
+            <Icon name={paused ? 'play_arrow' : 'pause'} size={36} />
+            <span className="ml-3 text-[26px] font-bold ellipsis">{item.name}</span>
+          </div>
+          <div className="mt-4 flex items-center">
+            <span className="w-[72px] text-[15px] text-muted">{clock(pos)}</span>
+            <div className="flex-1 h-[6px] rounded bg-[rgba(255,255,255,0.25)]">
+              <div className="h-[6px] rounded bg-primary" style={{ width: `${Math.round(frac * 100)}%` }} />
+            </div>
+            <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
+          </div>
+          <div className="mt-3 text-[13px] text-[#7f8aa3]">
+            OK pausa · ◀ ▶ 10 s{queue.length > 1 ? ` · CH± episódio${hasNext ? ` (a seguir: ${queue[index + 1].name})` : ''}` : ''}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
