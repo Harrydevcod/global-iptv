@@ -1,113 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
-import { XtreamClient, XtreamError, type XtreamAccount } from '../core/xtream';
+import { useState } from 'react';
+import { useApp } from '../app/state';
 import { defaultServer } from '../core/storage';
-import { exitApp, wrapUrl } from '../platform/platform';
-import { clamp, useKeys } from '../keys';
-import { Logo } from './Logo';
+import { XtreamClient, XtreamError } from '../core/xtream';
+import { wrapUrl } from '../platform/platform';
+import { AppBar } from '../ui/AppBar';
+import { Button } from '../ui/Button';
+import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
+import { TextField } from '../ui/TextField';
 
-interface Props {
-  initial: XtreamAccount | null;
-  onLogin(account: XtreamAccount, client: XtreamClient): void;
-}
-
-type Field = 'username' | 'password' | 'submit' | 'advanced' | 'server';
-
-export function Login({ initial, onLogin }: Props) {
-  const [server, setServer] = useState(initial?.server ?? defaultServer);
-  const [username, setUsername] = useState(initial?.username ?? '');
-  const [password, setPassword] = useState(initial?.password ?? '');
-  const [advanced, setAdvanced] = useState(!defaultServer);
-  const [focus, setFocus] = useState(0);
+// "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
+export function Login() {
+  const app = useApp();
+  const [name, setName] = useState('');
+  const [server, setServer] = useState(app.account?.server ?? defaultServer);
+  const [username, setUsername] = useState(app.account?.username ?? '');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const refs = useRef<Partial<Record<Field, HTMLElement | null>>>({});
+  const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
+  useInitialFocus(server ? 'login-user' : 'login-server');
 
-  const fields: Field[] = advanced ? ['server', 'username', 'password', 'submit', 'advanced'] : ['username', 'password', 'submit', 'advanced'];
-  const current = fields[clamp(focus, 0, fields.length - 1)];
-
-  useEffect(() => {
-    refs.current[current]?.focus();
-  }, [current]);
-
-  async function submit() {
+  async function login() {
     if (busy) return;
     setError('');
     setBusy(true);
     try {
-      const account = { server: server.trim(), username: username.trim(), password };
+      const account = { server: server.trim(), username: username.trim(), password, name: name.trim() };
       const client = new XtreamClient(account, undefined, wrapUrl);
       await client.login();
-      onLogin(account, client);
+      app.login(account, client);
     } catch (e) {
-      setError(e instanceof XtreamError ? e.message : 'Não foi possível entrar.');
+      setError(e instanceof XtreamError ? e.message : 'Não foi possível ligar.');
       setBusy(false);
     }
   }
 
-  useKeys((key) => {
-    if (key === 'up') return setFocus((f) => clamp(f - 1, 0, fields.length - 1));
-    if (key === 'down') return setFocus((f) => clamp(f + 1, 0, fields.length - 1));
-    if (key === 'back') {
-      // Com o teclado da TV aberto, Voltar só o fecha.
-      const el = document.activeElement;
-      if (el && el.tagName === 'INPUT' && busy === false && document.hasFocus()) {
-        (el as HTMLInputElement).blur();
-        return;
-      }
-      return exitApp();
-    }
-    if (key === 'ok') {
-      if (current === 'submit') return void submit();
-      if (current === 'advanced') {
-        setAdvanced((a) => !a);
-        return setFocus(0);
-      }
-      // Campo de texto: o OK abre o teclado da TV; ao confirmar, passa ao seguinte.
-      return false;
-    }
-    return false;
-  });
-
-  const input = (field: Field, label: string, value: string, set: (v: string) => void, type = 'text') => (
-    <label className="block mb-6">
-      <span className="block text-2xl text-slate-400 mb-2">{label}</span>
-      <input
-        ref={(el) => (refs.current[field] = el)}
-        type={type}
-        value={value}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(e) => set(e.target.value)}
-        onFocus={() => setFocus(fields.indexOf(field))}
-        className={`w-full rounded-xl bg-ink-800 px-6 py-4 text-3xl text-white outline-none ${current === field ? 'focus-ring' : ''}`}
-      />
-    </label>
-  );
-
   return (
-    <div className="w-full h-full flex items-center justify-center bg-ink-950" style={{ background: 'radial-gradient(circle at 20% 10%, #10224a 0%, #05070d 55%)' }}>
-      <div className="w-[760px] rounded-3xl bg-ink-900 p-14 shadow-2xl border border-ink-700">
-        <Logo />
-        <p className="text-2xl text-slate-400 mt-4 mb-10">Entre com os dados que recebeu do operador.</p>
-        {advanced && input('server', 'Servidor', server, setServer, 'url')}
-        {input('username', 'Utilizador', username, setUsername)}
-        {input('password', 'Palavra-passe', password, setPassword, 'password')}
-        {error && <p className="text-2xl text-red-400 mb-6">{error}</p>}
-        <button
-          ref={(el) => (refs.current.submit = el)}
-          onClick={submit}
-          className={`w-full rounded-xl py-5 text-3xl font-semibold text-white ${busy ? 'bg-ink-700' : 'bg-brand'} ${current === 'submit' ? 'focus-ring' : ''}`}
-        >
-          {busy ? 'A entrar…' : 'Entrar'}
-        </button>
-        <button
-          ref={(el) => (refs.current.advanced = el)}
-          onClick={() => setAdvanced((a) => !a)}
-          className={`w-full mt-4 rounded-xl py-4 text-2xl text-slate-300 bg-transparent ${current === 'advanced' ? 'focus-ring' : ''}`}
-        >
-          {advanced ? 'Esconder opções avançadas' : 'Opções avançadas (servidor)'}
-        </button>
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className="w-full h-full flex flex-col">
+        <AppBar title="Fontes Xtream" onBack={app.back} />
+        <div className="flex-1 flex items-center justify-center overflow-y-auto">
+          <div className="w-[520px] p-6">
+            <div className="text-[28px] font-bold">Ligue o seu provedor</div>
+            <div className="mt-3 text-[14px]">A fonte será validada e guardada neste dispositivo.</div>
+            <div className="mt-6 space-y-3">
+              <TextField label="Nome da fonte (opcional)" value={name} onChange={setName} maxLength={80} />
+              <TextField focusKey="login-server" label="Servidor" type="url" value={server} onChange={setServer} />
+              <TextField focusKey="login-user" label="Utilizador" value={username} onChange={setUsername} />
+              <TextField label="Palavra-passe" type="password" value={password} onChange={setPassword} onSubmit={login} />
+            </div>
+            <div className="mt-3 text-[14px]">Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.</div>
+            {error && <div className="mt-3 text-[14px] text-[#ff5252]">{error}</div>}
+            <div className="mt-5">
+              <Button full label={busy ? 'A ligar…' : 'Ligar'} disabled={busy} onPress={login} />
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </FocusContext.Provider>
   );
 }

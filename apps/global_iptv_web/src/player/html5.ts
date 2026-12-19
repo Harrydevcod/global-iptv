@@ -1,11 +1,12 @@
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
-import type { Player, PlayerEvents } from './types';
+import type { Player, PlayerEvents, Rect } from './types';
 
 // Leitor HTML5: HLS nativo ou hls.js; MPEG-TS com mpegts.js (MSE).
 // Usado na LG, no PC e na Samsung quando se escolhe "HTML5" nas opções.
 export class Html5Player implements Player {
   readonly name = 'HTML5';
+  readonly underlay = false;
   private video: HTMLVideoElement;
   private hls: Hls | null = null;
   private ts: mpegts.Player | null = null;
@@ -13,7 +14,7 @@ export class Html5Player implements Player {
 
   constructor(host: HTMLElement) {
     this.video = document.createElement('video');
-    this.video.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;background:#000';
+    this.video.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px;background:#000';
     this.video.autoplay = true;
     this.video.setAttribute('playsinline', '');
     host.appendChild(this.video);
@@ -61,6 +62,14 @@ export class Html5Player implements Player {
     }
     const played = v.play();
     if (played && typeof played.catch === 'function') played.catch(() => undefined);
+  }
+
+  setRect(r: Rect): void {
+    const st = this.video.style;
+    st.left = `${r.x}px`;
+    st.top = `${r.y}px`;
+    st.width = `${r.w}px`;
+    st.height = `${r.h}px`;
   }
 
   private teardown(): void {

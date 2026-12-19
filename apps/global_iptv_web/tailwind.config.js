@@ -1,18 +1,23 @@
 /** @type {import('tailwindcss').Config} */
+// Cores e medidas iguais à app Flutter (Android TV). O ecrã é desenhado a
+// 1280x720 e ampliado 1,5x para 1920x1080 (como o Android TV em 240 dpi).
 // Atenção: as TVs de 2020 usam Chromium 68. Não usar `gap` em flex
-// (usar space-x/space-y), `inset-*` nem `aspect-*`.
+// (usar space-x/space-y), classes inset-* nem aspect-*.
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        ink: { 950: '#05070d', 900: '#0a0f1c', 800: '#111a2e', 700: '#1a2540' },
-        brand: { DEFAULT: '#1e6bff', 400: '#4d8bff' },
-        accent: { DEFAULT: '#ff7a1a', 400: '#ff9a4d' },
+        bg: '#090e1c',
+        surface: { DEFAULT: '#151b2d', focus: '#222b45', bar: '#1b2033' },
+        primary: { DEFAULT: '#a77cff', container: '#3b2f63', dim: '#7d5fc4' },
+        accent: { DEFAULT: '#ff9800', soft: '#ffb74d' },
+        muted: '#b6bfd3',
+        outline: '#938f99',
+        line: 'rgba(255,255,255,0.13)',
       },
-      fontFamily: { sans: ['"Samsung One"', '"LG Smart"', 'Roboto', 'Arial', 'sans-serif'] },
+      fontFamily: { sans: ['Roboto', 'Arial', 'sans-serif'] },
     },
   },
-  // `inset` fica ligado por causa de top-/left-/bottom-*, mas não usar as classes inset-*.
   corePlugins: { aspectRatio: false, gap: false },
 };

@@ -1,7 +1,7 @@
-import type { Player, PlayerEvents } from './types';
+import type { Player, PlayerEvents, Rect } from './types';
 
 // Leitor nativo da Samsung: https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html
-// O vídeo é desenhado por baixo da página: o fundo tem de ficar transparente.
+// O vídeo é desenhado por baixo da página; as coordenadas são sempre de 1920x1080.
 
 interface AVPlay {
   open(url: string): void;
@@ -22,16 +22,35 @@ function api(): AVPlay | null {
 
 export const avplayAvailable = (): boolean => api() !== null;
 
+const k = 1920 / 1280;
+
 export class AvPlayPlayer implements Player {
   readonly name = 'AVPlay';
+  readonly underlay = true;
   private obj: HTMLObjectElement;
   private session = 0;
+  private rect: Rect = { x: 0, y: 0, w: 1280, h: 720 };
 
   constructor(host: HTMLElement) {
     this.obj = document.createElement('object');
     this.obj.type = 'application/avplayer';
-    this.obj.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+    this.obj.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px';
     host.appendChild(this.obj);
+  }
+
+  private applyRect(av: AVPlay): void {
+    const r = this.rect;
+    try {
+      av.setDisplayRect(Math.round(r.x * k), Math.round(r.y * k), Math.round(r.w * k), Math.round(r.h * k));
+    } catch {
+      // ainda não aberto
+    }
+  }
+
+  setRect(rect: Rect): void {
+    this.rect = rect;
+    const av = api();
+    if (av && av.getState() !== 'NONE') this.applyRect(av);
   }
 
   open(url: string, events: PlayerEvents): void {
@@ -43,7 +62,7 @@ export class AvPlayPlayer implements Player {
     let first = false;
     try {
       av.open(url);
-      av.setDisplayRect(0, 0, 1920, 1080);
+      this.applyRect(av);
       av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
       av.setTimeoutForBuffering?.(10);
       av.setListener({
@@ -52,6 +71,7 @@ export class AvPlayPlayer implements Player {
         oncurrentplaytime: () => {
           if (live() && !first) {
             first = true;
+            events.onBuffering(false);
             events.onFirstFrame();
           }
         },

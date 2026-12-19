@@ -1,10 +1,14 @@
 // Cliente Xtream Codes mínimo (porte de apps/global_iptv/lib/core/xtream.dart).
 // Só o que o protótipo precisa: conta, categorias, canais e endereço do vídeo.
 
+import { parseShortEpg, type EpgProgram } from './epg';
+
 export interface XtreamAccount {
   server: string;
   username: string;
   password: string;
+  /** Nome dado pelo utilizador (opcional). */
+  name?: string;
 }
 
 export interface UserInfo {
@@ -141,6 +145,21 @@ export class XtreamClient {
         };
       })
       .filter((c) => /^\d+$/.test(c.id) && c.name);
+  }
+
+  /** Guia curto de um canal (agora, a seguir…). */
+  async shortEpg(streamId: string, limit = 4): Promise<EpgProgram[]> {
+    if (!/^\d+$/.test(streamId)) return [];
+    try {
+      return parseShortEpg(await this.api('get_short_epg', { stream_id: streamId, limit: String(limit) }));
+    } catch {
+      return [];
+    }
+  }
+
+  /** Chave da conta para guardar favoritos e recentes (sem a palavra-passe). */
+  get accountKey(): string {
+    return `${this.base}|${this.account.username}`;
   }
 
   /** Endereço do vídeo em direto (TS ou HLS). */

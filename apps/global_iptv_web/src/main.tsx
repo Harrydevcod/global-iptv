@@ -4,6 +4,11 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { registerTvKeys } from './platform/platform';
+import { startNavigation } from './ui/focus';
+import { fitToScreen } from './ui/scale';
 
 registerTvKeys();
-createRoot(document.getElementById('root')!).render(createElement(App));
+startNavigation();
+const root = document.getElementById('root')!;
+fitToScreen(root);
+createRoot(root).render(createElement(App));

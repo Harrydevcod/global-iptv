@@ -1,24 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Channel, LiveFormat, XtreamClient } from '../core/xtream';
-import type { Engine } from '../core/storage';
-import { createPlayer, type Player } from '../player';
-import { wrapUrl } from '../platform/platform';
+import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
+import { useApp } from '../app/state';
+import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
+import type { Channel } from '../core/xtream';
 import { useKeys } from '../keys';
+import { wrapUrl } from '../platform/platform';
+import { FULL, video } from '../player';
+import { Icon } from '../ui/Icon';
+import { Spinner } from '../ui/Spinner';
 
-interface Props {
-  client: XtreamClient;
-  channels: Channel[];
-  index: number;
-  format: LiveFormat;
-  engine: Engine;
-  onIndex(i: number): void;
-  onClose(): void;
-}
-
-export interface ZapStats {
-  last: number | null;
-  samples: number[];
-}
+// Leitor em direto (PlayerScreen.live da app Flutter): cima/baixo e CH±
+// mudam de canal, esquerda volta ao canal anterior, OK mostra o mini-guia,
+// números saltam para o canal, vermelho marca favorito.
 
 /** Média sem os extremos quando há amostras suficientes. */
 export function summarize(samples: number[]): { avg: number; best: number; worst: number } | null {
@@ -29,153 +22,176 @@ export function summarize(samples: number[]): { avg: number; best: number; worst
   return { avg, best: sorted[0], worst: sorted[sorted.length - 1] };
 }
 
-export function PlayerScreen({ client, channels, index, format, engine, onIndex, onClose }: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const player = useRef<Player | null>(null);
-  const [current, setCurrent] = useState(index);
-  const [osd, setOsd] = useState(true);
+function MiniGuide({ channel, number, programs, zap }: { channel: Channel; number: number; programs: EpgProgram[] | null; zap: string }) {
+  const [now, next] = programs ? nowAndNext(programs, new Date()) : [null, null];
+  return (
+    <div className="absolute left-6 top-6 max-w-[640px] rounded-[10px] px-5 py-[14px]" style={{ background: 'rgba(9,14,28,0.87)', border: '1px solid #a77cff' }}>
+      <div className="text-[24px] font-extrabold ellipsis">
+        {number}&nbsp;&nbsp;{channel.name}
+      </div>
+      {now ? (
+        <>
+          <div className="mt-[6px] text-[18px] ellipsis">
+            Agora&nbsp;&nbsp;{formatTime(now.start)}–{formatTime(now.end)}&nbsp;&nbsp;{now.title}
+          </div>
+          <div className="mt-2 h-1 w-[320px] rounded-sm bg-[rgba(255,255,255,0.2)]">
+            <div className="h-1 rounded-sm bg-primary" style={{ width: `${Math.round(progressOf(now, new Date()) * 100)}%` }} />
+          </div>
+          {next && (
+            <div className="mt-2 text-[17px] text-muted ellipsis">
+              A seguir&nbsp;&nbsp;{formatTime(next.start)}&nbsp;&nbsp;{next.title}
+            </div>
+          )}
+        </>
+      ) : (
+        programs && <div className="mt-[6px] text-[17px] text-muted">Guia indisponível para este canal</div>
+      )}
+      {zap && <div className="mt-2 text-[12px] text-[#7f8aa3]">{zap}</div>}
+    </div>
+  );
+}
+
+export function LivePlayer({ channels, start }: { channels: Channel[]; start: number }) {
+  const app = useApp();
+  const client = app.client!;
+  const [current, setCurrent] = useState(start);
+  const [previous, setPrevious] = useState<number | null>(null);
+  const [guide, setGuide] = useState(true);
   const [buffering, setBuffering] = useState(true);
   const [error, setError] = useState('');
-  const [stats, setStats] = useState<ZapStats>({ last: null, samples: [] });
+  const [programs, setPrograms] = useState<EpgProgram[] | null>(null);
+  const [samples, setSamples] = useState<number[]>([]);
+  const [lastZap, setLastZap] = useState<number | null>(null);
   const [digits, setDigits] = useState('');
+  const [retry, setRetry] = useState(0);
   const zapStart = useRef(0);
-  const osdTimer = useRef<ReturnType<typeof setTimeout>>();
+  const guideTimer = useRef<ReturnType<typeof setTimeout>>();
   const digitTimer = useRef<ReturnType<typeof setTimeout>>();
-
   const channel = channels[current];
 
-  function showOsd(ms = 5000) {
-    setOsd(true);
-    clearTimeout(osdTimer.current);
-    osdTimer.current = setTimeout(() => setOsd(false), ms);
-  }
+  const showGuide = (ms = 5000) => {
+    setGuide(true);
+    clearTimeout(guideTimer.current);
+    guideTimer.current = setTimeout(() => setGuide(false), ms);
+  };
 
+  // Sem navegação por setas aqui: as teclas são do leitor.
   useEffect(() => {
-    document.body.classList.add('playing');
-    player.current = createPlayer(host.current!, engine);
+    pause();
     return () => {
-      player.current?.destroy();
-      player.current = null;
-      document.body.classList.remove('playing');
-      clearTimeout(osdTimer.current);
+      resume();
+      video.stop();
+      clearTimeout(guideTimer.current);
       clearTimeout(digitTimer.current);
     };
-  }, [engine]);
+  }, []);
 
   useEffect(() => {
-    if (!channel || !player.current) return;
+    if (!channel) return;
     setError('');
     setBuffering(true);
-    onIndex(current);
-    showOsd();
-    zapStart.current = zapStart.current || performance.now();
+    showGuide();
+    app.library?.watched(channel, app.privateMode);
+    if (app.settings.lastChannel !== channel.id) app.setSettings({ ...app.settings, lastChannel: channel.id });
     const started = zapStart.current;
-    player.current.open(wrapUrl(client.liveUrl(channel, format)), {
+    const reused = video.play(wrapUrl(client.liveUrl(channel, app.settings.format)), FULL, {
       onFirstFrame: () => {
+        setBuffering(false);
+        if (!started) return;
         const ms = Math.round(performance.now() - started);
         zapStart.current = 0;
-        setStats((s) => ({ last: ms, samples: [...s.samples.slice(-49), ms] }));
+        setLastZap(ms);
+        setSamples((s) => [...s.slice(-49), ms]);
       },
       onBuffering: setBuffering,
-      onError: (msg) => {
+      onError: (m) => {
         zapStart.current = 0;
-        setError(msg);
+        setError(m);
         setBuffering(false);
-        setOsd(true);
+        setGuide(true);
       },
     });
-  }, [current, channel?.id, format, engine]);
+    if (reused) setBuffering(false);
+    setPrograms(null);
+    let alive = true;
+    void cachedEpg(channel.id, () => client.shortEpg(channel.id)).then((p) => alive && setPrograms(p));
+    return () => {
+      alive = false;
+    };
+  }, [current, retry]);
 
-  function zap(delta: number) {
+  const goTo = (i: number) => {
+    if (i === current || i < 0 || i >= channels.length) return;
     zapStart.current = performance.now();
-    setCurrent((i) => (i + delta + channels.length) % channels.length);
-  }
-
-  function jumpTo(number: string) {
-    const n = Number(number);
-    const i = channels.findIndex((c, k) => (c.num || k + 1) === n);
-    if (i >= 0 && i !== current) {
-      zapStart.current = performance.now();
-      setCurrent(i);
-    }
-  }
+    setPrevious(current);
+    setCurrent(i);
+  };
+  const zap = (delta: number) => goTo((current + delta + channels.length) % channels.length);
 
   useKeys((key) => {
-    if (key === 'back') return onClose();
+    if (key === 'back') return false; // tratado pela app (volta à lista)
     if (key === 'chUp' || key === 'up') return zap(-1);
     if (key === 'chDown' || key === 'down') return zap(1);
-    if (key === 'ok') {
+    if (key === 'left') return previous !== null ? goTo(previous) : showGuide();
+    if (key === 'ok' || key === 'playPause') {
       if (error) {
         zapStart.current = performance.now();
-        setError('');
-        const c = current;
-        setCurrent(-1);
-        setTimeout(() => setCurrent(c), 0);
-        return;
+        video.stop();
+        return setRetry((r) => r + 1);
       }
-      return osd ? setOsd(false) : showOsd(8000);
+      if (guide) {
+        clearTimeout(guideTimer.current);
+        return setGuide(false);
+      }
+      return showGuide(8000);
     }
-    if (key === 'info' || key === 'left' || key === 'right') return showOsd(8000);
+    if (key === 'info' || key === 'guide' || key === 'right') return showGuide(8000);
+    if (key === 'red') {
+      if (!app.library || !channel) return;
+      const on = app.library.toggleFavorite(channel);
+      return app.toast(on ? `${channel.name} adicionado aos favoritos.` : `${channel.name} removido dos favoritos.`);
+    }
     if (key.startsWith('digit')) {
       const next = (digits + key.slice(5)).slice(-4);
       setDigits(next);
       clearTimeout(digitTimer.current);
       digitTimer.current = setTimeout(() => {
         setDigits('');
-        jumpTo(next);
+        const n = Number(next);
+        const i = channels.findIndex((c, k) => (c.num || k + 1) === n);
+        if (i >= 0) goTo(i);
+        else app.toast(`Canal ${n} não existe nesta lista.`);
       }, 1500);
       return;
     }
     return false;
   });
 
-  const sum = summarize(stats.samples);
-  const total = channels.length;
+  const sum = summarize(samples);
+  const zapText =
+    lastZap !== null
+      ? `Zapping ${lastZap} ms${sum && samples.length > 1 ? ` · média ${sum.avg} ms (${samples.length})` : ''} · ${video.state.engine} · ${app.settings.format.toUpperCase()}`
+      : '';
 
   return (
-    <div className="w-full h-full relative" style={{ background: 'transparent' }}>
-      <div ref={host} className="absolute left-0 top-0 w-full h-full" />
-      {digits && <div className="absolute right-16 top-12 rounded-2xl bg-black/70 px-10 py-6 text-7xl font-bold text-accent">{digits}</div>}
+    <div className="w-full h-full relative">
+      {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
+      {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[rgba(9,14,28,0.87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid #a77cff' }}>{digits}</div>}
       {buffering && !error && (
-        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
-          <div className="h-24 w-24 rounded-full border-8 border-white/20 border-t-accent animate-spin" />
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center pointer-events-none">
+          <Spinner size={56} />
         </div>
       )}
       {error && (
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
-          <div className="w-[900px] rounded-3xl bg-ink-900/95 p-12 border border-ink-700">
-            <p className="text-4xl font-bold mb-4">Este canal não abriu</p>
-            <p className="text-2xl text-slate-300 mb-8">{error}</p>
-            <p className="text-2xl text-slate-400">OK tenta de novo · CH± muda de canal · Voltar sai · nas opções pode trocar TS/HLS</p>
-          </div>
-        </div>
-      )}
-      {osd && channel && (
-        <div className="absolute left-0 bottom-0 w-full px-16 pb-14 pt-24" style={{ background: 'linear-gradient(transparent, rgba(5,7,13,0.92))' }}>
-          <div className="flex items-center">
-            <span className="text-5xl font-bold text-accent mr-8">{channel.num || current + 1}</span>
-            {channel.logo && <img src={channel.logo} alt="" className="h-20 mr-8" />}
-            <span className="text-5xl font-bold ellipsis flex-1">{channel.name}</span>
-            <span className="text-2xl text-slate-400 ml-8">
-              {current + 1}/{total}
-            </span>
-          </div>
-          <div className="mt-6 text-2xl text-slate-300">
-            <span className="mr-10">
-              Zapping: <b className={stats.last !== null && stats.last <= 1500 ? 'text-green-400' : 'text-accent'}>{stats.last !== null ? `${stats.last} ms` : '…'}</b>
-            </span>
-            {sum && (
-              <span className="mr-10">
-                Média {sum.avg} ms · melhor {sum.best} · pior {sum.worst} ({stats.samples.length} trocas)
-              </span>
-            )}
-            <span className="text-slate-500">
-              {player.current?.name ?? ''} · {format.toUpperCase()}
-            </span>
+          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+            <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
+            <div className="mt-3 text-[20px] font-bold">Este canal não abriu</div>
+            <div className="mt-2 text-[15px] text-muted">{error}</div>
+            <div className="mt-4 text-[14px]">OK tenta de novo · cima/baixo muda de canal · Voltar sai · em Definições pode trocar TS/HLS</div>
           </div>
         </div>
       )}
     </div>
   );
 }
-

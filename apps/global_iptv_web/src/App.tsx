@@ -1,92 +1,141 @@
-import { useMemo, useState } from 'react';
-import { XtreamClient, type Channel, type XtreamAccount } from './core/xtream';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppContext, type AppState, type Route } from './app/state';
+import { handleBack } from './app/back';
+import { ChannelLibrary } from './core/library';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
-import { wrapUrl } from './platform/platform';
+import { XtreamClient, type XtreamAccount } from './core/xtream';
+import { exitApp, keyOf, wrapUrl } from './platform/platform';
+import { video, type VideoState } from './player';
+import { Catalog } from './screens/Catalog';
+import { Home } from './screens/Home';
 import { Login } from './screens/Login';
-import { Browse } from './screens/Browse';
-import { PlayerScreen } from './screens/Player';
+import { LivePlayer } from './screens/Player';
 import { SettingsScreen } from './screens/Settings';
 
-type Screen = 'browse' | 'player' | 'settings';
+function makeClient(a: XtreamAccount | null): XtreamClient | null {
+  if (!a) return null;
+  try {
+    return new XtreamClient(a, undefined, wrapUrl);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fundo da app. Com vídeo a tocar abre um "buraco" transparente no
+ * retângulo do vídeo (o AVPlay da Samsung desenha por baixo da página).
+ */
+function Backdrop() {
+  const host = useRef<HTMLDivElement>(null);
+  const [s, setS] = useState<VideoState>(video.state);
+  useEffect(() => {
+    video.attach(host.current!);
+    return video.subscribe(setS);
+  }, []);
+  const r = s.rect;
+  return (
+    <>
+      {s.active ? (
+        <div className="absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, boxShadow: '0 0 0 3000px #090e1c' }} />
+      ) : (
+        <div className="absolute left-0 top-0 w-full h-full bg-bg" />
+      )}
+      <div ref={host} className="absolute left-0 top-0 w-full h-full overflow-hidden" style={{ visibility: s.active ? 'visible' : 'hidden' }} />
+    </>
+  );
+}
+
+function Toast({ text }: { text: string }) {
+  return (
+    <div className="absolute left-0 bottom-6 w-full flex justify-center pointer-events-none" style={{ zIndex: 50 }}>
+      <div className="max-w-[640px] rounded px-4 py-[14px] text-[14px] text-[#322f35] bg-[#e6e1e5] shadow-lg">{text}</div>
+    </div>
+  );
+}
 
 export function App() {
   const [account, setAccount] = useState<XtreamAccount | null>(loadAccount);
-  const [client, setClient] = useState<XtreamClient | null>(() => {
-    const a = loadAccount();
-    try {
-      return a ? new XtreamClient(a, undefined, wrapUrl) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [client, setClient] = useState<XtreamClient | null>(() => makeClient(loadAccount()));
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
-  const [screen, setScreen] = useState<Screen>('browse');
-  const [playlist, setPlaylist] = useState<{ channels: Channel[]; index: number } | null>(null);
-  const initial = useMemo(() => ({ category: settings.lastCategory, channel: settings.lastChannel }), [client]);
+  const [privateMode, setPrivateMode] = useState(false);
+  const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  const [toastText, setToastText] = useState('');
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>();
+  const library = useMemo(() => (client ? new ChannelLibrary(client.accountKey) : null), [client]);
 
-  function setSettings(s: Settings) {
-    setSettingsState(s);
-    saveSettings(s);
-  }
+  useEffect(() => video.setEngine(settings.engine), [settings.engine]);
 
-  if (!account || !client) {
-    return (
-      <Login
-        initial={account}
-        onLogin={(a, c) => {
-          saveAccount(a);
-          setAccount(a);
-          setClient(c);
-          setScreen('browse');
-        }}
-      />
-    );
-  }
+  const toast = useCallback((text: string) => {
+    setToastText(text);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastText(''), 3500);
+  }, []);
+
+  const back = useCallback(() => {
+    setStack((s) => {
+      if (s.length > 1) return s.slice(0, -1);
+      exitApp();
+      return s;
+    });
+  }, []);
+
+  const state: AppState = {
+    account,
+    client,
+    library,
+    settings,
+    privateMode,
+    route: stack[stack.length - 1],
+    push: (r) => setStack((s) => [...s, r]),
+    replace: (r) => setStack((s) => [...s.slice(0, -1), r]),
+    back,
+    setSettings: (s) => {
+      setSettingsState(s);
+      saveSettings(s);
+    },
+    setPrivateMode,
+    login: (a, c) => {
+      saveAccount(a);
+      setAccount(a);
+      setClient(c);
+      setStack([{ name: 'home' }, { name: 'catalog', tab: 0 }]);
+    },
+    logout: () => {
+      video.stop();
+      saveAccount(null);
+      setAccount(null);
+      setClient(null);
+      setStack([{ name: 'home' }]);
+    },
+    toast,
+  };
+
+  // Voltar: primeiro o ecrã (fechar painéis), depois a pilha de ecrãs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keyOf(e) !== 'back') return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.tagName === 'INPUT') return;
+      e.preventDefault();
+      if (!handleBack()) back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [back]);
+
+  const route = state.route;
+  let screen: JSX.Element;
+  if (route.name === 'login') screen = <Login />;
+  else if (route.name === 'catalog' && client) screen = <Catalog key={client.accountKey} tab={route.tab} search={route.search} />;
+  else if (route.name === 'player' && client) screen = <LivePlayer key="player" channels={route.channels} start={route.index} />;
+  else if (route.name === 'settings') screen = <SettingsScreen />;
+  else screen = <Home />;
 
   return (
-    <>
-      <div style={{ display: screen === 'browse' ? 'block' : 'none', width: '100%', height: '100%' }}>
-        <Browse
-          key={account.username + account.server}
-          client={client}
-          active={screen === 'browse'}
-          initialCategory={initial.category}
-          initialChannel={initial.channel}
-          onSettings={() => setScreen('settings')}
-          onPlay={(channels, index, categoryId) => {
-            setSettings({ ...settings, lastCategory: categoryId, lastChannel: channels[index].id });
-            setPlaylist({ channels, index });
-            setScreen('player');
-          }}
-        />
-      </div>
-      {screen === 'player' && playlist && (
-        <PlayerScreen
-          client={client}
-          channels={playlist.channels}
-          index={playlist.index}
-          format={settings.format}
-          engine={settings.engine}
-          onIndex={(i) => {
-            const id = playlist.channels[i]?.id;
-            if (id && id !== settings.lastChannel) setSettings({ ...settings, lastChannel: id });
-          }}
-          onClose={() => setScreen('browse')}
-        />
-      )}
-      {screen === 'settings' && (
-        <SettingsScreen
-          settings={settings}
-          account={account}
-          onChange={setSettings}
-          onClose={() => setScreen('browse')}
-          onLogout={() => {
-            saveAccount(null);
-            setClient(null);
-            setScreen('browse');
-          }}
-        />
-      )}
-    </>
+    <AppContext.Provider value={state}>
+      <Backdrop />
+      <div className="absolute left-0 top-0 w-full h-full">{screen}</div>
+      {toastText && <Toast text={toastText} />}
+    </AppContext.Provider>
   );
 }
