@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../subtitles/subtitle_file.dart';
+import '../core/audio_prefs.dart';
 import '../l10n/strings.dart';
 
 /// Proporção da imagem escolhida pelo cliente (guardada por canal).
@@ -53,9 +54,13 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.recordingLabel,
     this.castingTo,
     this.onStopCast,
+    this.onSound,
     this.pipTitle = 'Imagem sobre imagem',
     this.pipHint = 'Também entra sozinho ao sair da app',
   });
+
+  /// Ajustes do som: graves, equalizador (null esconde).
+  final VoidCallback? onSound;
 
   /// "Enviar para a TV" (DLNA/Chromecast; null esconde).
   final VoidCallback? onCast;
@@ -282,6 +287,17 @@ class PlayerOptionsPanel extends StatelessWidget {
             title: Text(tr('Voltar a ver aqui')),
             onTap: onStopCast,
           ),
+      ],
+      if (onSound != null) ...[
+        header(tr('Som')),
+        ListTile(
+          key: const ValueKey('opcao-som'),
+          dense: true,
+          leading: const Icon(Icons.equalizer, size: 20),
+          title: Text(tr('Som e graves')),
+          subtitle: Text(tr(audioPrefs.preset.label)),
+          onTap: onSound,
+        ),
       ],
       if (onMultiView != null) ...[
         header(tr('Vários canais')),

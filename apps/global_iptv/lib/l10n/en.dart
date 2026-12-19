@@ -1044,4 +1044,21 @@ const enStrings = <String, String>{
   'fim': 'end',
   '{0} min': '{0} min',
   '{0} vídeos · {1}': '{0} videos · {1}',
+  'Noite': 'Night',
+  'Filmes em 5.1: os graves do canal de efeitos (LFE) entram sempre na mistura para 2 colunas ou auscultadores.':
+      '5.1 movies: the bass from the effects channel (LFE) is always mixed in for 2 speakers or headphones.',
+  'Melhorado': 'Enhanced',
+  'Diálogos mais audíveis': 'Clearer dialogue',
+  'Graves fortes': 'Heavy bass',
+  'Agudos': 'Treble',
+  'Graves': 'Bass',
+  'Sobe as partes baixas; menos mexer no volume':
+      'Raises quiet parts; less fiddling with the volume',
+  'Personalizado': 'Custom',
+  'Modo noite': 'Night mode',
+  'Som e graves': 'Sound and bass',
+  'Cinema': 'Cinema',
+  'Baixa os estrondos e as explosões': 'Tones down bangs and explosions',
+  'Som': 'Sound',
+  'Voz': 'Voice',
 };

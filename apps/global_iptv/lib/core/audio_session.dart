@@ -6,6 +6,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'audio_prefs.dart';
+
 /// Uma faixa (música) ou capítulo (audiolivro) na fila.
 class AudioTrack {
   const AudioTrack({
@@ -63,6 +65,7 @@ class MpvAudioBackend implements AudioBackend {
       // Áudio a velocidades diferentes sem voz de "esquilo".
       unawaited(native.setProperty('audio-pitch-correction', 'yes'));
     }
+    unawaited(audioPrefs.attach(_player));
   }
 
   final Player _player;

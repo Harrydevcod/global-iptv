@@ -9,6 +9,18 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.24.0 — 2026-12-19
+
+- **Graves de volta nos filmes 5.1:** ao passar 5.1/7.1 para 2 colunas ou
+  auscultadores, o canal dos graves (LFE) era deitado fora. Agora entra na
+  mistura (bombo, explosões, baixo).
+- **Som melhorado por omissão:** graves +4 dB e agudos +2 dB, com limitador
+  para não distorcer.
+- **Ajustes de som** (Definições > Som, "Som e graves" nas opções do leitor
+  e "Som" no ecrã "A tocar"): predefinições Melhorado, Original, Graves,
+  Graves fortes, Cinema, Noite e Voz; graves e agudos à mão; diálogos mais
+  audíveis; modo noite. Muda logo no que está a tocar.
+
 ## 0.23.0 — 2026-12-19
 
 - **Controlos de música no ecrã de bloqueio (Android):** capa, título,

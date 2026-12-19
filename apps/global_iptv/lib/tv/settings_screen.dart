@@ -23,6 +23,7 @@ import 'pin_dialog.dart';
 import 'poster_grid.dart';
 import 'source_test_screen.dart';
 import '../l10n/strings.dart';
+import 'sound_settings.dart';
 import '../core/app_update.dart';
 import 'update_dialog.dart';
 import '../core/error_log.dart';
@@ -30,7 +31,7 @@ import '../core/error_log.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.23.0',
+  defaultValue: '0.24.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -601,6 +602,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ]),
+                    section(tr('Som'), [const SoundPanel()]),
                     section(tr('Qualidade de vídeo'), [
                       ListTile(
                         leading: Icon(Icons.high_quality_outlined),

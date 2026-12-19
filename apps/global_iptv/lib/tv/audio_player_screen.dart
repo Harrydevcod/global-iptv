@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../core/audio_session.dart';
 import '../l10n/strings.dart';
+import 'sound_settings.dart';
 
 String _time(Duration d) {
   final h = d.inHours;
@@ -457,6 +458,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           ),
           label: Text(sleep ?? tr('Temporizador')),
           onPressed: () => unawaited(chooseSleep()),
+        ),
+        ActionChip(
+          key: const Key('audio-som'),
+          avatar: const Icon(Icons.equalizer, size: 18),
+          label: Text(tr('Som')),
+          onPressed: () => unawaited(showSoundSheet(context)),
         ),
         ChoiceChip(
           key: const Key('audio-ver-fila'),

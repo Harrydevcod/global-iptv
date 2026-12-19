@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'audio_prefs.dart';
 import 'stream_quality.dart';
 
 /// Memória para o vídeo já descarregado. Filmes e séries leem muito à
@@ -87,6 +88,8 @@ Future<void> tunePlayer(
 }) async {
   final native = player.platform;
   if (native is! NativePlayer) return;
+  // Som: graves, equalizador e mistura do 5.1 com o canal dos graves.
+  unawaited(audioPrefs.attach(player));
   final tuning = mpvTuning(
     vod: vod,
     bufferBytes: bufferBytes,

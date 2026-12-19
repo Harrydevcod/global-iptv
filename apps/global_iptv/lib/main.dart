@@ -14,6 +14,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/content_language.dart';
 import 'core/downloads.dart';
+import 'core/audio_prefs.dart';
 import 'core/audio_session.dart' show audioSession;
 import 'core/local_library.dart';
 import 'core/local_thumbs.dart';
@@ -41,6 +42,7 @@ import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
+import 'tv/sound_settings.dart';
 import 'tv/local_screen.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
@@ -100,6 +102,7 @@ Future<void> main(List<String> args) async {
   // Língua dos títulos/descrições e chaves (TMDB, IA) que ela usa.
   unawaited(contentLanguage.load());
   unawaited(trailerFinder.load());
+  unawaited(audioPrefs.load());
   unawaited(subtitleSettings.load());
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
   localLibrary.onCatalog = localMetadata.apply;
@@ -1933,6 +1936,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
+      onSound: () {
+        closeOptions();
+        unawaited(showSoundSheet(context));
+      },
       onCast: () => unawaited(startCast()),
       onGoLive: widget.live && casting == null ? goLive : null,
       onRecord: widget.live && !playingLocal
