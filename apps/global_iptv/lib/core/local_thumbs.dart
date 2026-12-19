@@ -73,7 +73,7 @@ class LocalThumbs extends ChangeNotifier {
   }
 
   bool _wanted(LocalFile f) =>
-      !f.isAudio && !_known.contains(nameFor(f)) && !_failed.contains(f.path);
+      !_known.contains(nameFor(f)) && !_failed.contains(f.path);
 
   /// Põe na fila os ficheiros sem miniatura e vai tirando uma a uma.
   /// [onEach] é chamado a cada miniatura nova.
@@ -106,8 +106,9 @@ class LocalThumbs extends ChangeNotifier {
     try {
       // 25% evita o genérico e os logótipos do início; se sair uma imagem
       // quase vazia (preto, fundido), tenta mais à frente.
-      var bytes = await _grab(f.path, 0.25);
-      if (bytes == null || bytes.length < 6000) {
+      // Áudio: a capa dentro do ficheiro (é sempre a mesma imagem).
+      var bytes = await _grab(f.path, f.isAudio ? 0 : 0.25);
+      if (!f.isAudio && (bytes == null || bytes.length < 6000)) {
         final other = await _grab(f.path, 0.45);
         if (other != null && other.length > (bytes?.length ?? 0)) {
           bytes = other;
@@ -160,7 +161,8 @@ Future<Uint8List?> grabFrame(String path, double at) async {
     if (native is NativePlayer) {
       await native.setProperty('ao', 'null');
       await native.setProperty('vid', 'auto');
-      await native.setProperty('aid', 'no');
+      // libmpv não mostra a capa dos MP3/M4A por omissão.
+      await native.setProperty('audio-display', 'embedded-first');
       await native.setProperty('sid', 'no');
       await native.setProperty('hwdec', 'no');
       await native.setProperty('vf', 'scale=480:-2');
@@ -168,9 +170,10 @@ Future<Uint8List?> grabFrame(String path, double at) async {
       await native.setProperty('hr-seek', 'no');
     }
     await player.open(Media(path), play: false);
+    // Áudio sem capa nunca dá imagem: desiste mais cedo.
     await player.stream.width
         .firstWhere((w) => w != null && w > 0)
-        .timeout(const Duration(seconds: 12));
+        .timeout(Duration(seconds: isAudioFile(path) ? 4 : 12));
     // Dá tempo ao primeiro fotograma depois do salto.
     await Future<void>.delayed(const Duration(milliseconds: 350));
     return await player.screenshot().timeout(const Duration(seconds: 10));

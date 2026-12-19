@@ -14,6 +14,7 @@ import 'core/catchup.dart';
 import 'core/channel_library.dart';
 import 'core/content_language.dart';
 import 'core/downloads.dart';
+import 'core/audio_session.dart' show audioSession;
 import 'core/local_library.dart';
 import 'core/local_thumbs.dart';
 import 'core/local_metadata.dart';
@@ -38,6 +39,7 @@ import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
+import 'tv/audio_player_screen.dart';
 import 'tv/local_screen.dart';
 import 'tv/epg_grid.dart';
 import 'tv/error_card.dart';
@@ -93,6 +95,14 @@ Future<void> main(List<String> args) async {
     downloads,
     onHostClosed: () =>
         appNavigator.currentState?.popUntil((route) => route.isFirst),
+    // Música/audiolivro a tocar com o ecrã desligado ou noutra app.
+    extra: audioSession,
+    extraStatus: () => audioSession.active && audioSession.playing
+        ? KeepAliveStatus(
+            tr('A tocar: {0}', [audioSession.title]),
+            audioSession.subtitle,
+          )
+        : null,
   ).start();
   // Língua dos títulos/descrições e chaves (TMDB, IA) que ela usa.
   unawaited(contentLanguage.load());
@@ -101,6 +111,12 @@ Future<void> main(List<String> args) async {
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
   localLibrary.onCatalog = localMetadata.apply;
   watchProgress.onRecord = localLibrary.recordWatch;
+  audioSession.onProgress = (path, position, duration) =>
+      localLibrary.recordWatch(
+        PlaylistEntry(title: '', url: Uri.file(path)),
+        position,
+        duration,
+      );
   unawaited(localLibrary.load());
   localLibrary.startAutoScan();
   unawaited(
@@ -898,6 +914,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget homeScaffold(List<PlaylistEntry> visible) {
     final best = bestTiers(visible.map((e) => e.title));
     return Scaffold(
+      bottomNavigationBar: const AudioMiniBar(),
       floatingActionButton: ListenableBuilder(
         listenable: homeScroll,
         builder: (context, _) =>

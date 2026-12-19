@@ -1334,6 +1334,12 @@ abstract class LocalTitle {
   /// Miniatura tirada do próprio vídeo (só sem capa nem TMDB).
   String? thumb;
 
+  /// Chaves dos títulos juntados a este (para "Desfazer junção").
+  final merged = <String>{};
+
+  /// Título criado por "Separar" (chave `split:<pasta>`).
+  bool get isSplit => key.startsWith('split:');
+
   /// Capa: a do TMDB/escolhida, senão a primeira imagem ao lado, senão a
   /// miniatura tirada do vídeo.
   String? get cover =>
@@ -1341,7 +1347,9 @@ abstract class LocalTitle {
 
   /// O vídeo de onde se tira a miniatura: o 1.º episódio ou a melhor versão.
   LocalVideo? get thumbSource {
-    if (adult || category.isAudio) return null;
+    if (adult || videos.isEmpty) return null;
+    // Música/livros: a capa que vem dentro do 1.º ficheiro (MP3/M4A/FLAC).
+    if (category.isAudio) return videos.first;
     for (final v in videos) {
       if (!v.file.isAudio) return v;
     }
@@ -1528,6 +1536,115 @@ class LocalCatalog {
 
   LocalTitle? byKey(String key) =>
       titles.where((t) => t.key == key).firstOrNull;
+
+  /// Separar e juntar feitos à mão. [splits]: pasta → nome do novo título
+  /// (os vídeos dessa pasta saem do título onde estavam). [merges]: chave
+  /// do título que desaparece → chave do título que fica com os vídeos.
+  void applyGrouping({
+    Map<String, String> splits = const {},
+    Map<String, String> merges = const {},
+  }) {
+    // Separar: a pasta mais funda ganha.
+    final folders = splits.keys.toList()..sort((a, b) => b.length - a.length);
+    final made = <String, LocalTitle>{};
+    for (final t in titles) {
+      if (t.key.startsWith('split:')) continue;
+      for (final v in [...t.videos]) {
+        final ctx = contextFor(v.path);
+        final folder = folders
+            .where((f) => ctx.isWithin(f, v.path))
+            .firstOrNull;
+        if (folder == null) continue;
+        final key = 'split:$folder';
+        final into = made[key] ??= _newLike(t, key, splits[folder]!);
+        _moveVideo(t, into, v);
+      }
+    }
+    movies.removeWhere((m) => m.versions.isEmpty);
+    shows.removeWhere((s) => s.episodes.isEmpty);
+
+    // Juntar (segue cadeias: A→B e B→C fica tudo em C).
+    String finalKey(String k) {
+      var key = k;
+      for (var i = 0; i < 10 && merges.containsKey(key); i++) {
+        key = merges[key]!;
+      }
+      return key;
+    }
+
+    for (final from in merges.keys) {
+      final a = byKey(from);
+      final b = byKey(finalKey(from));
+      if (a == null || b == null || identical(a, b)) continue;
+      for (final v in [...a.videos]) {
+        _moveVideo(a, b, v);
+      }
+      b.collections.addAll(a.collections);
+      b.genres.addAll(a.genres);
+      b.merged.add(a.key);
+    }
+    movies.removeWhere((m) => m.versions.isEmpty);
+    shows.removeWhere((s) => s.episodes.isEmpty);
+  }
+
+  LocalTitle _newLike(LocalTitle t, String key, String name) {
+    final n = cleanName(name);
+    final title = n.title.isEmpty ? name.trim() : n.title;
+    final LocalTitle out = t is LocalShow
+        ? (LocalShow(
+            key: key,
+            title: title,
+            year: n.year,
+            category: t.category,
+            sourceId: t.sourceId,
+            adult: t.adult,
+          )..seasonNames.addAll(t.seasonNames))
+        : LocalMovie(
+            key: key,
+            title: title,
+            year: n.year,
+            category: t.category,
+            sourceId: t.sourceId,
+            adult: t.adult,
+          );
+    out.collections.addAll(t.collections);
+    out.reviewed = true;
+    if (out is LocalShow) {
+      shows.add(out);
+    } else {
+      movies.add(out as LocalMovie);
+    }
+    return out;
+  }
+
+  /// Passa um vídeo de [from] para [to]. Episódio para filme vira versão;
+  /// filme para série vira episódio especial.
+  static void _moveVideo(LocalTitle from, LocalTitle to, LocalVideo v) {
+    LocalEpisode? episode;
+    if (from is LocalShow) {
+      final i = from.episodes.indexWhere((e) => identical(e.video, v));
+      if (i >= 0) episode = from.episodes.removeAt(i);
+    } else if (from is LocalMovie) {
+      from.versions.remove(v);
+    }
+    if (to is LocalShow) {
+      to.episodes.add(
+        episode ??
+            LocalEpisode(
+              season: 0,
+              episode: to.episodes.where((e) => e.season == 0).length + 1,
+              title: from.title,
+              video: v,
+            ),
+      );
+    } else if (to is LocalMovie) {
+      to.versions.add(
+        v.label != null || episode == null
+            ? v
+            : LocalVideo(v.file, label: episode.code),
+      );
+    }
+  }
 
   /// Aplica as correções feitas à mão: primeiro as das pastas (da mais
   /// alta para a mais funda), depois as de cada título.

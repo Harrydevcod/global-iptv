@@ -9,6 +9,23 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.22.0 — 2026-12-19
+
+- **Leitor de áudio tipo Spotify** para música e audiolivros do conteúdo
+  local: ecrã "A tocar" com capa grande e fundo na cor dela, barra de
+  tempo, aleatório, repetir (todas/uma), fila "A seguir" e letra
+  sincronizada (ficheiro `.lrc` ao lado da faixa).
+- **Continua a tocar enquanto navega:** mini-barra em baixo (no início e no
+  conteúdo local) com capa, pausa, anterior/seguinte e fechar. No Android
+  continua com a app em segundo plano (notificação "A tocar").
+- **Audiolivros:** retoma onde parou, ±30 s, velocidade (0,75x a 2x, sem
+  voz alterada) e temporizador para dormir (minutos ou fim do capítulo).
+- **Capas dos álbuns e livros** tiradas de dentro dos ficheiros (MP3, M4A,
+  FLAC), e título/artista lidos das etiquetas.
+- **Juntar e separar títulos:** juntar o mesmo filme/série que está em
+  pastas diferentes, ou separar os vídeos de uma pasta que ficaram
+  misturados noutra série. Tudo se desfaz nas opções do título.
+
 ## 0.21.0 — 2026-12-19
 
 - **Continuar a ver no conteúdo local:** a app lembra onde parou em cada

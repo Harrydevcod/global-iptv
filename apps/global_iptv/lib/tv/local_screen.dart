@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 // ignore: deprecated_member_use
@@ -7,8 +8,8 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 
+import '../core/audio_session.dart';
 import '../core/downloads.dart' show formatBytes;
-import 'local_tools.dart';
 import '../core/local_library.dart';
 import '../core/local_metadata.dart';
 import '../core/m3u.dart';
@@ -16,7 +17,9 @@ import '../core/parental.dart';
 import '../core/profile_scope.dart';
 import '../l10n/strings.dart';
 import 'focus_visuals.dart' show tvAccent, tvFocusGlow;
+import 'audio_player_screen.dart';
 import 'home_widgets.dart';
+import 'local_tools.dart';
 import 'pin_dialog.dart';
 import 'tv_navigation.dart' show tvFocusColor;
 import 'year_filter.dart';
@@ -465,7 +468,67 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     if (private) {
       privateStreams.addAll(entries.map((e) => e.url.toString()));
     }
+    // Música e audiolivros: leitor de áudio (continua ao navegar).
+    if (entries.isNotEmpty &&
+        entries.every(
+          (e) => e.url.scheme == 'file' && isAudioFile(e.url.path),
+        )) {
+      unawaited(playAudio(context, entries, index));
+      return;
+    }
     widget.onPlay(context, entries, index);
+  }
+
+  Future<void> playAudio(
+    BuildContext context,
+    List<PlaylistEntry> entries,
+    int index,
+  ) async {
+    final byPath = <String, (LocalTitle, LocalVideo, LocalEpisode?)>{};
+    for (final t in lib.catalog.titles) {
+      if (t is LocalShow) {
+        for (final e in t.episodes) {
+          byPath[e.video.path] = (t, e.video, e);
+        }
+      } else {
+        for (final v in t.videos) {
+          byPath[v.path] = (t, v, null);
+        }
+      }
+    }
+    final tracks = <AudioTrack>[];
+    for (final e in entries) {
+      final path = e.url.toFilePath(windows: Platform.isWindows);
+      final found = byPath[path];
+      final t = found?.$1;
+      final v = found?.$2;
+      tracks.add(
+        AudioTrack(
+          path: path,
+          title: found?.$3?.title ?? t?.title ?? e.title,
+          subtitle: t?.displayTitle ?? '',
+          group: t?.title ?? '',
+          cover:
+              v?.file.poster ??
+              (v == null ? null : lib.thumbs.pathOf(v.file)) ??
+              t?.cover,
+        ),
+      );
+    }
+    final first = byPath[tracks[index].path];
+    final book = first?.$1.category == LocalCategory.audiobook;
+    var resume = Duration.zero;
+    if (book) {
+      final w = lib.watchOf(tracks[index].path);
+      if (w != null && !w.done) resume = w.position;
+    }
+    await audioSession.playQueue(
+      tracks,
+      index,
+      audiobook: book,
+      resume: resume,
+    );
+    if (context.mounted) await NowPlayingScreen.open(context);
   }
 
   Future<void> openMovie(LocalMovie movie) async {
@@ -597,6 +660,35 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
             subtitle: Text(tr('Tipo ou adulto para todos os títulos da pasta')),
             onTap: () => Navigator.pop(context, 'pasta'),
           ),
+          ListTile(
+            key: const Key('local-titulo-juntar'),
+            leading: const Icon(Icons.merge),
+            title: Text(tr('Juntar com outro título…')),
+            subtitle: Text(tr('O mesmo filme ou série noutra pasta')),
+            onTap: () => Navigator.pop(context, 'juntar'),
+          ),
+          if (lib.videoFolders(t).length > 1)
+            ListTile(
+              key: const Key('local-titulo-separar'),
+              leading: const Icon(Icons.call_split),
+              title: Text(tr('Separar…')),
+              subtitle: Text(tr('Tirar daqui os vídeos de uma pasta')),
+              onTap: () => Navigator.pop(context, 'separar'),
+            ),
+          if (t.merged.isNotEmpty)
+            ListTile(
+              key: const Key('local-titulo-desfazer-juntar'),
+              leading: const Icon(Icons.undo),
+              title: Text(tr('Desfazer junção')),
+              onTap: () => Navigator.pop(context, 'desjuntar'),
+            ),
+          if (t.isSplit)
+            ListTile(
+              key: const Key('local-titulo-desfazer-separar'),
+              leading: const Icon(Icons.undo),
+              title: Text(tr('Desfazer separação')),
+              onTap: () => Navigator.pop(context, 'dessep'),
+            ),
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
@@ -648,6 +740,14 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       await chooseTmdb(t);
     } else if (action == 'pasta') {
       await folderRule(t);
+    } else if (action == 'juntar') {
+      await mergeWith(t);
+    } else if (action == 'separar') {
+      await splitTitle(t);
+    } else if (action == 'desjuntar') {
+      await lib.unmerge(t.key);
+    } else if (action == 'dessep') {
+      await lib.unsplit(t.key.substring('split:'.length));
     } else if (action == 'adulto') {
       await lib.setOverride(t.key, adult: !t.adult);
     } else if (action == 'repor') {
@@ -658,6 +758,92 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
         category: LocalCategory.byName(action.substring(4)),
       );
     }
+  }
+
+  /// Junta outro título a este (fica este, com os vídeos dos dois).
+  Future<void> mergeWith(LocalTitle t) async {
+    final other = await showDialog<LocalTitle>(
+      context: context,
+      builder: (_) => MergePicker(
+        title: t,
+        candidates: [
+          for (final x in lib.catalog.titles)
+            if (!identical(x, t) && (t.adult || !x.adult)) x,
+        ],
+      ),
+    );
+    if (other == null || !mounted) return;
+    await lib.mergeTitles(other.key, t.key);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tr('"{0}" juntado a "{1}".', [other.displayTitle, t.displayTitle]),
+        ),
+      ),
+    );
+  }
+
+  /// Tira os vídeos de uma pasta para um título à parte.
+  Future<void> splitTitle(LocalTitle t) async {
+    final folders = lib.videoFolders(t);
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('Que pasta fica à parte?')),
+        children: [
+          for (final (i, f) in folders.indexed)
+            ListTile(
+              key: ValueKey('local-separar-pasta-$i'),
+              autofocus: i == 0,
+              leading: const Icon(Icons.folder),
+              title: Text(contextFor(f).basename(f)),
+              subtitle: Text(
+                tr('{0} vídeos · {1}', [
+                  t.videos
+                      .where((v) => contextFor(v.path).dirname(v.path) == f)
+                      .length,
+                  f,
+                ]),
+              ),
+              onTap: () => Navigator.pop(context, f),
+            ),
+        ],
+      ),
+    );
+    if (folder == null || !mounted) return;
+    final suggested = cleanName(contextFor(folder).basename(folder));
+    final controller = TextEditingController(
+      text: suggested.year == null
+          ? suggested.title
+          : '${suggested.title} (${suggested.year})',
+    );
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Nome do novo título')),
+        content: TextField(
+          key: const Key('local-separar-nome'),
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(tr('Cancelar')),
+          ),
+          FilledButton(
+            key: const Key('local-separar-ok'),
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: Text(tr('Separar')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    await lib.splitFolder(folder, name);
   }
 
   /// Procura no TMDB e deixa escolher a capa certa (filme ou série).
@@ -1297,6 +1483,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       final base = allowed(c);
       final shown = filtering ? applyFilters(base) : base;
       return Scaffold(
+        bottomNavigationBar: const AudioMiniBar(),
         appBar: AppBar(
           title: Text(tr('Conteúdo local')),
           actions: [
@@ -2093,8 +2280,22 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
               autofocus: next == null,
               onPressed: all.isEmpty ? null : () => playFrom(all, all.first),
               icon: const Icon(Icons.replay),
-              label: Text(tr('Ver do início')),
+              label: Text(
+                show.category.isAudio
+                    ? tr('Ouvir do início')
+                    : tr('Ver do início'),
+              ),
             ),
+            if (show.category == LocalCategory.music && all.length > 1)
+              OutlinedButton.icon(
+                key: const Key('local-aleatorio'),
+                onPressed: () {
+                  if (!audioSession.shuffle) audioSession.toggleShuffle();
+                  playFrom(all, all[Random().nextInt(all.length)]);
+                },
+                icon: const Icon(Icons.shuffle),
+                label: Text(tr('Aleatório')),
+              ),
           ],
         ),
       ],
@@ -2124,7 +2325,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: lib,
+    listenable: Listenable.merge([lib, audioSession]),
     builder: (context, _) => page(context),
   );
 
@@ -2133,6 +2334,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
     final all = show.ordered;
     final shown = all.where((e) => e.season == season).toList();
     return Scaffold(
+      bottomNavigationBar: const AudioMiniBar(),
       appBar: AppBar(title: Text(show.displayTitle)),
       body: ListView(
         padding: homeSafePaddingOf(context),
@@ -2168,6 +2370,12 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
                     : e.title.isEmpty || e.title == e.code
                     ? tr('Episódio {0}', [e.episode])
                     : e.title,
+                style: audioSession.current?.path == e.video.path
+                    ? const TextStyle(
+                        color: tvAccent,
+                        fontWeight: FontWeight.w700,
+                      )
+                    : null,
               ),
               subtitle: Text(
                 _join([
@@ -2346,6 +2554,97 @@ class _FolderBrowserState extends State<FolderBrowser> {
             onPressed: () => Navigator.pop(context, current),
             child: Text(tr('Adicionar esta pasta')),
           ),
+      ],
+    );
+  }
+}
+
+/// Escolher o título a juntar: os parecidos (mesmas palavras) primeiro.
+class MergePicker extends StatefulWidget {
+  const MergePicker({super.key, required this.title, required this.candidates});
+  final LocalTitle title;
+  final List<LocalTitle> candidates;
+
+  @override
+  State<MergePicker> createState() => _MergePickerState();
+}
+
+class _MergePickerState extends State<MergePicker> {
+  String query = '';
+
+  static Set<String> words(String s) => {
+    for (final w in s.toLowerCase().split(RegExp(r'[^a-z0-9à-ÿ]+')))
+      if (w.length > 1) w,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = words(widget.title.title);
+    int score(LocalTitle x) {
+      var n = words(x.title).intersection(mine).length * 10;
+      if (x.isShow == widget.title.isShow) n += 3;
+      if (x.year != null && x.year == widget.title.year) n += 5;
+      return n;
+    }
+
+    final q = query.trim().toLowerCase();
+    final list =
+        [
+          for (final x in widget.candidates)
+            if (q.isEmpty || x.searchText.contains(q)) x,
+        ]..sort((a, b) {
+          final c = score(b).compareTo(score(a));
+          return c != 0 ? c : naturalCompare(a.title, b.title);
+        });
+    return AlertDialog(
+      title: Text(tr('Juntar a "{0}"', [widget.title.displayTitle])),
+      content: SizedBox(
+        width: 520,
+        height: 460,
+        child: Column(
+          children: [
+            TextField(
+              key: const Key('local-juntar-pesquisa'),
+              autofocus: true,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr('Procurar título'),
+              ),
+              onChanged: (v) => setState(() => query = v),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                itemCount: list.length.clamp(0, 60),
+                itemBuilder: (context, i) {
+                  final x = list[i];
+                  return ListTile(
+                    key: ValueKey('local-juntar-$i'),
+                    leading: Icon(categoryIcon(x.category)),
+                    title: Text(x.displayTitle),
+                    subtitle: Text(
+                      tr('{0} vídeos · {1}', [
+                        x.videos.length,
+                        contextFor(
+                          x.videos.first.path,
+                        ).dirname(x.videos.first.path),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => Navigator.pop(context, x),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('Cancelar')),
+        ),
       ],
     );
   }

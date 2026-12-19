@@ -310,6 +310,10 @@ class LocalLibrary extends ChangeNotifier {
   /// Regras para pastas inteiras (caminho da pasta → tipo/adulto).
   final folderRules = <String, TitleOverride>{};
 
+  /// Separar: pasta → nome do novo título. Juntar: chave → chave destino.
+  final splits = <String, String>{};
+  final merges = <String, String>{};
+
   /// Visto/a meio por ficheiro (chave com o perfil ativo).
   final _watch = <String, LocalWatch>{};
   Timer? _watchSave;
@@ -366,6 +370,22 @@ class LocalLibrary extends ChangeNotifier {
               if (o != null) folderRules[e.key as String] = o;
             }
           }
+          final sp = data['splits'];
+          if (sp is Map) {
+            for (final e in sp.entries) {
+              if (e.value is String) {
+                splits[e.key as String] = e.value as String;
+              }
+            }
+          }
+          final mg = data['merges'];
+          if (mg is Map) {
+            for (final e in mg.entries) {
+              if (e.value is String) {
+                merges[e.key as String] = e.value as String;
+              }
+            }
+          }
           final watch = data['watch'];
           if (watch is Map) {
             for (final e in watch.entries) {
@@ -412,6 +432,8 @@ class LocalLibrary extends ChangeNotifier {
           'folders': {
             for (final e in folderRules.entries) e.key: e.value.toJson(),
           },
+          'splits': splits,
+          'merges': merges,
           'watch': {for (final e in _watch.entries) e.key: e.value.toJson()},
           'overrides': {
             for (final e in overrides.entries) e.key: e.value.toJson(),
@@ -455,6 +477,7 @@ class LocalLibrary extends ChangeNotifier {
       );
     }
     sortCatalog(next);
+    next.applyGrouping(splits: splits, merges: merges);
     onCatalog?.call(next);
     next.applyOverrides(overrides, folders: folderRules);
     _applyThumbs(next);
@@ -816,6 +839,49 @@ class LocalLibrary extends ChangeNotifier {
     }
     await _save();
     _rebuild();
+  }
+
+  /// Junta [from] a [into] (o mesmo filme em pastas diferentes, a mesma
+  /// série partida em duas).
+  Future<void> mergeTitles(String from, String into) async {
+    if (from == into) return;
+    // Evita voltas (A→B→A).
+    merges.removeWhere((k, v) => k == into && v == from);
+    merges[from] = into;
+    await _save();
+    _rebuild();
+  }
+
+  /// Desfaz todas as junções feitas para [key].
+  Future<void> unmerge(String key) async {
+    merges.removeWhere((k, v) => v == key || k == key);
+    await _save();
+    _rebuild();
+  }
+
+  /// Os vídeos de [folder] passam a ser um título à parte chamado [name].
+  Future<void> splitFolder(String folder, String name) async {
+    if (name.trim().isEmpty) return;
+    splits[folder] = name.trim();
+    await _save();
+    _rebuild();
+  }
+
+  Future<void> unsplit(String folder) async {
+    splits.remove(folder);
+    merges.removeWhere((k, v) => k == 'split:$folder' || v == 'split:$folder');
+    await _save();
+    _rebuild();
+  }
+
+  /// Pastas de onde vêm os vídeos de um título (para "Separar").
+  List<String> videoFolders(LocalTitle t) {
+    final out = <String>[];
+    for (final v in t.videos) {
+      final dir = contextFor(v.path).dirname(v.path);
+      if (!out.contains(dir)) out.add(dir);
+    }
+    return out;
   }
 
   /// Pastas acima de um ficheiro até à fonte (a mais funda primeiro).

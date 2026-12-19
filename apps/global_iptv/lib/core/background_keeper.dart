@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/strings.dart';
@@ -84,9 +85,18 @@ KeepAliveStatus? keepAliveStatusOf(List<DownloadItem> items, {DateTime? now}) {
 /// Android: liga o serviço com notificação enquanto há gravações ou
 /// transferências, para continuarem com a app fechada.
 class BackgroundKeeper {
-  BackgroundKeeper(this.manager, {this.onHostClosed});
+  BackgroundKeeper(
+    this.manager, {
+    this.onHostClosed,
+    this.extra,
+    this.extraStatus,
+  });
 
   final DownloadManager manager;
+
+  /// Outra razão para ficar viva (ex.: música a tocar) e o texto dela.
+  final Listenable? extra;
+  final KeepAliveStatus? Function()? extraStatus;
 
   /// A app foi fechada com o serviço ligado: fechar o leitor.
   final void Function()? onHostClosed;
@@ -102,6 +112,7 @@ class BackgroundKeeper {
       if (call.method == 'hostClosed') onHostClosed?.call();
     });
     manager.addListener(_changed);
+    extra?.addListener(_changed);
     // Atualiza a percentagem e passa de "agendada" a "a gravar".
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
     _changed();
@@ -109,11 +120,12 @@ class BackgroundKeeper {
 
   void dispose() {
     manager.removeListener(_changed);
+    extra?.removeListener(_changed);
     _tick?.cancel();
   }
 
   void _changed() {
-    final status = keepAliveStatusOf(manager.items);
+    final status = keepAliveStatusOf(manager.items) ?? extraStatus?.call();
     if (status == _sent) return;
     final now = DateTime.now();
     // A percentagem muda muito: no máximo uma atualização a cada 5 s.
