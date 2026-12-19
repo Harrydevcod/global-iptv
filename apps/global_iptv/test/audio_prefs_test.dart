@@ -22,7 +22,10 @@ void main() {
     final night = soundFilter(bass: 0, treble: 0, night: true, loud: true);
     expect(night, contains('acompressor'));
     expect(night, contains('dynaudnorm'));
-    expect(soundProperties('')['audio-swresample-o'], 'lfe_mix_level=1');
+    expect(
+      soundProperties('')['audio-swresample-o'],
+      startsWith('lfe_mix_level=1,'),
+    );
   });
 
   test('predefinições, ajuste à mão e guardar', () async {
@@ -64,5 +67,53 @@ void main() {
     await tester.pump();
     expect(p.night, isTrue);
     expect(find.byKey(const ValueKey('som-custom')), findsOneWidget);
+  });
+
+  test('equalizador da música', () async {
+    final p = AudioPrefs();
+    expect(p.musicFilter, isNot(contains('equalizer')));
+    p.chooseEq(MusicEq.rock);
+    expect(p.bands, MusicEq.rock.gains);
+    expect(p.musicFilter, contains('equalizer=f=400:t=o:w=1:g=-2.0'));
+    // O equalizador só vai para o leitor de música.
+    expect(p.filter, isNot(contains('equalizer')));
+    p.setBand(3, 20);
+    expect(p.bands[3], 12);
+    expect(p.musicEq, MusicEq.custom);
+    p.setMusic(normalize: false, exclusive: true);
+    await Future<void>.delayed(Duration.zero);
+    final again = AudioPrefs();
+    await again.load();
+    expect(again.musicEq, MusicEq.custom);
+    expect(again.bands[3], 12);
+    expect(again.normalize, isFalse);
+    expect(again.exclusive, isTrue);
+
+    final props = soundProperties('', music: true, normalize: true);
+    expect(props['replaygain'], 'album');
+    expect(props['audio-exclusive'], 'no');
+    expect(soundProperties('').containsKey('replaygain'), isFalse);
+    expect(eqBandLabel(2400), '2,4 kHz');
+    expect(eqBandLabel(60), '60 Hz');
+  });
+
+  testWidgets('painel do equalizador', (tester) async {
+    final p = AudioPrefs();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MusicSoundPanel(prefs: p, windows: true),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('eq-hipHop')));
+    await tester.pump();
+    expect(p.musicEq, MusicEq.hipHop);
+    expect(find.byKey(const Key('som-exclusivo')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('som-normalizar')));
+    await tester.pump();
+    expect(p.normalize, isFalse);
   });
 }

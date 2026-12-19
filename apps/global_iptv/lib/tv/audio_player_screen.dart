@@ -462,8 +462,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         ActionChip(
           key: const Key('audio-som'),
           avatar: const Icon(Icons.equalizer, size: 18),
-          label: Text(tr('Som')),
-          onPressed: () => unawaited(showSoundSheet(context)),
+          label: Text(tr('Equalizador')),
+          onPressed: () => unawaited(showMusicSoundSheet(context)),
         ),
         ChoiceChip(
           key: const Key('audio-ver-fila'),

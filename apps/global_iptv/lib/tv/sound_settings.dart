@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -124,3 +126,147 @@ Future<void> showSoundSheet(BuildContext context) => showModalBottomSheet<void>(
     ),
   ),
 );
+
+/// Equalizador do leitor de música (6 bandas, como no Spotify), volume
+/// igual entre faixas e, no PC, som em modo exclusivo.
+class MusicSoundPanel extends StatelessWidget {
+  const MusicSoundPanel({super.key, AudioPrefs? prefs, this.windows})
+    : _prefs = prefs;
+  final AudioPrefs? _prefs;
+
+  /// Mostrar o modo exclusivo (só no PC Windows; null = este aparelho).
+  final bool? windows;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _prefs ?? audioPrefs;
+    final showExclusive = windows ?? Platform.isWindows;
+    return ListenableBuilder(
+      listenable: p,
+      builder: (context, _) {
+        final on = p.musicEq != MusicEq.off;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final eq in MusicEq.values)
+                    if (eq != MusicEq.custom || p.musicEq == MusicEq.custom)
+                      ChoiceChip(
+                        key: ValueKey('eq-${eq.name}'),
+                        label: Text(tr(eq.label)),
+                        selected: p.musicEq == eq,
+                        onSelected: (_) => p.chooseEq(eq),
+                      ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 200,
+              child: Row(
+                children: [
+                  for (final (i, hz) in eqBands.indexed)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            '${p.bands[i] > 0 ? '+' : ''}'
+                            '${p.bands[i].toStringAsFixed(0)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: on ? Colors.white : Colors.white38,
+                            ),
+                          ),
+                          Expanded(
+                            child: RotatedBox(
+                              quarterTurns: 3,
+                              child: Slider(
+                                key: ValueKey('eq-banda-$i'),
+                                value: p.bands[i],
+                                min: -12,
+                                max: 12,
+                                divisions: 24,
+                                onChanged: (v) => p.setBand(i, v),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            eqBandLabel(hz),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white60,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              key: const Key('som-normalizar'),
+              secondary: const Icon(Icons.volume_up_outlined),
+              title: Text(tr('Volume igual entre faixas')),
+              subtitle: Text(
+                tr('Usa as etiquetas ReplayGain dos ficheiros, quando existem'),
+              ),
+              value: p.normalize,
+              onChanged: (v) => p.setMusic(normalize: v),
+            ),
+            if (showExclusive)
+              SwitchListTile(
+                key: const Key('som-exclusivo'),
+                secondary: const Icon(Icons.high_quality_outlined),
+                title: Text(tr('Som direto à placa (modo exclusivo)')),
+                subtitle: Text(
+                  tr(
+                    'Sem o misturador do Windows: melhor qualidade, mas as outras apps ficam sem som enquanto toca',
+                  ),
+                ),
+                value: p.exclusive,
+                onChanged: (v) => p.setMusic(exclusive: v),
+              ),
+            ExpansionTile(
+              key: const Key('som-gerais'),
+              leading: const Icon(Icons.tune),
+              title: Text(tr('Graves, agudos e diálogos (toda a app)')),
+              subtitle: Text(tr(p.preset.label)),
+              children: [SoundPanel(prefs: p)],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Folha do som no ecrã "A tocar".
+Future<void> showMusicSoundSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  tr('Equalizador'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const MusicSoundPanel(),
+            ],
+          ),
+        ),
+      ),
+    );

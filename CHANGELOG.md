@@ -9,6 +9,18 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.25.0 — 2026-12-19
+
+- **Equalizador no leitor de música** (botão "Equalizador" no ecrã "A
+  tocar"): 6 bandas (60 Hz a 15 kHz, como no Spotify) e predefinições
+  Reforço de graves, Pop, Rock, Hip-hop, Eletrónica, Kizomba e zouk, Jazz,
+  Clássica, Acústico e Voz. Só mexe na música; os filmes ficam com os
+  ajustes gerais.
+- **Volume igual entre faixas** (ReplayGain, ligado por omissão).
+- **Conversão de frequência de alta qualidade** (ex.: 44,1 → 48 kHz) em
+  todos os leitores.
+- **PC: som direto à placa** (modo exclusivo do Windows), opcional.
+
 ## 0.24.0 — 2026-12-19
 
 - **Graves de volta nos filmes 5.1:** ao passar 5.1/7.1 para 2 colunas ou

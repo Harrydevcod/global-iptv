@@ -1061,4 +1061,24 @@ const enStrings = <String, String>{
   'Baixa os estrondos e as explosões': 'Tones down bangs and explosions',
   'Som': 'Sound',
   'Voz': 'Voice',
+  'Desligado': 'Off',
+  'Reforço de graves': 'Bass booster',
+  'Pop': 'Pop',
+  'Rock': 'Rock',
+  'Hip-hop': 'Hip-hop',
+  'Eletrónica': 'Electronic',
+  'Kizomba e zouk': 'Kizomba and zouk',
+  'Jazz': 'Jazz',
+  'Clássica': 'Classical',
+  'Acústico': 'Acoustic',
+  'Equalizador': 'Equalizer',
+  'Volume igual entre faixas': 'Same volume across tracks',
+  'Usa as etiquetas ReplayGain dos ficheiros, quando existem':
+      'Uses the ReplayGain tags of the files, when present',
+  'Som direto à placa (modo exclusivo)':
+      'Direct to the sound card (exclusive mode)',
+  'Sem o misturador do Windows: melhor qualidade, mas as outras apps ficam sem som enquanto toca':
+      'Bypasses the Windows mixer: better quality, but other apps are muted while it plays',
+  'Graves, agudos e diálogos (toda a app)':
+      'Bass, treble and dialogue (whole app)',
 };

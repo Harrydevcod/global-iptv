@@ -65,7 +65,7 @@ class MpvAudioBackend implements AudioBackend {
       // Áudio a velocidades diferentes sem voz de "esquilo".
       unawaited(native.setProperty('audio-pitch-correction', 'yes'));
     }
-    unawaited(audioPrefs.attach(_player));
+    unawaited(audioPrefs.attach(_player, music: true));
   }
 
   final Player _player;

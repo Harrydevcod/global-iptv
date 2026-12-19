@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -35,18 +36,54 @@ enum SoundPreset {
   final bool compress;
 }
 
+/// Bandas do equalizador da música (as mesmas do Spotify).
+const eqBands = <double>[60, 150, 400, 1000, 2400, 15000];
+
+String eqBandLabel(double hz) => hz >= 1000
+    ? '${(hz / 1000).toStringAsFixed(hz % 1000 == 0 ? 0 : 1).replaceAll('.', ',')} kHz'
+    : '${hz.toStringAsFixed(0)} Hz';
+
+/// Equalizador do leitor de música, com predefinições.
+enum MusicEq {
+  off('Desligado', [0, 0, 0, 0, 0, 0]),
+  bassBoost('Reforço de graves', [7, 5, 1, 0, 0, 0]),
+  pop('Pop', [-1, 2, 4, 3, 0, -1]),
+  rock('Rock', [5, 3, -2, 0, 3, 4]),
+  hipHop('Hip-hop', [6, 4, 0, 1, -1, 2]),
+  electronic('Eletrónica', [5, 4, 0, -1, 2, 4]),
+  kizomba('Kizomba e zouk', [6, 4, 1, 0, 1, 2]),
+  jazz('Jazz', [3, 2, -1, 1, 2, 3]),
+  classical('Clássica', [4, 2, -1, 0, 2, 4]),
+  acoustic('Acústico', [3, 2, 1, 1, 2, 2]),
+  vocal('Voz', [-2, -1, 2, 4, 3, 0]),
+  custom('Personalizado', [0, 0, 0, 0, 0, 0]);
+
+  const MusicEq(this.label, this.gains);
+  final String label;
+  final List<double> gains;
+}
+
 /// Filtros de áudio do mpv para estes ajustes (vazio = sem filtros).
 String soundFilter({
   required double bass,
   required double treble,
   bool loud = false,
   bool night = false,
+  List<double> bands = const [],
 }) {
   String n(double v) => v.toStringAsFixed(1);
   final chain = <String>[
     // Graves: prateleira abaixo dos ~100 Hz (bombo, baixo, explosões).
     if (bass != 0) 'bass=g=${n(bass)}:f=100:w=0.7',
     if (treble != 0) 'treble=g=${n(treble)}:f=6000:w=0.7',
+    // Equalizador da música: picos de uma oitava em cada banda.
+    for (final (i, g) in bands.indexed)
+      if (g != 0 && i < eqBands.length)
+        i == 0
+            ? 'bass=g=${n(g)}:f=${eqBands[i].toStringAsFixed(0)}:w=0.8'
+            : i == eqBands.length - 1
+            ? 'treble=g=${n(g)}:f=${eqBands[i].toStringAsFixed(0)}:w=0.8'
+            : 'equalizer=f=${eqBands[i].toStringAsFixed(0)}:t=o:w=1:g=${n(g)}',
     if (night)
       'acompressor=threshold=0.08:ratio=4:attack=15:release=200:makeup=2.5',
     if (loud) 'dynaudnorm=f=300:g=15:p=0.9:m=8',
@@ -58,11 +95,24 @@ String soundFilter({
 }
 
 /// Propriedades de som aplicadas a todos os leitores.
-Map<String, String> soundProperties(String filter) => {
+Map<String, String> soundProperties(
+  String filter, {
+  bool music = false,
+  bool normalize = false,
+  bool exclusive = false,
+}) => {
   // Filmes 5.1/7.1 em colunas/auscultadores de 2 canais: o mpv deita fora
-  // o canal dos graves (LFE) ao misturar. Aqui entra na mistura.
-  'audio-swresample-o': 'lfe_mix_level=1',
+  // o canal dos graves (LFE) ao misturar. Aqui entra na mistura. A troca de
+  // frequência (ex.: 44,1 → 48 kHz) usa o filtro mais fino.
+  'audio-swresample-o': 'lfe_mix_level=1,filter_size=64,phase_shift=12',
   'af': filter,
+  if (music) ...{
+    // Volume igual entre faixas e álbuns (etiquetas ReplayGain).
+    'replaygain': normalize ? 'album' : 'no',
+    'replaygain-clip': 'no',
+    // PC: som direto à placa, sem o misturador do Windows.
+    'audio-exclusive': exclusive ? 'yes' : 'no',
+  },
 };
 
 /// Ajustes de som da app (Definições > Som e ecrã "A tocar"). Mudar aqui
@@ -81,9 +131,43 @@ class AudioPrefs extends ChangeNotifier {
   Future<void>? _loading;
 
   final _players = <NativePlayer>{};
+  final _music = <NativePlayer>{};
+
+  /// Leitor de música: equalizador, volume igual entre faixas, exclusivo.
+  MusicEq musicEq = MusicEq.off;
+  List<double> bands = List.of(MusicEq.off.gains);
+  bool normalize = true;
+  bool exclusive = false;
 
   String get filter =>
       soundFilter(bass: bass, treble: treble, loud: loud, night: night);
+
+  String get musicFilter => soundFilter(
+    bass: bass,
+    treble: treble,
+    loud: loud,
+    night: night,
+    bands: musicEq == MusicEq.off ? const [] : bands,
+  );
+
+  void chooseEq(MusicEq eq) {
+    musicEq = eq;
+    if (eq != MusicEq.custom) bands = List.of(eq.gains);
+    _changed();
+  }
+
+  void setBand(int i, double gain) {
+    if (i < 0 || i >= bands.length) return;
+    bands = [...bands]..[i] = gain.clamp(-12, 12).toDouble();
+    musicEq = MusicEq.custom;
+    _changed();
+  }
+
+  void setMusic({bool? normalize, bool? exclusive}) {
+    this.normalize = normalize ?? this.normalize;
+    this.exclusive = exclusive ?? this.exclusive;
+    _changed();
+  }
 
   Future<void> load() => _loading ??= () async {
     try {
@@ -100,6 +184,17 @@ class AudioPrefs extends ChangeNotifier {
       treble = (data['treble'] as num?)?.toDouble() ?? preset.trebleGain;
       loud = data['loud'] == true;
       night = data['night'] == true;
+      musicEq =
+          MusicEq.values.where((e) => e.name == data['eq']).firstOrNull ??
+          MusicEq.off;
+      final b = data['bands'];
+      if (b is List && b.length == eqBands.length) {
+        bands = [for (final v in b) (v as num).toDouble()];
+      } else {
+        bands = List.of(musicEq.gains);
+      }
+      normalize = data['normalize'] != false;
+      exclusive = data['exclusive'] == true;
       _changed();
     } catch (_) {}
   }();
@@ -142,32 +237,51 @@ class AudioPrefs extends ChangeNotifier {
           'treble': treble,
           'loud': loud,
           'night': night,
+          'eq': musicEq.name,
+          'bands': bands,
+          'normalize': normalize,
+          'exclusive': exclusive,
         }),
       );
     } catch (_) {}
   }
 
   /// Liga um leitor: recebe já os ajustes e as mudanças seguintes.
-  Future<void> attach(Player player) async {
+  Future<void> attach(Player player, {bool music = false}) async {
     final native = player.platform;
     if (native is! NativePlayer) return;
     _players.add(native);
+    if (music) _music.add(native);
     await _apply(native);
   }
 
   void detach(Player player) {
     final native = player.platform;
-    if (native is NativePlayer) _players.remove(native);
+    if (native is NativePlayer) {
+      _players.remove(native);
+      _music.remove(native);
+    }
   }
 
   Future<void> _apply(NativePlayer p) async {
-    try {
-      for (final e in soundProperties(filter).entries) {
+    final music = _music.contains(p);
+    final props = soundProperties(
+      music ? musicFilter : filter,
+      music: music,
+      normalize: normalize,
+      exclusive: exclusive && Platform.isWindows,
+    );
+    for (final e in props.entries) {
+      try {
         await p.setProperty(e.key, e.value);
+      } on AssertionError {
+        // Leitor já fechado.
+        _players.remove(p);
+        _music.remove(p);
+        return;
+      } catch (_) {
+        // Propriedade que este mpv não conhece: segue com as outras.
       }
-    } catch (_) {
-      // Leitor já fechado.
-      _players.remove(p);
     }
   }
 }
