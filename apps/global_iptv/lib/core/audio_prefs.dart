@@ -81,29 +81,38 @@ String soundFilter({
   final high = pick(const ['treble', 'highshelf']);
   final peak = has('equalizer') ? 'equalizer' : null;
   String n(double v) => v.toStringAsFixed(1);
-  String? shelf(String? name, double g, num f, double w) =>
-      name == null ? null : '$name=g=${n(g)}:f=$f:w=$w';
+  final limiter = has('alimiter');
+  // Sem limitador, um reforço grande distorce: fica no máximo em +8 dB.
+  double cap(double g) => limiter ? g : g.clamp(-12, 8).toDouble();
+  // Sem prateleiras (Android e Windows só trazem o "equalizer"), os graves e
+  // os agudos fazem-se com um pico largo (2 oitavas) nos mesmos sítios.
+  String? shelf(String? name, double g, num f, double w, {required num at}) =>
+      name != null
+      ? '$name=g=${n(cap(g))}:f=$f:w=$w'
+      : peak != null
+      ? '$peak=f=$at:t=o:w=2:g=${n(cap(g))}'
+      : null;
   final chain = <String?>[
     // Graves: prateleira abaixo dos ~100 Hz (bombo, baixo, explosões).
-    if (bass != 0) shelf(low, bass, 100, 0.7),
-    if (treble != 0) shelf(high, treble, 6000, 0.7),
+    if (bass != 0) shelf(low, bass, 100, 0.7, at: 70),
+    if (treble != 0) shelf(high, treble, 6000, 0.7, at: 8000),
     // Equalizador da música: picos de uma oitava em cada banda.
     for (final (i, g) in bands.indexed)
       if (g != 0 && i < eqBands.length)
         i == 0
-            ? shelf(low, g, eqBands[i].round(), 0.8)
+            ? shelf(low, g, eqBands[i].round(), 0.8, at: 60)
             : i == eqBands.length - 1
-            ? shelf(high, g, eqBands[i].round(), 0.8)
+            ? shelf(high, g, eqBands[i].round(), 0.8, at: 12000)
             : peak == null
             ? null
-            : '$peak=f=${eqBands[i].round()}:t=o:w=1:g=${n(g)}',
+            : '$peak=f=${eqBands[i].round()}:t=o:w=1:g=${n(cap(g))}',
     if (night && has('acompressor'))
       'acompressor=threshold=0.08:ratio=4:attack=15:release=200:makeup=2.5',
     if (loud && has('dynaudnorm')) 'dynaudnorm=f=300:g=15:p=0.9:m=8',
   ].whereType<String>().toList();
   if (chain.isEmpty) return '';
   // No fim, um limitador: o reforço dos graves nunca "rebenta" (distorção).
-  if (has('alimiter')) {
+  if (limiter) {
     chain.add('alimiter=limit=0.97:attack=5:release=50:level=disabled');
   }
   return 'lavfi=[${chain.join(',')}]';
@@ -183,7 +192,9 @@ class AudioPrefs extends ChangeNotifier {
   bool get supported =>
       !broken &&
       available != null &&
-      (available!.contains('bass') || available!.contains('lowshelf'));
+      (available!.contains('bass') ||
+          available!.contains('lowshelf') ||
+          available!.contains('equalizer'));
 
   Set<String>? get _usable => broken ? const {} : available;
 

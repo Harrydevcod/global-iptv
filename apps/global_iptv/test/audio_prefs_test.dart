@@ -139,6 +139,17 @@ void main() {
     expect(shelves, isNot(contains('equalizer')));
     expect(shelves, isNot(contains('alimiter')));
     expect(shelves, isNot(contains('acompressor')));
+    // Android/Windows (media_kit): só o "equalizer". Graves com pico largo.
+    final eqOnly = soundFilter(
+      bass: 11,
+      treble: 2,
+      bands: const [0, 0, 3, 0, 0, 0],
+      available: const {'equalizer'},
+    );
+    expect(eqOnly, contains('equalizer=f=70:t=o:w=2:g=8.0'));
+    expect(eqOnly, contains('equalizer=f=8000:t=o:w=2:g=2.0'));
+    expect(eqOnly, contains('equalizer=f=400:t=o:w=1:g=3.0'));
+    expect(eqOnly, isNot(contains('alimiter')));
     expect(
       parseFilterHelp([
         'bass             Boost or cut lower frequencies.',

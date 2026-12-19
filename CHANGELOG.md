@@ -9,6 +9,11 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.25.2 — 2026-12-19
+
+Melhoria:
+- Telemóvel/TV Android (e Windows): o leitor destes aparelhos só traz um filtro de som, o equalizador. Os modos de som e o equalizador da música passam a usá-lo para os graves e os agudos, por isso "Melhorado", "Graves" e as predefinições do equalizador voltam a ter efeito sem falhar os canais. Sem limitador, cada reforço fica no máximo em +8 dB para não distorcer.
+
 ## 0.25.1 — 2026-12-19
 
 Correção:
