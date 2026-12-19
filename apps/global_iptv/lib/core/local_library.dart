@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'local_media.dart';
 import 'm3u.dart';
+import 'video_probe.dart';
 
 export 'local_media.dart';
 
@@ -70,16 +71,36 @@ class ScanProgress {
 }
 
 /// Percorre [root] (pasta ou ficheiro) e devolve os vídeos com as legendas.
+///
+/// [previous] = índice anterior: ficheiros sem mudanças não voltam a ser
+/// lidos (qualidade e duração). [probe] = false salta a leitura dos
+/// cabeçalhos (testes).
 Future<List<LocalFile>> scanSource(
   String root, {
   void Function(int videos, int folders)? onProgress,
   bool Function()? cancelled,
+  Map<String, LocalFile> previous = const {},
+  bool probe = true,
 }) async {
   final files = <LocalFile>[];
   var folders = 0;
+
+  Future<LocalFile> withProbe(LocalFile f) async {
+    if (!probe || f.isAudio) return f;
+    final old = previous[f.path];
+    if (old != null &&
+        old.size == f.size &&
+        old.modified == f.modified &&
+        (old.probe != null || old.duration != null)) {
+      return f.copyWith(probe: old.probe, duration: old.duration);
+    }
+    final r = await probeVideo(f.path);
+    return r == null ? f : f.copyWith(probe: r.quality, duration: r.duration);
+  }
+
   final type = await FileSystemEntity.type(root);
   if (type == FileSystemEntityType.file) {
-    if (!isVideoFile(root)) return files;
+    if (!isMediaFile(root)) return files;
     final dir = Directory(contextFor(root).dirname(root));
     final siblings = <String>[];
     try {
@@ -89,15 +110,22 @@ Future<List<LocalFile>> scanSource(
     } catch (_) {}
     final stat = await File(root).stat();
     files.add(
-      LocalFile(
-        path: root,
-        size: stat.size,
-        modified: stat.modified,
-        subtitles: subtitlesForVideo(
-          root,
-          siblings: siblings,
-          subFolders: const {},
-          onlyVideo: false,
+      await withProbe(
+        LocalFile(
+          path: root,
+          size: stat.size,
+          modified: stat.modified,
+          subtitles: subtitlesForVideo(
+            root,
+            siblings: siblings,
+            subFolders: const {},
+            onlyVideo: false,
+          ),
+          poster: posterForVideo(
+            root,
+            images: siblings.where(isImageFile).toList(),
+            onlyVideo: false,
+          ),
         ),
       ),
     );
@@ -105,7 +133,7 @@ Future<List<LocalFile>> scanSource(
   }
   if (type != FileSystemEntityType.directory) return files;
 
-  Future<void> walk(Directory dir, int depth) async {
+  Future<void> walk(Directory dir, int depth, String? inherited) async {
     if (cancelled?.call() ?? false) return;
     if (depth > 12) return;
     folders++;
@@ -128,8 +156,13 @@ Future<List<LocalFile>> scanSource(
     } catch (_) {
       return; // Sem permissão ou disco retirado: segue com o resto.
     }
-    final videos = fileList.where(isVideoFile).toList()..sort();
+    final videos = fileList.where(isMediaFile).toList()..sort();
+    final images = fileList.where(isImageFile).toList();
+    // Capa da pasta (poster.jpg, folder.jpg) vale para as subpastas
+    // (temporadas, módulos, discos).
+    final here = folderPoster(images) ?? inherited;
     for (final v in videos) {
+      if (cancelled?.call() ?? false) return;
       FileStat stat;
       try {
         stat = await File(v).stat();
@@ -137,27 +170,39 @@ Future<List<LocalFile>> scanSource(
         continue;
       }
       files.add(
-        LocalFile(
-          path: v,
-          size: stat.size,
-          modified: stat.modified,
-          subtitles: subtitlesForVideo(
-            v,
-            siblings: fileList,
-            subFolders: subFolders,
-            onlyVideo: videos.length == 1,
+        await withProbe(
+          LocalFile(
+            path: v,
+            size: stat.size,
+            modified: stat.modified,
+            subtitles: subtitlesForVideo(
+              v,
+              siblings: fileList,
+              subFolders: subFolders,
+              onlyVideo: videos.length == 1,
+            ),
+            poster:
+                posterForVideo(
+                  v,
+                  images: images,
+                  onlyVideo:
+                      videos.length == 1 || videos.every((x) => isAudioFile(x)),
+                ) ??
+                here,
           ),
         ),
       );
+      if (files.length % 10 == 0) onProgress?.call(files.length, folders);
     }
     onProgress?.call(files.length, folders);
     childDirs.sort((a, b) => a.path.compareTo(b.path));
     for (final c in childDirs) {
-      await walk(c, depth + 1);
+      // Só passa a capa à pasta de baixo (temporada/módulo), não a tudo.
+      await walk(c, depth + 1, depth == 0 ? null : folderPoster(images));
     }
   }
 
-  await walk(Directory(root), 0);
+  await walk(Directory(root), 0, null);
   return files;
 }
 
@@ -195,6 +240,12 @@ class LocalLibrary extends ChangeNotifier {
 
   final Future<Directory> Function() _directory;
   final MethodChannel _channel;
+
+  /// Ler os cabeçalhos dos vídeos (qualidade real); desligado nos testes.
+  bool probeFiles = true;
+
+  /// Correções feitas à mão (tipo, adulto) por título.
+  final overrides = <String, TitleOverride>{};
 
   final sources = <LocalSource>[];
   final _files = <String, List<LocalFile>>{};
@@ -241,6 +292,13 @@ class LocalLibrary extends ChangeNotifier {
               ];
             }
           }
+          final ov = data['overrides'];
+          if (ov is Map) {
+            for (final e in ov.entries) {
+              final o = TitleOverride.fromJson(e.value);
+              if (o != null) overrides[e.key as String] = o;
+            }
+          }
           final scanned = data['scanned'];
           if (scanned is Map) {
             for (final e in scanned.entries) {
@@ -269,6 +327,9 @@ class LocalLibrary extends ChangeNotifier {
           'files': {
             for (final e in _files.entries)
               e.key: [for (final f in e.value) f.toJson()],
+          },
+          'overrides': {
+            for (final e in overrides.entries) e.key: e.value.toJson(),
           },
           'scanned': {
             for (final e in _scannedAt.entries)
@@ -309,6 +370,8 @@ class LocalLibrary extends ChangeNotifier {
       );
     }
     sortCatalog(next);
+    onCatalog?.call(next);
+    next.applyOverrides(overrides);
     catalog = next;
     notifyListeners();
   }
@@ -374,6 +437,10 @@ class LocalLibrary extends ChangeNotifier {
         progress.value = ScanProgress(s.name, 0, 0);
         final files = await scanSource(
           s.path,
+          probe: probeFiles,
+          previous: {
+            for (final f in _files[s.id] ?? const <LocalFile>[]) f.path: f,
+          },
           cancelled: () => _cancel,
           onProgress: (videos, folders) =>
               progress.value = ScanProgress(s.name, videos, folders),
@@ -394,6 +461,34 @@ class LocalLibrary extends ChangeNotifier {
   }
 
   void cancelScan() => _cancel = true;
+
+  /// Chamado a cada reconstrução (ex.: aplicar capas/géneros do TMDB).
+  void Function(LocalCatalog catalog)? onCatalog;
+
+  /// Corrige à mão o tipo e/ou a marca de adulto de um título.
+  Future<void> setOverride(
+    String key, {
+    LocalCategory? category,
+    bool? adult,
+  }) async {
+    final old = overrides[key];
+    overrides[key] = TitleOverride(
+      category: category ?? old?.category,
+      adult: adult ?? old?.adult,
+    );
+    await _save();
+    _rebuild();
+  }
+
+  /// Volta a deixar a app decidir.
+  Future<void> clearOverride(String key) async {
+    if (overrides.remove(key) == null) return;
+    await _save();
+    _rebuild();
+  }
+
+  /// Reconstrói o catálogo sem varrer (depois de chegarem capas).
+  void refreshCatalog() => _rebuild();
 
   /// Verifica de novo que discos estão ligados (ao voltar ao ecrã).
   Future<void> refreshAvailability() async {

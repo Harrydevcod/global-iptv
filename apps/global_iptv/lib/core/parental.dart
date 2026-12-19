@@ -38,7 +38,12 @@ class ParentalControl {
   bool get hasPin => _pin != null;
   bool get sessionUnlocked => _sessionUnlocked;
 
-  Future<void> load() => _loading ??= _read();
+  Future<void> load() =>
+      _loading ??= _read().whenComplete(() => _loaded = true);
+
+  /// true depois de [load] acabar (evita esperar de novo).
+  bool get loaded => _loaded;
+  bool _loaded = false;
 
   Future<void> _read() async {
     try {

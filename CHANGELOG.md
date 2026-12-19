@@ -9,6 +9,32 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.20.0 — 2026-12-19
+
+- **Conteúdo local organizado como uma videoteca:** capas em mosaico (ou
+  lista), filas "Adicionados recentemente", uma por tipo e uma por cada
+  pasta/coleção sua (ex.: "FILMES 2024", "Underworld").
+- **Novos tipos:** Cursos e vídeo-aulas (módulos como separadores, aulas
+  pela ordem certa), Audiolivros (capítulos e discos CD1/CD2) e Música.
+- **Documentários descobertos** pela pasta, pelo nome (BBC, National
+  Geographic, Our Planet…) e, com a chave TMDB, pelo género oficial.
+- **Conteúdo adulto:** reconhecido pelas pastas e nomes, fica num separador
+  "Adultos" protegido pelo PIN, nunca no perfil Crianças nem no histórico.
+  Qualquer título pode ser marcado/desmarcado à mão.
+- **Corrigir à mão:** toque longo (ou clique direito / tecla Menu) num
+  título para mudar o tipo, marcar como adulto ou ver detalhes.
+- **Qualidade do vídeo:** 4K, 1080p, 720p, SD, HDR e Dolby Vision, pelo nome
+  e lendo o próprio ficheiro (MP4/MKV), com selo na capa.
+- **Capas:** `poster.jpg`/`folder.jpg`/`cover.jpg` ao lado do vídeo, capas e
+  sinopses do TMDB (com a sua chave, nunca para títulos adultos) ou uma capa
+  gerada com o título.
+- **Filtros:** tipo, ano, género, qualidade, pasta, legendas (com, PT, EN),
+  pesquisa e ordenar por título, ano, recentes, qualidade ou tamanho.
+- **Nomes reais melhor lidos:** pastas YTS, `Série (2025) S01 (1080p)`,
+  `Série Season 1`, `EP.1 [14]` (partes), especiais, trailers ignorados,
+  `(1)` de cópias, maiúsculas, "‧ Musical-Infantil ‧ 1h 34m", "- Libreflix"
+  e legendas com códigos de 3 letras (dan, tha, hrv, cze, may…).
+
 ## 0.19.0 — 2026-12-19
 
 - **Conteúdo local.** Novo cartão "Conteúdo local" no ecrã inicial e no menu:

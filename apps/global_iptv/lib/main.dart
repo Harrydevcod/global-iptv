@@ -15,6 +15,7 @@ import 'core/channel_library.dart';
 import 'core/content_language.dart';
 import 'core/downloads.dart';
 import 'core/local_library.dart';
+import 'core/local_metadata.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
 import 'core/pip.dart';
@@ -97,7 +98,9 @@ Future<void> main(List<String> args) async {
   unawaited(trailerFinder.load());
   unawaited(subtitleSettings.load());
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
+  localLibrary.onCatalog = localMetadata.apply;
   unawaited(localLibrary.load());
+  unawaited(localMetadata.load().then((_) => localLibrary.refreshCatalog()));
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)

@@ -5,11 +5,20 @@ import 'package:file_picker/file_picker.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
 import '../core/downloads.dart' show formatBytes;
 import '../core/local_library.dart';
+import '../core/local_metadata.dart';
 import '../core/m3u.dart';
+import '../core/parental.dart';
+import '../core/profile_scope.dart';
 import '../l10n/strings.dart';
+import 'focus_visuals.dart' show tvAccent, tvFocusGlow;
 import 'home_widgets.dart';
+import 'pin_dialog.dart';
+import 'tv_navigation.dart' show tvFocusColor;
+import 'year_filter.dart';
 
 /// Abre o leitor com [entries] a começar em [index] (episódios seguidos).
 typedef PlayLocal =
@@ -45,6 +54,16 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   bool access = true;
   List<LocalVolume> volumes = const [];
 
+  // Filtros e vista.
+  LocalCategory? category;
+  bool showAdult = false;
+  String query = '';
+  YearRange? years;
+  String? genre, collection;
+  String quality = '', subs = '', sort = 'az';
+  bool listView = false;
+  final search = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +74,14 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    search.dispose();
     super.dispose();
+  }
+
+  /// Capas, géneros e sinopses do TMDB (só com a chave do utilizador).
+  Future<void> fetchCovers() async {
+    if (widget.library != null || !localMetadata.hasKey) return;
+    await localMetadata.fetchMissing(lib.catalog, onFound: lib.refreshCatalog);
   }
 
   /// Ao voltar das definições do Android (acesso) ou com um disco novo.
@@ -74,6 +100,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       access = ok;
       volumes = found;
     });
+    unawaited(fetchCovers());
   }
 
   // --- Adicionar ---
@@ -94,7 +121,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
             'pasta',
             Icons.folder_open,
             tr('Uma pasta'),
-            tr('Filmes, séries ou documentários dentro dela'),
+            tr('Filmes, séries, documentários, cursos ou audiolivros'),
             autofocus: true,
           ),
           _option(
@@ -109,7 +136,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
             'ficheiros',
             Icons.video_file_outlined,
             tr('Ficheiros soltos'),
-            tr('Escolher um ou mais vídeos'),
+            tr('Escolher um ou mais vídeos ou áudios'),
           ),
           if (desktop)
             _option(
@@ -192,14 +219,14 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     try {
       files = await FilePicker.pickFiles(
         dialogTitle: tr('Escolher vídeos'),
-        type: FileType.video,
+        type: FileType.any,
       );
     } catch (_) {
       files = const [];
     }
     final paths = [
       for (final f in files)
-        if (f.path != null && isVideoFile(f.path!)) f.path!,
+        if (f.path != null && isMediaFile(f.path!)) f.path!,
     ];
     if (paths.isEmpty) return;
     final kind = await pickKind();
@@ -215,6 +242,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     if (chosen == null) return;
     await lib.addSource(path, chosen);
     showAdded();
+    unawaited(fetchCovers());
   }
 
   void showAdded() {
@@ -237,10 +265,20 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
               LocalKind.movies => Icons.movie_outlined,
               LocalKind.series => Icons.video_library_outlined,
               LocalKind.documentaries => Icons.public,
+              LocalKind.courses => Icons.school_outlined,
+              LocalKind.audiobooks => Icons.headphones_outlined,
+              LocalKind.music => Icons.music_note_outlined,
+              LocalKind.adult => Icons.lock_outline,
             }),
             title: Text(tr(k.label)),
             subtitle: k == LocalKind.auto
-                ? Text(tr('A app separa filmes, séries e documentários'))
+                ? Text(
+                    tr(
+                      'A app separa filmes, séries, documentários, cursos e audiolivros',
+                    ),
+                  )
+                : k == LocalKind.adult
+                ? Text(tr('Tudo fica escondido atrás do PIN'))
                 : null,
             onTap: () => Navigator.pop(context, k),
           ),
@@ -250,117 +288,6 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
 
   void showMessage(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-  // --- Tocar ---
-
-  Future<void> openMovie(LocalMovie movie) async {
-    var video = movie.versions.first;
-    if (movie.versions.length > 1) {
-      final picked = await showDialog<LocalVideo>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: Text(movie.displayTitle),
-          children: [
-            for (final (i, v) in movie.versions.indexed)
-              ListTile(
-                key: ValueKey('local-versao-$i'),
-                autofocus: i == 0,
-                leading: const Icon(Icons.play_arrow),
-                title: Text(
-                  v.label ??
-                      contextFor(v.path).basenameWithoutExtension(v.path),
-                ),
-                subtitle: Text(
-                  _join([
-                    formatBytes(v.file.size),
-                    subtitleSummary(v.file.subtitles),
-                  ]),
-                ),
-                onTap: () => Navigator.pop(context, v),
-              ),
-          ],
-        ),
-      );
-      if (picked == null) return;
-      video = picked;
-    }
-    if (!mounted) return;
-    widget.onPlay(context, [localEntry(movie.displayTitle, video.path)], 0);
-  }
-
-  void openShow(LocalShow show) => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (_) => LocalShowScreen(show: show, onPlay: widget.onPlay),
-    ),
-  );
-
-  void openAll(String title, List<LocalMovie> movies, List<LocalShow> shows) =>
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => LocalGridScreen(
-            title: title,
-            tiles: [
-              for (final s in shows) showTile(s, wide: true),
-              for (final m in movies) movieTile(m, wide: true),
-            ],
-          ),
-        ),
-      );
-
-  Widget movieTile(LocalMovie m, {bool wide = false}) {
-    final v = m.versions.first;
-    return HomeTile(
-      key: ValueKey('local-filme-${m.key}'),
-      width: wide ? double.infinity : 220,
-      title: m.title,
-      subtitle: _join([
-        m.year?.toString(),
-        if (m.versions.length > 1)
-          tr('{0} versões', [m.versions.length])
-        else
-          v.label,
-        subtitleSummary(v.file.subtitles),
-      ]),
-      icon: m.documentary ? Icons.public : Icons.movie_outlined,
-      onPressed: () => unawaited(openMovie(m)),
-    );
-  }
-
-  Widget showTile(LocalShow s, {bool wide = false}) => HomeTile(
-    key: ValueKey('local-serie-${s.key}'),
-    width: wide ? double.infinity : 220,
-    title: s.title,
-    subtitle: _join([
-      s.year?.toString(),
-      s.seasons.length > 1
-          ? tr('{0} temporadas', [s.seasons.where((n) => n > 0).length])
-          : null,
-      tr('{0} episódios', [s.episodes.length]),
-    ]),
-    icon: s.documentary ? Icons.public : Icons.video_library_outlined,
-    accent: const Color(0xffff9800),
-    onPressed: () => openShow(s),
-  );
-
-  Widget row(String title, List<LocalMovie> movies, List<LocalShow> shows) {
-    final tiles = [
-      for (final s in shows) showTile(s),
-      for (final m in movies) movieTile(m),
-    ];
-    return HomeRow(
-      title: '${tr(title)} (${tiles.length})',
-      action: tiles.length > 6
-          ? TextButton(
-              key: ValueKey('local-ver-tudo-$title'),
-              onPressed: () => openAll(tr(title), movies, shows),
-              child: Text(tr('Ver tudo')),
-            )
-          : null,
-      children: tiles,
-    );
-  }
 
   // --- Fontes ---
 
@@ -395,6 +322,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
           switch (action) {
             case 'ler':
               await lib.rescan(only: s.id);
+              unawaited(fetchCovers());
             case 'remover':
               await lib.removeSource(s.id);
             default:
@@ -516,13 +444,630 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     ),
   );
 
+  // --- Tocar ---
+
+  /// Vídeos adultos nunca ficam em "Vistos recentemente" nem "Continuar".
+  void play(
+    BuildContext context,
+    List<PlaylistEntry> entries,
+    int index, {
+    bool private = false,
+  }) {
+    if (private) {
+      privateStreams.addAll(entries.map((e) => e.url.toString()));
+    }
+    widget.onPlay(context, entries, index);
+  }
+
+  Future<void> openMovie(LocalMovie movie) async {
+    var video = movie.versions.first;
+    if (movie.versions.length > 1) {
+      final picked = await showDialog<LocalVideo>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(movie.displayTitle),
+          children: [
+            for (final (i, v) in movie.versions.indexed)
+              ListTile(
+                key: ValueKey('local-versao-$i'),
+                autofocus: i == 0,
+                leading: const Icon(Icons.play_arrow),
+                title: Text(
+                  v.label ??
+                      contextFor(v.path).basenameWithoutExtension(v.path),
+                ),
+                subtitle: Text(
+                  _join([
+                    v.file.quality.details,
+                    formatBytes(v.file.size),
+                    subtitleSummary(v.file.subtitles),
+                  ]),
+                ),
+                onTap: () => Navigator.pop(context, v),
+              ),
+          ],
+        ),
+      );
+      if (picked == null) return;
+      video = picked;
+    }
+    if (!mounted) return;
+    play(
+      context,
+      [localEntry(movie.displayTitle, video.path)],
+      0,
+      private: movie.adult,
+    );
+  }
+
+  void openShow(LocalShow show) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => LocalShowScreen(
+        show: show,
+        onPlay: (context, entries, index) =>
+            play(context, entries, index, private: show.adult),
+      ),
+    ),
+  );
+
+  void openTitle(LocalTitle t) {
+    if (t is LocalMovie) {
+      unawaited(openMovie(t));
+    } else if (t is LocalShow) {
+      openShow(t);
+    }
+  }
+
+  /// Opções de um título (toque longo, clique direito ou tecla Menu):
+  /// corrigir o tipo, marcar como adulto, ver detalhes.
+  Future<void> titleOptions(LocalTitle t) async {
+    final override = lib.overrides[t.key];
+    final q = t.quality;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(t.displayTitle),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              _join([
+                tr(t.category.label),
+                if (!q.isEmpty) q.details,
+                formatBytes(t.totalSize),
+                if (t.subtitleLanguages.isNotEmpty)
+                  tr('legendas: {0}', [
+                    t.subtitleLanguages
+                        .map((l) => l.split('-').first.toUpperCase())
+                        .toSet()
+                        .join(', '),
+                  ]),
+                if (t.collections.isNotEmpty) t.collections.join(', '),
+              ]),
+              style: const TextStyle(color: Color(0xffb6bfd3)),
+            ),
+          ),
+          ListTile(
+            key: const Key('local-titulo-ver'),
+            autofocus: true,
+            leading: const Icon(Icons.play_arrow),
+            title: Text(tr('Ver')),
+            onTap: () => Navigator.pop(context, 'ver'),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+            child: Text(
+              tr('Mudar tipo'),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          for (final c in LocalCategory.values)
+            RadioMenuButton<LocalCategory>(
+              key: ValueKey('local-tipo-titulo-${c.name}'),
+              value: c,
+              groupValue: t.category,
+              onChanged: (_) => Navigator.pop(context, 'cat:${c.name}'),
+              child: Text(tr(c.label)),
+            ),
+          const Divider(),
+          ListTile(
+            key: const Key('local-titulo-adulto'),
+            leading: Icon(t.adult ? Icons.lock_open : Icons.lock_outline),
+            title: Text(
+              t.adult ? tr('Não é conteúdo adulto') : tr('Marcar como adulto'),
+            ),
+            subtitle: t.adult
+                ? null
+                : Text(
+                    tr('Fica escondido atrás do PIN e fora do perfil Crianças'),
+                  ),
+            onTap: () => Navigator.pop(context, 'adulto'),
+          ),
+          if (override != null)
+            ListTile(
+              key: const Key('local-titulo-repor'),
+              leading: const Icon(Icons.auto_awesome),
+              title: Text(tr('Deixar a app decidir')),
+              onTap: () => Navigator.pop(context, 'repor'),
+            ),
+        ],
+      ),
+    );
+    if (action == null || !mounted) return;
+    if (action == 'ver') {
+      openTitle(t);
+    } else if (action == 'adulto') {
+      await lib.setOverride(t.key, adult: !t.adult);
+    } else if (action == 'repor') {
+      await lib.clearOverride(t.key);
+    } else if (action.startsWith('cat:')) {
+      await lib.setOverride(
+        t.key,
+        category: LocalCategory.byName(action.substring(4)),
+      );
+    }
+  }
+
+  // --- Filtros ---
+
+  Future<void> toggleAdult() async {
+    if (showAdult) {
+      setState(() => showAdult = false);
+      return;
+    }
+    if (!parentalControl.loaded) await parentalControl.load();
+    if (!mounted) return;
+    if (parentalControl.hasPin && !parentalControl.sessionUnlocked) {
+      final pin = await askPin(context, title: tr('PIN do controlo parental'));
+      if (pin == null || !mounted) return;
+      if (!parentalControl.unlock(pin)) {
+        showMessage(tr('PIN errado.'));
+        return;
+      }
+    } else if (!parentalControl.hasPin) {
+      showMessage(
+        tr(
+          'Dica: defina um PIN em Definições > Controlo parental para proteger esta secção.',
+        ),
+      );
+    }
+    setState(() {
+      showAdult = true;
+      category = null;
+    });
+  }
+
+  bool get filtering =>
+      category != null ||
+      showAdult ||
+      query.trim().isNotEmpty ||
+      years != null ||
+      genre != null ||
+      collection != null ||
+      quality.isNotEmpty ||
+      subs.isNotEmpty;
+
+  void clearFilters() => setState(() {
+    category = null;
+    showAdult = false;
+    query = '';
+    search.clear();
+    years = null;
+    genre = null;
+    collection = null;
+    quality = '';
+    subs = '';
+  });
+
+  static const _kidsGenres = {'Infantil', 'Animação', 'Família'};
+
+  bool forKids(LocalTitle t) =>
+      t.genres.any(_kidsGenres.contains) || t.collections.any(looksForKids);
+
+  /// Títulos que este perfil pode ver (sem adultos; Crianças só infantis).
+  List<LocalTitle> allowed(LocalCatalog c) => [
+    for (final t in c.titles)
+      if (kidsProfileActive
+          ? !t.adult && forKids(t)
+          : showAdult
+          ? t.adult
+          : !t.adult)
+        t,
+  ];
+
+  List<LocalTitle> applyFilters(List<LocalTitle> base) {
+    final q = query.trim().toLowerCase();
+    final list = [
+      for (final t in base)
+        if ((category == null || t.category == category) &&
+            (q.isEmpty || t.searchText.contains(q)) &&
+            (years == null || (t.year != null && years!.matches(t.year!))) &&
+            (genre == null || t.genres.contains(genre)) &&
+            (collection == null || t.collections.contains(collection)) &&
+            matchesQuality(t) &&
+            matchesSubs(t))
+          t,
+    ];
+    switch (sort) {
+      case 'ano':
+        list.sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+      case 'recentes':
+        list.sort((a, b) => b.added.compareTo(a.added));
+      case 'tamanho':
+        list.sort((a, b) => b.totalSize.compareTo(a.totalSize));
+      case 'qualidade':
+        list.sort(
+          (a, b) => (b.quality.resolution?.index ?? -1).compareTo(
+            a.quality.resolution?.index ?? -1,
+          ),
+        );
+      default:
+        list.sort((a, b) => naturalCompare(a.title, b.title));
+    }
+    return list;
+  }
+
+  bool matchesQuality(LocalTitle t) {
+    if (quality.isEmpty) return true;
+    final q = t.quality;
+    if (quality == 'hdr') return q.hdr || q.dolbyVision;
+    if (quality == 'desconhecida') return q.resolution == null;
+    return q.resolution?.name == quality;
+  }
+
+  bool matchesSubs(LocalTitle t) => switch (subs) {
+    'com' => t.hasSubtitles,
+    'sem' => !t.hasSubtitles,
+    'pt' => t.subtitleLanguages.any((l) => l.startsWith('pt')),
+    'en' => t.subtitleLanguages.contains('en'),
+    _ => true,
+  };
+
+  Widget menuButton(
+    String key,
+    IconData icon,
+    String label,
+    String value,
+    List<(String, String)> options,
+    ValueChanged<String> onSelected,
+  ) {
+    final active = value.isNotEmpty;
+    final current = options.where((o) => o.$1 == value).firstOrNull;
+    return PopupMenuButton<String>(
+      key: ValueKey(key),
+      tooltip: label,
+      initialValue: value,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final o in options)
+          PopupMenuItem(
+            key: ValueKey('$key-${o.$1.isEmpty ? 'todos' : o.$1}'),
+            value: o.$1,
+            child: Text(o.$2),
+          ),
+      ],
+      child: Chip(
+        avatar: Icon(icon, size: 18, color: active ? tvAccent : null),
+        label: Text(
+          active && current != null ? current.$2 : label,
+          overflow: TextOverflow.ellipsis,
+        ),
+        side: BorderSide(color: active ? tvAccent : const Color(0x33ffffff)),
+      ),
+    );
+  }
+
+  Widget categoryChips(LocalCatalog c, List<LocalTitle> base) {
+    final counts = <LocalCategory, int>{};
+    for (final t in base) {
+      counts[t.category] = (counts[t.category] ?? 0) + 1;
+    }
+    final adultCount = c.adultTitles.length;
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              key: const Key('local-cat-tudo'),
+              label: Text(tr('Tudo')),
+              selected: category == null && !showAdult,
+              onSelected: (_) => setState(() {
+                category = null;
+                showAdult = false;
+              }),
+            ),
+          ),
+          for (final cat in LocalCategory.values)
+            if ((counts[cat] ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  key: ValueKey('local-cat-${cat.name}'),
+                  avatar: Icon(categoryIcon(cat), size: 18),
+                  label: Text('${tr(cat.label)} (${counts[cat]})'),
+                  selected: category == cat,
+                  onSelected: (on) =>
+                      setState(() => category = on ? cat : null),
+                ),
+              ),
+          if (!kidsProfileActive && adultCount > 0)
+            ChoiceChip(
+              key: const Key('local-cat-adultos'),
+              avatar: Icon(
+                showAdult ? Icons.lock_open : Icons.lock_outline,
+                size: 18,
+              ),
+              label: Text(
+                showAdult ? tr('Adultos ({0})', [adultCount]) : tr('Adultos'),
+              ),
+              selected: showAdult,
+              onSelected: (_) => unawaited(toggleAdult()),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget filterBar(List<LocalTitle> base) {
+    final genres = {for (final t in base) ...t.genres}.toList()
+      ..sort(naturalCompare);
+    final collections = {for (final t in base) ...t.collections}.toList()
+      ..sort(naturalCompare);
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: phone ? double.infinity : 260,
+            child: TextField(
+              key: const Key('local-pesquisa'),
+              controller: search,
+              onChanged: (v) => setState(() => query = v),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search),
+                hintText: tr('Procurar no conteúdo local'),
+                border: const OutlineInputBorder(),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                          query = '';
+                          search.clear();
+                        }),
+                      ),
+              ),
+            ),
+          ),
+          YearFilterButton(
+            value: years,
+            onChanged: (r) => setState(() => years = r),
+          ),
+          if (genres.isNotEmpty)
+            menuButton(
+              'local-filtro-genero',
+              Icons.theater_comedy_outlined,
+              tr('Género'),
+              genre ?? '',
+              [
+                ('', tr('Todos os géneros')),
+                for (final g in genres) (g, tr(g)),
+              ],
+              (v) => setState(() => genre = v.isEmpty ? null : v),
+            ),
+          menuButton(
+            'local-filtro-qualidade',
+            Icons.high_quality_outlined,
+            tr('Qualidade'),
+            quality,
+            [
+              ('', tr('Todas as qualidades')),
+              ('uhd', '4K'),
+              ('fullHd', '1080p'),
+              ('hd', '720p'),
+              ('sd', 'SD'),
+              ('hdr', 'HDR / Dolby Vision'),
+              ('desconhecida', tr('Desconhecida')),
+            ],
+            (v) => setState(() => quality = v),
+          ),
+          if (collections.isNotEmpty)
+            menuButton(
+              'local-filtro-pasta',
+              Icons.folder_outlined,
+              tr('Coleção'),
+              collection ?? '',
+              [
+                ('', tr('Todas as pastas')),
+                for (final c in collections) (c, c),
+              ],
+              (v) => setState(() => collection = v.isEmpty ? null : v),
+            ),
+          menuButton(
+            'local-filtro-legendas',
+            Icons.subtitles_outlined,
+            tr('Legendas'),
+            subs,
+            [
+              ('', tr('Com ou sem legendas')),
+              ('com', tr('Com legendas')),
+              ('pt', tr('Legendas em português')),
+              ('en', tr('Legendas em inglês')),
+              ('sem', tr('Sem legendas')),
+            ],
+            (v) => setState(() => subs = v),
+          ),
+          menuButton(
+            'local-ordenar',
+            Icons.sort,
+            tr('Ordenar'),
+            sort == 'az' ? '' : sort,
+            [
+              ('', tr('Título (A–Z)')),
+              ('ano', tr('Ano (mais recentes)')),
+              ('recentes', tr('Adicionados recentemente')),
+              ('qualidade', tr('Melhor qualidade')),
+              ('tamanho', tr('Maiores ficheiros')),
+            ],
+            (v) => setState(() => sort = v.isEmpty ? 'az' : v),
+          ),
+          IconButton(
+            key: const Key('local-vista'),
+            tooltip: listView ? tr('Mosaico') : tr('Lista'),
+            onPressed: () => setState(() => listView = !listView),
+            icon: Icon(listView ? Icons.grid_view : Icons.view_list),
+          ),
+          if (filtering)
+            TextButton.icon(
+              key: const Key('local-limpar-filtros'),
+              onPressed: clearFilters,
+              icon: const Icon(Icons.filter_alt_off_outlined),
+              label: Text(tr('Limpar filtros')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // --- Disposição ---
+
+  Widget card(LocalTitle t, {double width = 150, bool autofocus = false}) =>
+      LocalPosterCard(
+        key: ValueKey('local-titulo-${t.key}'),
+        title: t,
+        width: width,
+        autofocus: autofocus,
+        onTap: () => openTitle(t),
+        onMenu: () => unawaited(titleOptions(t)),
+      );
+
+  Widget posterRow(
+    String title,
+    List<LocalTitle> items, {
+    VoidCallback? onAll,
+    String? id,
+  }) {
+    final audio = items.isNotEmpty && items.every((t) => t.category.isAudio);
+    const width = 150.0;
+    final height = (audio ? width : width * 1.5) + 70;
+    return HomeRow(
+      title: '$title (${items.length})',
+      height: height,
+      action: onAll == null || items.length <= 6
+          ? null
+          : TextButton(
+              key: ValueKey('local-ver-tudo-${id ?? title}'),
+              onPressed: onAll,
+              child: Text(tr('Ver tudo')),
+            ),
+      children: [for (final t in items.take(40)) card(t, width: width)],
+    );
+  }
+
+  /// Ecrã inicial do conteúdo local: recentes, um tipo por fila e as
+  /// coleções (pastas) com mais títulos.
+  List<Widget> browse(List<LocalTitle> base) {
+    final rows = <Widget>[];
+    if (base.length > 8) {
+      final recent = [...base]..sort((a, b) => b.added.compareTo(a.added));
+      rows.add(
+        posterRow(
+          tr('Adicionados recentemente'),
+          recent.take(20).toList(),
+          id: 'recentes',
+        ),
+      );
+    }
+    for (final cat in LocalCategory.values) {
+      final items = [
+        for (final t in base)
+          if (t.category == cat) t,
+      ]..sort((a, b) => naturalCompare(a.title, b.title));
+      if (items.isEmpty) continue;
+      rows.add(
+        posterRow(
+          tr(cat.label),
+          items,
+          id: cat.name,
+          onAll: () => setState(() => category = cat),
+        ),
+      );
+    }
+    final byCollection = <String, List<LocalTitle>>{};
+    for (final t in base) {
+      for (final c in t.collections) {
+        (byCollection[c] ??= []).add(t);
+      }
+    }
+    final groups =
+        byCollection.entries.where((e) => e.value.length >= 2).toList()
+          ..sort((a, b) => b.value.length.compareTo(a.value.length));
+    for (final g in groups.take(12)) {
+      rows.add(
+        posterRow(
+          tr('Pasta: {0}', [g.key]),
+          g.value..sort((a, b) => naturalCompare(a.title, b.title)),
+          id: 'pasta-${g.key}',
+          onAll: () => setState(() => collection = g.key),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  Widget results(List<LocalTitle> list) {
+    if (list.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(child: Text(tr('Nada encontrado com estes filtros.'))),
+      );
+    }
+    if (listView) {
+      return Column(
+        children: [
+          for (final (i, t) in list.indexed)
+            LocalTitleTile(
+              key: ValueKey('local-linha-${t.key}'),
+              title: t,
+              autofocus: i == 0,
+              onTap: () => openTitle(t),
+              onMenu: () => unawaited(titleOptions(t)),
+            ),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final phone = box.maxWidth < 600;
+        final width = phone ? (box.maxWidth - 12) / 3 : 162.0;
+        return Wrap(
+          children: [
+            for (final (i, t) in list.indexed)
+              card(t, width: width - 12, autofocus: i == 0),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([lib, lib.progress]),
     builder: (context, _) {
       final c = lib.catalog;
       final progress = lib.progress.value;
-      final docs = (c.documentaryFilms, c.documentarySeries);
+      final base = allowed(c);
+      final shown = filtering ? applyFilters(base) : base;
       return Scaffold(
         appBar: AppBar(
           title: Text(tr('Conteúdo local')),
@@ -532,7 +1077,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                 key: const Key('local-atualizar'),
                 tooltip: tr('Ler de novo'),
                 onPressed: progress == null
-                    ? () => unawaited(lib.rescan())
+                    ? () => unawaited(lib.rescan().then((_) => fetchCovers()))
                     : null,
                 icon: const Icon(Icons.refresh),
               ),
@@ -564,10 +1109,22 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                     ),
                   ),
                 ),
-              if (c.films.isNotEmpty) row('Filmes', c.films, const []),
-              if (c.series.isNotEmpty) row('Séries', const [], c.series),
-              if (docs.$1.isNotEmpty || docs.$2.isNotEmpty)
-                row('Documentários', docs.$1, docs.$2),
+              if (!c.isEmpty) ...[
+                categoryChips(c, showAdult ? allowed(c) : base),
+                filterBar(base),
+                if (filtering) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      tr('{0} títulos', [shown.length]),
+                      key: const Key('local-contagem'),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  results(shown),
+                ] else
+                  ...browse(base),
+              ],
               const SizedBox(height: 24),
               Text(
                 tr('Pastas e discos'),
@@ -582,29 +1139,317 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   );
 }
 
-/// Todos os títulos de uma fila, em grelha.
-class LocalGridScreen extends StatelessWidget {
-  const LocalGridScreen({super.key, required this.title, required this.tiles});
-  final String title;
-  final List<Widget> tiles;
+IconData categoryIcon(LocalCategory c) => switch (c) {
+  LocalCategory.film => Icons.movie_outlined,
+  LocalCategory.series => Icons.video_library_outlined,
+  LocalCategory.documentary => Icons.public,
+  LocalCategory.course => Icons.school_outlined,
+  LocalCategory.audiobook => Icons.headphones_outlined,
+  LocalCategory.music => Icons.music_note_outlined,
+};
+
+/// Linha de texto por baixo da capa: ano, qualidade, episódios.
+String titleCaption(LocalTitle t) => _join([
+  t.year?.toString(),
+  if (t is LocalShow)
+    switch (t.category) {
+      LocalCategory.course => tr('{0} aulas', [t.episodes.length]),
+      LocalCategory.audiobook ||
+      LocalCategory.music => tr('{0} faixas', [t.episodes.length]),
+      _ =>
+        t.seasons.where((n) => n > 0).length > 1
+            ? tr('{0} temporadas', [t.seasons.where((n) => n > 0).length])
+            : tr('{0} episódios', [t.episodes.length]),
+    }
+  else if (t is LocalMovie && t.versions.length > 1)
+    tr('{0} versões', [t.versions.length]),
+]);
+
+/// Capa de um título: imagem da pasta, do TMDB, ou uma capa gerada com
+/// as cores tiradas do nome.
+class LocalCover extends StatelessWidget {
+  const LocalCover({super.key, required this.title});
+  final LocalTitle title;
+
+  Widget generated() {
+    final hash = title.title.hashCode;
+    final hue = (hash % 360).abs().toDouble();
+    final a = HSLColor.fromAHSL(1, hue, 0.45, 0.28).toColor();
+    final b = HSLColor.fromAHSL(1, (hue + 40) % 360, 0.55, 0.14).toColor();
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [a, b],
+        ),
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(categoryIcon(title.category), color: Colors.white70, size: 26),
+          const Spacer(),
+          Text(
+            title.title,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 16,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+          if (title.year != null)
+            Text(
+              '${title.year}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = (width / 240).floor().clamp(2, 8);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: GridView.count(
-        padding: homeSafePaddingOf(context),
-        crossAxisCount: columns,
-        childAspectRatio: 196 / 130,
-        children: tiles,
+    final cover = title.cover;
+    if (cover == null) return generated();
+    if (cover.startsWith('http')) {
+      return Image.network(
+        cover,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => generated(),
+      );
+    }
+    return Image.file(
+      File(cover),
+      fit: BoxFit.cover,
+      cacheWidth: 360,
+      errorBuilder: (_, _, _) => generated(),
+    );
+  }
+}
+
+/// Selo de qualidade no canto da capa ("4K HDR", "1080p").
+class QualityTag extends StatelessWidget {
+  const QualityTag(
+    this.text, {
+    super.key,
+    this.color = const Color(0xcc000000),
+  });
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    ),
+  );
+}
+
+/// Cartão de capa (mosaico): foca com o comando, toque longo, clique
+/// direito ou tecla Menu abrem as opções.
+class LocalPosterCard extends StatefulWidget {
+  const LocalPosterCard({
+    super.key,
+    required this.title,
+    required this.onTap,
+    required this.onMenu,
+    this.width = 150,
+    this.autofocus = false,
+  });
+  final LocalTitle title;
+  final VoidCallback onTap, onMenu;
+  final double width;
+  final bool autofocus;
+
+  @override
+  State<LocalPosterCard> createState() => _LocalPosterCardState();
+}
+
+class _LocalPosterCardState extends State<LocalPosterCard> {
+  bool focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.title;
+    final q = t.quality;
+    final audio = t.category.isAudio;
+    final w = widget.width;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: SizedBox(
+        width: w,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedScale(
+              scale: focused ? 1.06 : 1,
+              duration: const Duration(milliseconds: 120),
+              child: Container(
+                width: w,
+                height: audio ? w : w * 1.5,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: focused ? tvFocusGlow : null,
+                  border: Border.all(
+                    color: focused ? tvFocusColor : const Color(0x22ffffff),
+                    width: focused ? 3 : 1,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Material(
+                    color: const Color(0xff151b2d),
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.contextMenu):
+                            widget.onMenu,
+                        const SingleActivator(LogicalKeyboardKey.keyI):
+                            widget.onMenu,
+                      },
+                      child: InkWell(
+                        autofocus: widget.autofocus,
+                        onFocusChange: (v) => setState(() => focused = v),
+                        onTap: widget.onTap,
+                        onLongPress: widget.onMenu,
+                        onSecondaryTap: widget.onMenu,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            LocalCover(title: t),
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  if (q.label.isNotEmpty)
+                                    QualityTag(
+                                      q.label,
+                                      color: q.resolution == VideoResolution.uhd
+                                          ? const Color(0xddff9800)
+                                          : const Color(0xcc000000),
+                                    ),
+                                  if (t.hasSubtitles) ...[
+                                    const SizedBox(height: 4),
+                                    const QualityTag('CC'),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (t.adult)
+                              const Positioned(
+                                top: 6,
+                                left: 6,
+                                child: QualityTag(
+                                  '18+',
+                                  color: Color(0xddc62828),
+                                ),
+                              ),
+                            if (t.rating != null && t.rating! > 0)
+                              Positioned(
+                                bottom: 6,
+                                left: 6,
+                                child: QualityTag(
+                                  '★ ${t.rating!.toStringAsFixed(1)}',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              t.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              titleCaption(t),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: Color(0xffb6bfd3)),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Temporadas e episódios de uma série do conteúdo local.
+/// Vista em lista: capa pequena, título e detalhes.
+class LocalTitleTile extends StatelessWidget {
+  const LocalTitleTile({
+    super.key,
+    required this.title,
+    required this.onTap,
+    required this.onMenu,
+    this.autofocus = false,
+  });
+  final LocalTitle title;
+  final VoidCallback onTap, onMenu;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = title;
+    return GestureDetector(
+      onSecondaryTap: onMenu,
+      child: ListTile(
+        autofocus: autofocus,
+        onTap: onTap,
+        onLongPress: onMenu,
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            width: 44,
+            height: t.category.isAudio ? 44 : 64,
+            child: LocalCover(title: t),
+          ),
+        ),
+        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          _join([
+            tr(t.category.label),
+            titleCaption(t),
+            t.quality.label,
+            if (t.genres.isNotEmpty) t.genres.take(3).map(tr).join(', '),
+            if (t.hasSubtitles) 'CC',
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: IconButton(
+          tooltip: tr('Opções'),
+          onPressed: onMenu,
+          icon: const Icon(Icons.more_vert),
+        ),
+      ),
+    );
+  }
+}
+
+/// Temporadas e episódios de uma série, módulos e aulas de um curso, ou
+/// capítulos de um livro, com a capa e a sinopse por cima.
 class LocalShowScreen extends StatefulWidget {
   const LocalShowScreen({super.key, required this.show, required this.onPlay});
   final LocalShow show;
@@ -617,8 +1462,86 @@ class LocalShowScreen extends StatefulWidget {
 class _LocalShowScreenState extends State<LocalShowScreen> {
   late int season = widget.show.seasons.first;
 
-  String seasonName(int n) =>
-      n == 0 ? tr('Especiais') : tr('Temporada {0}', [n]);
+  bool get grouped =>
+      widget.show.category == LocalCategory.course ||
+      widget.show.category.isAudio;
+
+  String seasonName(int n) {
+    final named = widget.show.seasonNames[n];
+    if (named != null) return named;
+    return n == 0 ? tr('Especiais') : tr('Temporada {0}', [n]);
+  }
+
+  String entryTitle(LocalEpisode x) {
+    final show = widget.show;
+    if (grouped) return '${show.title} · ${x.title}';
+    return '${show.title} ${x.code}'
+        '${partText(x) == null ? '' : ' (${partText(x)})'}'
+        '${x.title.isEmpty ? '' : ' · ${x.title}'}';
+  }
+
+  void playFrom(List<LocalEpisode> all, LocalEpisode e) => widget.onPlay(
+    context,
+    [for (final x in all) localEntry(entryTitle(x), x.video.path)],
+    all.indexOf(e),
+  );
+
+  Widget header(List<LocalEpisode> all) {
+    final show = widget.show;
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final coverWidth = phone ? 110.0 : 160.0;
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          show.displayTitle,
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _join([
+            tr(show.category.label),
+            titleCaption(show),
+            show.quality.label,
+            if (show.genres.isNotEmpty) show.genres.take(3).map(tr).join(', '),
+          ]),
+          style: const TextStyle(color: Color(0xffb6bfd3)),
+        ),
+        if (show.overview != null) ...[
+          const SizedBox(height: 8),
+          Text(show.overview!, maxLines: 5, overflow: TextOverflow.ellipsis),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          key: const Key('local-ver-inicio'),
+          autofocus: true,
+          onPressed: all.isEmpty ? null : () => playFrom(all, all.first),
+          icon: const Icon(Icons.play_arrow),
+          label: Text(tr('Ver do início')),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: coverWidth,
+              height: show.category.isAudio ? coverWidth : coverWidth * 1.5,
+              child: LocalCover(title: show),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(child: info),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -630,6 +1553,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
       body: ListView(
         padding: homeSafePaddingOf(context),
         children: [
+          header(all),
           if (show.seasons.length > 1)
             Wrap(
               spacing: 8,
@@ -645,12 +1569,11 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
               ],
             ),
           const SizedBox(height: 8),
-          for (final (i, e) in shown.indexed)
+          for (final e in shown)
             ListTile(
               key: ValueKey(
                 'local-episodio-${e.code}-${e.video.path.hashCode}',
               ),
-              autofocus: i == 0,
               leading: CircleAvatar(
                 backgroundColor: const Color(0xff222b45),
                 child: Text(
@@ -659,32 +1582,44 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
                 ),
               ),
               title: Text(
-                e.title.isEmpty || e.title == e.code
+                grouped
+                    ? e.title
+                    : e.title.isEmpty || e.title == e.code
                     ? tr('Episódio {0}', [e.episode])
                     : e.title,
               ),
               subtitle: Text(
                 _join([
-                  e.code,
+                  if (!grouped) e.code,
+                  partText(e),
+                  if (e.video.file.duration != null)
+                    formatDuration(e.video.file.duration!),
+                  if (!e.video.file.isAudio) e.video.file.quality.label,
                   formatBytes(e.video.file.size),
                   subtitleSummary(e.video.file.subtitles),
                 ]),
               ),
               trailing: const Icon(Icons.play_arrow),
-              onTap: () => widget.onPlay(context, [
-                for (final x in all)
-                  localEntry(
-                    '${show.title} ${x.code}'
-                    '${x.title.isEmpty ? '' : ' · ${x.title}'}',
-                    x.video.path,
-                  ),
-              ], all.indexOf(e)),
+              onTap: () => playFrom(all, e),
             ),
         ],
       ),
     );
   }
 }
+
+String formatDuration(Duration d) {
+  final h = d.inHours, m = d.inMinutes % 60;
+  return h > 0
+      ? '${h}h ${m.toString().padLeft(2, '0')}m'
+      : '${d.inMinutes} min';
+}
+
+String? partText(LocalEpisode e) => e.part == null
+    ? null
+    : e.parts == null
+    ? tr('Parte {0}', [e.part])
+    : tr('Parte {0}/{1}', [e.part, e.parts]);
 
 /// Navegador de pastas que funciona com o comando da TV (o seletor do
 /// sistema não existe em muitas boxes). Devolve a pasta escolhida.
@@ -732,7 +1667,7 @@ class _FolderBrowserState extends State<FolderBrowser> {
         final name = contextFor(e.path).basename(e.path);
         if (e is Directory && !isSkippedFolder(name)) {
           found.add(e.path);
-        } else if (e is File && isVideoFile(e.path)) {
+        } else if (e is File && isMediaFile(e.path)) {
           v++;
         }
       }

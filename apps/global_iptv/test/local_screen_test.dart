@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/local_library.dart';
 import 'package:global_iptv/core/m3u.dart';
+import 'package:global_iptv/core/parental.dart';
 import 'package:global_iptv/tv/local_screen.dart';
 
 /// Deixa acabar a leitura de pastas (IO real) e redesenha.
@@ -36,10 +37,14 @@ void main() {
       await f.writeAsString('x');
     }
     final data = Directory('${tmp.path}/dados')..createSync();
-    lib = LocalLibrary(directory: () async => data);
+    lib = LocalLibrary(directory: () async => data)..probeFiles = false;
     await lib.addSource('${tmp.path}/disco', LocalKind.auto);
   });
   tearDown(() => tmp.delete(recursive: true));
+
+  Finder card(String title) => find.byWidgetPredicate(
+    (w) => w is LocalPosterCard && w.title.title == title,
+  );
 
   Future<void> pump(
     WidgetTester tester,
@@ -73,15 +78,15 @@ void main() {
       entries = e;
       index = i;
     });
-    expect(find.text('Filmes (1)'), findsOneWidget);
-    expect(find.text('Séries (1)'), findsOneWidget);
-    expect(find.text('Free Solo'), findsOneWidget);
+    expect(find.byKey(const ValueKey('local-cat-film')), findsOneWidget);
+    expect(find.byKey(const ValueKey('local-cat-series')), findsOneWidget);
+    expect(card('Free Solo'), findsOneWidget);
 
-    // Duas versões: pergunta qual.
-    await tester.tap(find.text('Free Solo'));
+    // Duas versões: pergunta qual (a melhor primeiro).
+    await tester.tap(card('Free Solo'));
     await tester.pumpAndSettle();
-    expect(find.text('4K'), findsOneWidget);
-    await tester.tap(find.text('1080p'));
+    expect(find.byKey(const ValueKey('local-versao-1')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('local-versao-1')));
     await tester.pumpAndSettle();
     expect(entries!.single.url.scheme, 'file');
     expect(
@@ -94,7 +99,7 @@ void main() {
     );
 
     // Série: temporadas e episódios; toca a lista toda a partir do escolhido.
-    await tester.tap(find.text('Dark'));
+    await tester.tap(card('Dark'));
     await tester.pumpAndSettle();
     expect(find.text('Temporada 1'), findsOneWidget);
     expect(find.text('Temporada 2'), findsOneWidget);
@@ -103,6 +108,78 @@ void main() {
     expect(entries, hasLength(3));
     expect(index, 1);
     expect(entries![2].title, contains('S02E01'));
+  });
+
+  testWidgets('tipos, filtros, adultos e correção à mão', (tester) async {
+    for (final rel in [
+      'disco/Cursos/Excel Avançado/Módulo 01 - Base/Aula 01 - Início.mp4',
+      'disco/Cursos/Excel Avançado/Módulo 01 - Base/Aula 02 - Fórmulas.mp4',
+      'disco/Cursos/Excel Avançado/Módulo 02 - Tabelas/Aula 01.mp4',
+      'disco/Audiolivros/O Principezinho/01 - Capítulo 1.mp3',
+      'disco/Audiolivros/O Principezinho/02 - Capítulo 2.mp3',
+      'disco/Documentários/Our Planet (2019)/Our Planet (2019).mp4',
+      'disco/XXX/Coisa (2020)/Coisa (2020).mp4',
+    ]) {
+      final f = File('${tmp.path}/$rel');
+      f.parent.createSync(recursive: true);
+      f.writeAsStringSync('x');
+    }
+    await tester.runAsync(() => lib.rescan());
+    // O PIN vem do armazenamento seguro (canal da plataforma): fora do
+    // relógio falso.
+    await tester.runAsync(() => parentalControl.load());
+    List<PlaylistEntry>? entries;
+    await pump(tester, (e, i) => entries = e);
+
+    expect(find.byKey(const ValueKey('local-cat-course')), findsOneWidget);
+    expect(find.byKey(const ValueKey('local-cat-audiobook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('local-cat-documentary')), findsOneWidget);
+    // Adulto não aparece em "Tudo".
+    expect(card('Coisa'), findsNothing);
+
+    // Cursos: módulos como separadores, aulas por ordem.
+    await tester.tap(find.byKey(const ValueKey('local-cat-course')));
+    await tester.pumpAndSettle();
+    expect(find.text('1 títulos'), findsOneWidget);
+    await tester.tap(card('Excel Avançado'));
+    await tester.pumpAndSettle();
+    expect(find.text('Módulo 01 - Base'), findsOneWidget);
+    expect(find.text('Módulo 02 - Tabelas'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('local-ver-inicio')));
+    await tester.pumpAndSettle();
+    expect(entries, hasLength(3));
+    expect(entries!.first.title, contains('Aula 01 - Início'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Pesquisa.
+    await tester.tap(find.byKey(const Key('local-cat-tudo')));
+    await tester.enterText(find.byKey(const Key('local-pesquisa')), 'planet');
+    await tester.pumpAndSettle();
+    expect(card('Our Planet'), findsOneWidget);
+    expect(card('Dark'), findsNothing);
+    await tester.tap(find.byKey(const Key('local-limpar-filtros')));
+    await tester.pumpAndSettle();
+
+    // Adultos: só pelo separador próprio (sem PIN definido, mostra logo).
+    await tester.ensureVisible(find.byKey(const Key('local-cat-adultos')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('local-cat-adultos')));
+    await tester.pumpAndSettle();
+    expect(card('Coisa'), findsOneWidget);
+    expect(card('Dark'), findsNothing);
+
+    // Correção à mão: deixa de ser adulto.
+    await tester.longPress(card('Coisa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('local-titulo-adulto')));
+    await settleIo(tester);
+    expect(lib.catalog.adultTitles, isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('local-cat-tudo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('local-cat-tudo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('local-cat-adultos')), findsNothing);
   });
 
   testWidgets('sem fontes mostra como começar', (tester) async {
