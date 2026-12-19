@@ -30,7 +30,7 @@ import '../core/error_log.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.18.0',
+  defaultValue: '0.18.1',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).

@@ -43,12 +43,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('capacidade segue as ligações da conta', () {
-    expect(multiViewCapacity(null), 4);
-    expect(multiViewCapacity(0), 4);
-    expect(multiViewCapacity(1), 1);
-    expect(multiViewCapacity(2), 2);
-    expect(multiViewCapacity(10), 4);
+  test('só avisa quando passa das ligações da conta', () {
+    expect(multiViewOverLimit(null, 4), isNull);
+    expect(multiViewOverLimit(0, 4), isNull);
+    expect(multiViewOverLimit(1, 1), isNull);
+    expect(multiViewOverLimit(1, 2), 1);
+    expect(multiViewOverLimit(2, 4), 2);
+    expect(multiViewOverLimit(10, 4), isNull);
   });
 
   testWidgets('dois canais lado a lado, som só no primeiro', (tester) async {
@@ -80,14 +81,19 @@ void main() {
     expect(find.text('Adicionar canal'), findsOneWidget);
   });
 
-  testWidgets('conta com 1 ligação: avisa e mostra só 1 quadro', (
+  testWidgets('conta com 1 ligação: abre os 2 canais e só avisa', (
     tester,
   ) async {
     await pump(tester, max: 1);
-    expect(find.textContaining('só permite 1 ligação'), findsOneWidget);
+    expect(find.byKey(const Key('aviso-ligacoes')), findsOneWidget);
     expect(find.text('video Desporto 1 som'), findsOneWidget);
-    expect(find.textContaining('Desporto 2'), findsNothing);
-    expect(find.text('4 canais'), findsNothing);
+    expect(find.text('video Desporto 2 mudo'), findsOneWidget);
+    expect(find.text('4 canais'), findsOneWidget);
+  });
+
+  testWidgets('dentro do limite não mostra aviso', (tester) async {
+    await pump(tester, max: 4);
+    expect(find.byKey(const Key('aviso-ligacoes')), findsNothing);
   });
 
   testWidgets('ecrã inteiro, noutro monitor e fechar', (tester) async {

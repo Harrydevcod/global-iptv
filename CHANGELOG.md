@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.18.1 — 2026-12-19
+
+- **Multiview sem limite.** Abre sempre 2 ou 4 canais, mesmo que a conta
+  declare menos ligações. Quando passa do limite, aparece só um aviso: se
+  algum quadro parar, é o fornecedor a aplicar o limite.
+
 ## 0.18.0 — 2026-12-18
 
 - **Entrar com o telemóvel.** No ecrã "Ligue o seu provedor", o botão

@@ -17,16 +17,18 @@ import '../l10n/strings.dart';
 typedef MultiViewVideoBuilder =
     Widget Function(PlaylistEntry channel, bool muted);
 
-/// Quantos canais cabem no ecrã ao mesmo tempo, dado o limite da conta.
-/// `null` = limite desconhecido (M3U ou servidor que não diz).
-int multiViewCapacity(int? maxConnections) {
-  if (maxConnections == null || maxConnections <= 0) return 4;
-  return maxConnections.clamp(1, 4);
+/// Ligações que a conta declara, quando o multiview está a usar mais do
+/// que isso; `null` quando está dentro do limite ou o limite é desconhecido
+/// (M3U ou servidor que não diz). Muitos fornecedores não aplicam o limite,
+/// por isso a app só avisa e nunca bloqueia.
+int? multiViewOverLimit(int? maxConnections, int inUse) {
+  if (maxConnections == null || maxConnections <= 0) return null;
+  return inUse > maxConnections ? maxConnections : null;
 }
 
 /// Multiview: 2 ou 4 canais em direto ao mesmo tempo (ex.: jogos à mesma
 /// hora). Só um quadro tem som; OK/clique escolhe-o. Cada quadro é uma
-/// ligação ao servidor, por isso respeita o limite da conta.
+/// ligação ao servidor: acima do limite da conta só avisa.
 class MultiViewScreen extends StatefulWidget {
   const MultiViewScreen({
     super.key,
@@ -59,21 +61,24 @@ class MultiViewScreen extends StatefulWidget {
 }
 
 class MultiViewScreenState extends State<MultiViewScreen> {
-  late final int capacity = multiViewCapacity(widget.maxConnections);
-  late int layout = capacity >= 4 && widget.initial.length > 2 ? 4 : 2;
+  late int layout = widget.initial.length > 2 ? 4 : 2;
   late final List<int?> slots = [
     for (var i = 0; i < 4; i++)
-      i < widget.initial.length && i < capacity ? widget.initial[i] : null,
+      i < widget.initial.length ? widget.initial[i] : null,
   ];
   int focused = 0, audio = 0;
   late final focusNodes = [
     for (var i = 0; i < 4; i++) FocusNode(debugLabel: 'quadro $i'),
   ];
 
-  /// Quadros visíveis (2 ou 4), limitados pelas ligações da conta.
-  int get visible => layout.clamp(1, capacity);
+  /// Quadros visíveis (2 ou 4).
+  int get visible => layout;
 
-  bool get limited => capacity < 4;
+  /// Canais a tocar ao mesmo tempo (cada um é uma ligação).
+  int get inUse => [
+    for (var i = 0; i < visible; i++)
+      if (slots[i] != null) i,
+  ].length;
 
   @override
   void initState() {
@@ -289,39 +294,43 @@ class MultiViewScreenState extends State<MultiViewScreen> {
     appBar: AppBar(
       title: Text(tr('Multiview')),
       actions: [
-        if (capacity >= 2)
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 2, label: Text(tr('2 canais'))),
-                ButtonSegment(
-                  value: 4,
-                  label: Text(tr('4 canais')),
-                  enabled: capacity >= 3,
-                ),
-              ],
-              selected: {layout},
-              onSelectionChanged: (s) => setLayout(s.first),
-            ),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 2, label: Text(tr('2 canais'))),
+              ButtonSegment(value: 4, label: Text(tr('4 canais'))),
+            ],
+            selected: {layout},
+            onSelectionChanged: (s) => setLayout(s.first),
           ),
+        ),
       ],
     ),
     body: Column(
       children: [
-        if (limited)
+        if (multiViewOverLimit(widget.maxConnections, inUse) case final max?)
           Padding(
+            key: const Key('aviso-ligacoes'),
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            child: Text(
-              capacity == 1
-                  ? tr(
-                      'A sua conta só permite 1 ligação de cada vez, por isso só cabe 1 canal. Peça ao operador mais ligações para ver vários jogos ao mesmo tempo.',
-                    )
-                  : tr(
-                      'A sua conta permite {0} ligações: até {1} canais ao mesmo tempo.',
-                      [capacity, capacity],
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.amber,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr(
+                      'A sua conta declara {0} ligação(ões) e está a ver {1} canais. Se algum quadro parar, o fornecedor está a aplicar o limite.',
+                      [max, inUse],
                     ),
-              style: const TextStyle(color: Colors.white70),
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+              ],
             ),
           ),
         Expanded(child: grid()),

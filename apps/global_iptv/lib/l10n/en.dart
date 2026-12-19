@@ -57,10 +57,6 @@ const enStrings = <String, String>{
   'A resposta do servidor é demasiado grande.':
       'The server response is too large.',
   'A seguir  {0}  {1}': 'Next  {0}  {1}',
-  'A sua conta permite {0} ligações: até {1} canais ao mesmo tempo.':
-      'Your account allows {0} connections: up to {1} channels at once.',
-  'A sua conta só permite 1 ligação de cada vez, por isso só cabe 1 canal. Peça ao operador mais ligações para ver vários jogos ao mesmo tempo.':
-      'Your account only allows 1 connection at a time, so only 1 channel fits. Ask the operator for more connections to watch several games at once.',
   'A sua lista M3U': 'Your M3U list',
   'A sua televisão, à sua maneira.': 'Your TV, your way.',
   'A série': 'The series',
@@ -807,4 +803,6 @@ const enStrings = <String, String>{
   'Sem erros registados.': 'No errors recorded.',
   'Registo copiado.': 'Log copied.',
   'Copiar': 'Copy',
+  'A sua conta declara {0} ligação(ões) e está a ver {1} canais. Se algum quadro parar, o fornecedor está a aplicar o limite.':
+      'Your account allows {0} connection(s) and you are watching {1} channels. If a tile stops, the provider is enforcing the limit.',
 };
