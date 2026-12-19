@@ -1172,11 +1172,15 @@ class LocalFile {
     return probe == null ? named : named.merge(probe!);
   }
 
-  LocalFile copyWith({VideoQuality? probe, Duration? duration}) => LocalFile(
+  LocalFile copyWith({
+    VideoQuality? probe,
+    Duration? duration,
+    List<LocalSubtitle>? subtitles,
+  }) => LocalFile(
     path: path,
     size: size,
     modified: modified,
-    subtitles: subtitles,
+    subtitles: subtitles ?? this.subtitles,
     poster: poster,
     probe: probe ?? this.probe,
     duration: duration ?? this.duration,
@@ -1267,6 +1271,23 @@ abstract class LocalTitle {
   /// histórico.
   bool adult;
 
+  /// O TMDB foi procurado e não encontrou nada (vai para "Por rever").
+  bool tmdbMissing = false;
+
+  /// O utilizador já confirmou ou corrigiu este título.
+  bool reviewed = false;
+
+  /// Título duvidoso: sem ano (filmes), nome muito curto ou sem resultado
+  /// no TMDB. Cursos, livros e música não entram.
+  bool get needsReview {
+    if (reviewed) return false;
+    if (category == LocalCategory.course || category.isAudio) return false;
+    final letters = title.replaceAll(RegExp(r'[^A-Za-zÀ-ÿ]'), '');
+    return tmdbMissing ||
+        letters.length < 3 ||
+        (!isShow && year == null && poster == null);
+  }
+
   /// Documentário por escolha do utilizador (tipo da fonte ou pasta
   /// "Documentários"): o TMDB não o muda.
   bool documentaryByFolder = false;
@@ -1310,9 +1331,22 @@ abstract class LocalTitle {
     return best ?? const VideoQuality();
   }
 
-  /// Capa: a do TMDB/escolhida, senão a primeira imagem ao lado.
+  /// Miniatura tirada do próprio vídeo (só sem capa nem TMDB).
+  String? thumb;
+
+  /// Capa: a do TMDB/escolhida, senão a primeira imagem ao lado, senão a
+  /// miniatura tirada do vídeo.
   String? get cover =>
-      poster ?? videos.map((v) => v.file.poster).nonNulls.firstOrNull;
+      poster ?? videos.map((v) => v.file.poster).nonNulls.firstOrNull ?? thumb;
+
+  /// O vídeo de onde se tira a miniatura: o 1.º episódio ou a melhor versão.
+  LocalVideo? get thumbSource {
+    if (adult || category.isAudio) return null;
+    for (final v in videos) {
+      if (!v.file.isAudio) return v;
+    }
+    return null;
+  }
 
   int get totalSize => videos.fold(0, (n, v) => n + v.file.size);
 
@@ -1426,13 +1460,19 @@ class LocalShow extends LocalTitle {
 
 /// Correção feita à mão num título (tipo, adulto).
 class TitleOverride {
-  const TitleOverride({this.category, this.adult});
+  const TitleOverride({this.category, this.adult, this.reviewed = false});
   final LocalCategory? category;
   final bool? adult;
+
+  /// "Está certo": sai da fila "Por rever".
+  final bool reviewed;
+
+  bool get isEmpty => category == null && adult == null && !reviewed;
 
   Map<String, Object?> toJson() => {
     if (category != null) 'cat': category!.name,
     if (adult != null) 'adult': adult,
+    if (reviewed) 'ok': true,
   };
 
   static TitleOverride? fromJson(Object? data) {
@@ -1440,6 +1480,7 @@ class TitleOverride {
     return TitleOverride(
       category: LocalCategory.byName(data['cat'] as String?),
       adult: data['adult'] is bool ? data['adult'] as bool : null,
+      reviewed: data['ok'] == true,
     );
   }
 }
@@ -1488,14 +1529,41 @@ class LocalCatalog {
   LocalTitle? byKey(String key) =>
       titles.where((t) => t.key == key).firstOrNull;
 
-  /// Aplica as correções feitas à mão.
-  void applyOverrides(Map<String, TitleOverride> overrides) {
+  /// Aplica as correções feitas à mão: primeiro as das pastas (da mais
+  /// alta para a mais funda), depois as de cada título.
+  void applyOverrides(
+    Map<String, TitleOverride> overrides, {
+    Map<String, TitleOverride> folders = const {},
+  }) {
+    final rules = folders.keys.toList()..sort((a, b) => a.length - b.length);
     for (final t in titles) {
+      final path = t.videos.isEmpty ? null : t.videos.first.path;
+      if (path != null) {
+        final ctx = contextFor(path);
+        for (final folder in rules) {
+          if (!ctx.isWithin(folder, path)) continue;
+          _apply(t, folders[folder]!, byFolder: true);
+        }
+      }
       final o = overrides[t.key];
-      if (o == null) continue;
-      if (o.category != null) t.category = o.category!;
-      if (o.adult != null) t.adult = o.adult!;
+      if (o != null) _apply(t, o);
     }
+  }
+
+  static void _apply(LocalTitle t, TitleOverride o, {bool byFolder = false}) {
+    final c = o.category;
+    if (c != null) {
+      // Numa pasta, "Filmes" e "Séries" querem dizer "normal": cada título
+      // fica filme ou série conforme o que é.
+      t.category =
+          byFolder && (c == LocalCategory.film || c == LocalCategory.series)
+          ? (t.isShow ? LocalCategory.series : LocalCategory.film)
+          : c;
+      if (c == LocalCategory.documentary) t.documentaryByFolder = true;
+    }
+    if (o.adult != null) t.adult = o.adult!;
+    if (!byFolder && !o.isEmpty) t.reviewed = true;
+    if (byFolder) t.reviewed = true;
   }
 }
 
@@ -1879,4 +1947,155 @@ void sortCatalog(LocalCatalog catalog) {
       }
     }
   }
+}
+
+// --- Arrumar nomes ---
+
+/// Um passo do assistente "Arrumar nomes".
+class RenameStep {
+  const RenameStep(this.from, this.to, {this.isFolder = false});
+  final String from, to;
+  final bool isFolder;
+}
+
+/// Proposta para um filme: renomear a pasta e os ficheiros.
+class RenamePlan {
+  const RenamePlan(this.title, this.steps);
+  final LocalTitle title;
+  final List<RenameStep> steps;
+}
+
+/// Tira o que o Windows/Android não aceitam num nome.
+String safeFileName(String name) => name
+    .replaceAll(':', ' -')
+    .replaceAll(RegExp(r'[<>"/\\|?*\x00-\x1f]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceAll(RegExp(r'[. ]+$'), '')
+    .trim();
+
+/// Propostas "Título (Ano)/Título (Ano).ext" para filmes e documentários
+/// com ano. [siblings] = ficheiros de cada pasta (para levar legendas e
+/// capas com o mesmo nome). Pastas com outros vídeos só mudam o ficheiro.
+List<RenamePlan> planRenames(
+  LocalCatalog catalog, {
+  required Map<String, List<String>> siblings,
+  required Map<String, int> videosPerFolder,
+  Set<String> roots = const {},
+}) {
+  final plans = <RenamePlan>[];
+  for (final m in catalog.movies) {
+    if (m.adult || m.year == null || m.versions.isEmpty) continue;
+    final name = safeFileName('${m.title} (${m.year})');
+    if (name.isEmpty) continue;
+    final steps = <RenameStep>[];
+    final dirs = {
+      for (final v in m.versions) contextFor(v.path).dirname(v.path),
+    };
+    for (final v in m.versions) {
+      final ctx = contextFor(v.path);
+      final dir = ctx.dirname(v.path);
+      final base = ctx.basenameWithoutExtension(v.path);
+      final ext = ctx.extension(v.path);
+      final label = m.versions.length > 1
+          ? safeFileName(
+              v.file.quality.label.isNotEmpty
+                  ? v.file.quality.label
+                  : (v.label ?? ''),
+            )
+          : '';
+      var target = label.isEmpty ? name : '$name - $label';
+      if (m.versions.length > 1 &&
+          m.versions.where((x) => x != v).any((x) {
+            final l = x.file.quality.label.isNotEmpty
+                ? x.file.quality.label
+                : (x.label ?? '');
+            return safeFileName(l) == label;
+          })) {
+        target = '$name - ${safeFileName(base)}';
+      }
+      if (base != target) {
+        steps.add(RenameStep(v.path, ctx.join(dir, '$target$ext')));
+        // Legendas e capa com o mesmo nome vão atrás.
+        for (final other in siblings[dir] ?? const <String>[]) {
+          final ob = ctx.basename(other);
+          if (other == v.path ||
+              !ob.toLowerCase().startsWith('${base.toLowerCase()}.')) {
+            continue;
+          }
+          if (!isSubtitleFile(other) && !isImageFile(other)) continue;
+          steps.add(
+            RenameStep(
+              other,
+              ctx.join(dir, '$target${ob.substring(base.length)}'),
+            ),
+          );
+        }
+      }
+    }
+    // Pasta só deste filme: passa a "Título (Ano)".
+    if (dirs.length == 1) {
+      final dir = dirs.first;
+      final ctx = contextFor(dir);
+      final only = (videosPerFolder[dir] ?? 0) == m.versions.length;
+      if (only &&
+          !roots.contains(dir) &&
+          ctx.basename(dir) != name &&
+          ctx.dirname(dir) != dir) {
+        steps.add(
+          RenameStep(dir, ctx.join(ctx.dirname(dir), name), isFolder: true),
+        );
+      }
+    }
+    if (steps.isNotEmpty) plans.add(RenamePlan(m, steps));
+  }
+  return plans;
+}
+
+// --- Duplicados ---
+
+/// Versões a mais de um filme (fica a melhor) e episódios repetidos.
+class DuplicateGroup {
+  const DuplicateGroup(this.title, this.keep, this.extra);
+  final LocalTitle title;
+  final LocalVideo keep;
+  final List<LocalVideo> extra;
+  int get extraBytes => extra.fold(0, (n, v) => n + v.file.size);
+}
+
+int _rankVideo(LocalVideo v) {
+  final q = v.file.quality;
+  return (q.resolution?.index ?? -1) * 10 +
+      (q.hdr || q.dolbyVision ? 2 : 0) +
+      (q.codec == 'HEVC' || q.codec == 'AV1' ? 1 : 0);
+}
+
+List<DuplicateGroup> findDuplicates(LocalCatalog catalog) {
+  final out = <DuplicateGroup>[];
+  for (final m in catalog.movies) {
+    if (m.versions.length < 2) continue;
+    final sorted = [...m.versions]
+      ..sort((a, b) {
+        final r = _rankVideo(b).compareTo(_rankVideo(a));
+        return r != 0 ? r : b.file.size.compareTo(a.file.size);
+      });
+    out.add(DuplicateGroup(m, sorted.first, sorted.skip(1).toList()));
+  }
+  for (final s in catalog.shows) {
+    if (s.category == LocalCategory.course || s.category.isAudio) continue;
+    final byCode = <String, List<LocalEpisode>>{};
+    for (final e in s.episodes) {
+      if (e.episode == 0) continue;
+      (byCode['${e.season}x${e.episode}x${e.part ?? 0}'] ??= []).add(e);
+    }
+    for (final list in byCode.values.where((l) => l.length > 1)) {
+      final sorted = [for (final e in list) e.video]
+        ..sort((a, b) {
+          final r = _rankVideo(b).compareTo(_rankVideo(a));
+          return r != 0 ? r : b.file.size.compareTo(a.file.size);
+        });
+      out.add(DuplicateGroup(s, sorted.first, sorted.skip(1).toList()));
+    }
+  }
+  out.sort((a, b) => b.extraBytes.compareTo(a.extraBytes));
+  return out;
 }

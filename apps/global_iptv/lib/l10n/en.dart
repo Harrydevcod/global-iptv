@@ -935,4 +935,75 @@ const enStrings = <String, String>{
   '{0} aulas': '{0} lessons',
   '{0} faixas': '{0} tracks',
   '{0} títulos': '{0} titles',
+  '"{0}" ({1}) vai ser apagado do disco, com as legendas e a capa com o mesmo nome. Não dá para desfazer.':
+      '"{0}" ({1}) will be deleted from the disk, together with the subtitles and cover with the same name. This cannot be undone.',
+  'A app muda os nomes de {0} ficheiros e pastas no disco. Os vídeos não são alterados. Outras apps que usem estes caminhos deixam de os encontrar.':
+      'The app will rename {0} files and folders on the disk. The videos themselves are not changed. Other apps that use these paths will no longer find them.',
+  'A meio': 'In progress',
+  'A procurar {0} de {1}: {2}': 'Searching {0} of {1}: {2}',
+  'Apagar a regra desta pasta': 'Remove this folder rule',
+  'Apagar do disco?': 'Delete from disk?',
+  'Arrumar nomes': 'Tidy up names',
+  'Capa, ano e sinopse certos': 'Right cover, year and synopsis',
+  'Conteúdo novo em {0}: {1}': 'New content on {0}: {1}',
+  'Continuar {0}': 'Continue {0}',
+  'Continuar: {0}': 'Continue: {0}',
+  'Corrigir a pasta inteira…': 'Fix the whole folder…',
+  'Duplicados e espaço': 'Duplicates and space',
+  'Escolher no TMDB': 'Choose on TMDB',
+  'Escolher no TMDB…': 'Choose on TMDB…',
+  'Está certo': 'It is right',
+  'Ferramentas': 'Tools',
+  'Fica: {0}': 'Keep: {0}',
+  'Filme': 'Movie',
+  'Série': 'Series',
+  'Filmes e séries normais': 'Regular movies and series',
+  'Legendas em falta': 'Missing subtitles',
+  'Libertado: {0}': 'Freed: {0}',
+  'Marcar como por ver': 'Mark as unwatched',
+  'Marcar como visto': 'Mark as watched',
+  'Nada encontrado.': 'Nothing found.',
+  'Nada é conteúdo adulto': 'Nothing is adult content',
+  'Nomes arrumados.': 'Names tidied up.',
+  'Nomes propostos no formato "Título (Ano)", que qualquer leitor (Plex, Jellyfin, Kodi) reconhece. Desmarque o que não quiser mudar.':
+      'Proposed names in the "Title (Year)" format, which any player (Plex, Jellyfin, Kodi) recognises. Untick what you do not want to change.',
+  'Não consegui apagar (disco só de leitura?).':
+      'Could not delete (read-only disk?).',
+  'Não consegui gravar a legenda nesta pasta.':
+      'Could not save the subtitle in this folder.',
+  'Não há filmes nem episódios repetidos.':
+      'There are no repeated movies or episodes.',
+  'Os nomes dos filmes já estão arrumados.': 'Movie names are already tidy.',
+  'Ponha a chave do OpenSubtitles ou do SubDL em Definições > Legendas.':
+      'Add your OpenSubtitles or SubDL key in Settings > Subtitles.',
+  'Por rever': 'To review',
+  'Por rever ({0})': 'To review ({0})',
+  'Por ver': 'Unwatched',
+  'Procurar todas': 'Search all',
+  'Que pasta?': 'Which folder?',
+  'Regra aplicada a "{0}".': 'Rule applied to "{0}".',
+  'Regras de pastas': 'Folder rules',
+  'Renomear': 'Rename',
+  'Renomear ({0})': 'Rename ({0})',
+  'Renomear {0} títulos?': 'Rename {0} titles?',
+  'Sai da lista "Por rever"': 'Leaves the "To review" list',
+  'Sem ligação ao TMDB.': 'No connection to TMDB.',
+  'Tipo ou adulto para todos os títulos da pasta':
+      'Type or adult for every title in the folder',
+  'Todos os vídeos já têm legenda na sua língua.':
+      'Every video already has a subtitle in your language.',
+  'Tudo é conteúdo adulto': 'Everything is adult content',
+  'Visto': 'Watched',
+  'Vistos': 'Watched',
+  'Vistos e por ver': 'Watched and unwatched',
+  'parou em {0}': 'stopped at {0}',
+  'tem: {0}': 'has: {0}',
+  '{0} legendas gravadas; {1} sem resultado.':
+      '{0} subtitles saved; {1} with no result.',
+  '{0} não foram renomeados (já existe um com esse nome ou o disco não deixa).':
+      '{0} were not renamed (one with that name already exists or the disk does not allow it).',
+  '{0} títulos repetidos. Pode libertar até {1}.':
+      '{0} repeated titles. You can free up to {1}.',
+  '{0} vídeos sem legenda na sua língua.':
+      '{0} videos without a subtitle in your language.',
 };

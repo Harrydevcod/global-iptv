@@ -15,6 +15,7 @@ import 'core/channel_library.dart';
 import 'core/content_language.dart';
 import 'core/downloads.dart';
 import 'core/local_library.dart';
+import 'core/local_thumbs.dart';
 import 'core/local_metadata.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
@@ -99,8 +100,15 @@ Future<void> main(List<String> args) async {
   unawaited(subtitleSettings.load());
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
   localLibrary.onCatalog = localMetadata.apply;
+  watchProgress.onRecord = localLibrary.recordWatch;
   unawaited(localLibrary.load());
-  unawaited(localMetadata.load().then((_) => localLibrary.refreshCatalog()));
+  localLibrary.startAutoScan();
+  unawaited(
+    Future.wait([
+      localMetadata.load(),
+      localThumbs.load(),
+    ]).then((_) => localLibrary.refreshCatalog()),
+  );
   // PC: janela de um canal aberta noutro monitor (a partir do multiview).
   final request = MiniWindow.isDesktopWindow
       ? readChannelWindowArgs(args)
@@ -262,6 +270,28 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     unawaited(startUp());
+    localLibrary.news.addListener(showLocalNews);
+  }
+
+  /// "Conteúdo novo em FILMES: 3 Filmes" depois de uma leitura em
+  /// segundo plano.
+  void showLocalNews() {
+    final n = localLibrary.news.value;
+    if (n == null || !mounted) return;
+    localLibrary.news.value = null;
+    final parts = [
+      for (final e in n.counts.entries) '${e.value} ${tr(e.key.label)}',
+    ].join(', ');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(tr('Conteúdo novo em {0}: {1}', [n.source, parts])),
+        action: SnackBarAction(
+          label: tr('Ver'),
+          onPressed: () => unawaited(openLocal()),
+        ),
+      ),
+    );
   }
 
   /// Perfil primeiro ("Quem está a ver?" se houver vários), depois o
@@ -279,6 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    localLibrary.news.removeListener(showLocalNews);
     homeScroll.dispose();
     continueFocus.dispose();
     super.dispose();

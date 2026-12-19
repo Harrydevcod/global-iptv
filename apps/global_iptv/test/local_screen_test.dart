@@ -182,6 +182,33 @@ void main() {
     expect(find.byKey(const Key('local-cat-adultos')), findsNothing);
   });
 
+  testWidgets('ferramentas: duplicados, arrumar nomes e legendas', (
+    tester,
+  ) async {
+    await pump(tester, (_, _) {});
+    Future<void> open(String item) async {
+      await tester.tap(find.byKey(const Key('local-ferramentas')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(item)));
+      await tester.pumpAndSettle();
+    }
+
+    await open('local-ferr-duplicados');
+    // Free Solo tem 1080p e 4K: fica o 4K, sugere apagar o 1080p.
+    expect(find.byKey(const Key('local-duplicados-resumo')), findsOneWidget);
+    expect(find.byKey(const Key('local-apagar-0-0')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await open('local-ferr-nomes');
+    expect(find.byKey(const Key('local-renomear')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await open('local-ferr-legendas');
+    expect(find.byKey(const Key('local-legendas-resumo')), findsOneWidget);
+  });
+
   testWidgets('sem fontes mostra como começar', (tester) async {
     final empty = LocalLibrary(directory: () async => tmp);
     await tester.runAsync(() async {

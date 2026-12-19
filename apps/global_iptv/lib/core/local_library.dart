@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'local_media.dart';
+import 'local_thumbs.dart';
 import 'm3u.dart';
+import 'profile_scope.dart';
 import 'video_probe.dart';
 
 export 'local_media.dart';
@@ -229,14 +231,72 @@ Future<void> _collectSubs(
   } catch (_) {}
 }
 
+/// Novidades de uma leitura em segundo plano.
+class LocalNews {
+  const LocalNews({
+    required this.source,
+    required this.counts,
+    required this.at,
+  });
+  final String source;
+  final Map<LocalCategory, int> counts;
+  final DateTime at;
+
+  int get total => counts.values.fold(0, (a, b) => a + b);
+}
+
+/// Até onde se viu um ficheiro do conteúdo local.
+class LocalWatch {
+  const LocalWatch({
+    required this.position,
+    required this.duration,
+    required this.at,
+    this.done = false,
+  });
+  final Duration position, duration;
+  final DateTime at;
+  final bool done;
+
+  double get fraction => duration.inMilliseconds <= 0
+      ? 0
+      : (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
+
+  Map<String, Object?> toJson() => {
+    'pos': position.inSeconds,
+    'dur': duration.inSeconds,
+    'at': at.millisecondsSinceEpoch,
+    if (done) 'done': true,
+  };
+
+  static LocalWatch? fromJson(Object? data) {
+    if (data is! Map) return null;
+    return LocalWatch(
+      position: Duration(seconds: data['pos'] is int ? data['pos'] as int : 0),
+      duration: Duration(seconds: data['dur'] is int ? data['dur'] as int : 0),
+      at: DateTime.fromMillisecondsSinceEpoch(
+        data['at'] is int ? data['at'] as int : 0,
+      ),
+      done: data['done'] == true,
+    );
+  }
+}
+
 /// Conteúdo local: fontes escolhidas pelo utilizador, índice guardado no
 /// aparelho (abre logo) e varrimento para apanhar o que mudou.
 class LocalLibrary extends ChangeNotifier {
   LocalLibrary({
     Future<Directory> Function()? directory,
     MethodChannel? channel,
+    LocalThumbs? thumbs,
   }) : _directory = directory ?? getApplicationSupportDirectory,
-       _channel = channel ?? const MethodChannel('global_iptv/storage');
+       _channel = channel ?? const MethodChannel('global_iptv/storage'),
+       thumbs = thumbs ?? localThumbs;
+
+  /// Miniaturas tiradas dos vídeos sem capa.
+  final LocalThumbs thumbs;
+
+  /// Tirar miniaturas sozinho (só na biblioteca da app; nos testes não).
+  bool autoThumbs = false;
 
   final Future<Directory> Function() _directory;
   final MethodChannel _channel;
@@ -246,6 +306,13 @@ class LocalLibrary extends ChangeNotifier {
 
   /// Correções feitas à mão (tipo, adulto) por título.
   final overrides = <String, TitleOverride>{};
+
+  /// Regras para pastas inteiras (caminho da pasta → tipo/adulto).
+  final folderRules = <String, TitleOverride>{};
+
+  /// Visto/a meio por ficheiro (chave com o perfil ativo).
+  final _watch = <String, LocalWatch>{};
+  Timer? _watchSave;
 
   final sources = <LocalSource>[];
   final _files = <String, List<LocalFile>>{};
@@ -292,6 +359,20 @@ class LocalLibrary extends ChangeNotifier {
               ];
             }
           }
+          final rules = data['folders'];
+          if (rules is Map) {
+            for (final e in rules.entries) {
+              final o = TitleOverride.fromJson(e.value);
+              if (o != null) folderRules[e.key as String] = o;
+            }
+          }
+          final watch = data['watch'];
+          if (watch is Map) {
+            for (final e in watch.entries) {
+              final w = LocalWatch.fromJson(e.value);
+              if (w != null) _watch[e.key as String] = w;
+            }
+          }
           final ov = data['overrides'];
           if (ov is Map) {
             for (final e in ov.entries) {
@@ -328,6 +409,10 @@ class LocalLibrary extends ChangeNotifier {
             for (final e in _files.entries)
               e.key: [for (final f in e.value) f.toJson()],
           },
+          'folders': {
+            for (final e in folderRules.entries) e.key: e.value.toJson(),
+          },
+          'watch': {for (final e in _watch.entries) e.key: e.value.toJson()},
           'overrides': {
             for (final e in overrides.entries) e.key: e.value.toJson(),
           },
@@ -371,8 +456,52 @@ class LocalLibrary extends ChangeNotifier {
     }
     sortCatalog(next);
     onCatalog?.call(next);
-    next.applyOverrides(overrides);
+    next.applyOverrides(overrides, folders: folderRules);
+    _applyThumbs(next);
     catalog = next;
+    notifyListeners();
+  }
+
+  void _applyThumbs(LocalCatalog c) {
+    for (final t in c.titles) {
+      final v = t.thumbSource;
+      t.thumb = v == null ? null : thumbs.pathOf(v.file);
+    }
+  }
+
+  /// Miniatura de um episódio/vídeo (não adultos), se já existir.
+  String? thumbOf(LocalTitle t, LocalVideo v) =>
+      t.adult || v.file.isAudio ? null : thumbs.pathOf(v.file);
+
+  /// Tira as miniaturas dos títulos que continuam sem capa (depois do TMDB).
+  Future<void> makeThumbs() async {
+    if (!autoThumbs) return;
+    await thumbs.load();
+    _applyThumbs(catalog);
+    final wanted = [
+      for (final t in catalog.titles)
+        if (t.cover == null) ?t.thumbSource?.file,
+    ];
+    if (wanted.isEmpty) return;
+    await thumbs.request(wanted, onEach: refreshThumbs);
+  }
+
+  /// Miniaturas dos episódios mostrados (ao abrir uma série/curso).
+  Future<void> makeEpisodeThumbs(
+    LocalTitle t,
+    Iterable<LocalVideo> videos,
+  ) async {
+    if (t.adult || !autoThumbs) return;
+    await thumbs.load();
+    await thumbs.request([
+      for (final v in videos)
+        if (!v.file.isAudio) v.file,
+    ], onEach: refreshThumbs);
+  }
+
+  /// Volta a ligar as miniaturas às capas sem reler o disco.
+  void refreshThumbs() {
+    _applyThumbs(catalog);
     notifyListeners();
   }
 
@@ -447,6 +576,18 @@ class LocalLibrary extends ChangeNotifier {
         );
         if (_cancel) break;
         if (!sources.any((x) => x.id == s.id)) continue;
+        final before = _files[s.id];
+        if (before != null && before.isNotEmpty) {
+          final known = {for (final f in before) f.path};
+          final fresh = [
+            for (final f in files)
+              if (!known.contains(f.path)) f,
+          ];
+          if (fresh.isNotEmpty) {
+            final summary = summarizeNew(s, fresh);
+            if (summary != null) news.value = summary;
+          }
+        }
         _files[s.id] = files;
         _scannedAt[s.id] = DateTime.now();
         _rebuild();
@@ -461,6 +602,169 @@ class LocalLibrary extends ChangeNotifier {
   }
 
   void cancelScan() => _cancel = true;
+
+  /// Novidades da última leitura ("3 filmes novos em FILMES"); a app
+  /// mostra e limpa.
+  final news = ValueNotifier<LocalNews?>(null);
+
+  LocalNews? summarizeNew(LocalSource s, List<LocalFile> fresh) {
+    final c = LocalCatalog();
+    addToCatalog(c, sourceId: s.id, root: s.path, kind: s.kind, files: fresh);
+    applyFolderOnly(c);
+    final counts = <LocalCategory, int>{};
+    for (final t in c.titles) {
+      if (t.adult) continue;
+      counts[t.category] = (counts[t.category] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    return LocalNews(source: s.name, counts: counts, at: DateTime.now());
+  }
+
+  void applyFolderOnly(LocalCatalog c) =>
+      c.applyOverrides(const {}, folders: folderRules);
+
+  Timer? _auto;
+
+  /// Lê os discos em segundo plano: agora (depois de [delay]) e a cada
+  /// [every]. Os ficheiros sem mudanças não voltam a ser abertos.
+  void startAutoScan({
+    Duration delay = const Duration(seconds: 20),
+    Duration every = const Duration(minutes: 30),
+  }) {
+    _auto?.cancel();
+    _auto = Timer(delay, () async {
+      await load();
+      if (hasSources) await rescan();
+      _auto = Timer.periodic(every, (_) async {
+        if (_scanning == null && hasSources) await rescan();
+      });
+    });
+  }
+
+  /// Junta ao índice uma legenda descarregada para [video].
+  Future<void> addSubtitle(String video, LocalSubtitle sub) async {
+    for (final list in _files.values) {
+      final i = list.indexWhere((f) => f.path == video);
+      if (i < 0) continue;
+      final f = list[i];
+      list[i] = f.copyWith(
+        subtitles: [...f.subtitles.where((x) => x.path != sub.path), sub],
+      );
+    }
+    await _save();
+    _rebuild();
+  }
+
+  /// Apaga um ficheiro do disco (com as legendas e capa com o mesmo nome)
+  /// e tira-o do índice. Devolve os bytes libertados.
+  Future<int> deleteVideo(String video) async {
+    var freed = 0;
+    final ctx = contextFor(video);
+    final base = ctx.basenameWithoutExtension(video).toLowerCase();
+    final file = File(video);
+    if (await file.exists()) {
+      freed += await file.length();
+      await file.delete();
+    }
+    try {
+      await for (final e in Directory(ctx.dirname(video)).list()) {
+        if (e is! File) continue;
+        final name = ctx.basename(e.path).toLowerCase();
+        if ((isSubtitleFile(e.path) || isImageFile(e.path)) &&
+            name.startsWith('$base.')) {
+          freed += await e.length();
+          await e.delete();
+        }
+      }
+    } catch (_) {}
+    for (final list in _files.values) {
+      list.removeWhere((f) => f.path == video);
+    }
+    _watch.remove(_watchKey(video));
+    await _save();
+    _rebuild();
+    return freed;
+  }
+
+  /// Propostas do assistente "Arrumar nomes" para os filmes indexados.
+  List<RenamePlan> renamePlans() {
+    final siblings = <String, List<String>>{};
+    final perFolder = <String, int>{};
+    for (final list in _files.values) {
+      for (final f in list) {
+        final ctx = contextFor(f.path);
+        final dir = ctx.dirname(f.path);
+        perFolder[dir] = (perFolder[dir] ?? 0) + 1;
+        final into = siblings[dir] ??= [];
+        into.add(f.path);
+        for (final sub in f.subtitles) {
+          if (ctx.dirname(sub.path) == dir) into.add(sub.path);
+        }
+        if (f.poster != null && ctx.dirname(f.poster!) == dir) {
+          into.add(f.poster!);
+        }
+      }
+    }
+    return planRenames(
+      catalog,
+      siblings: {
+        for (final e in siblings.entries) e.key: e.value.toSet().toList(),
+      },
+      videosPerFolder: perFolder,
+      roots: {for (final s in sources) s.path},
+    );
+  }
+
+  /// Renomeia pastas e ficheiros (assistente "Arrumar nomes") e volta a
+  /// ler as fontes afetadas. Devolve os erros (vazio = tudo bem).
+  Future<List<String>> applyRenames(List<RenameStep> steps) async {
+    final errors = <String>[];
+    // Ficheiros primeiro (o caminho da pasta ainda é o antigo).
+    for (final step in steps.where((s) => !s.isFolder)) {
+      try {
+        if (await File(step.to).exists()) {
+          errors.add(step.to);
+          continue;
+        }
+        await File(step.from).rename(step.to);
+      } catch (_) {
+        errors.add(step.from);
+      }
+    }
+    for (final step in steps.where((s) => s.isFolder)) {
+      try {
+        if (await Directory(step.to).exists()) {
+          errors.add(step.to);
+          continue;
+        }
+        await Directory(step.from).rename(step.to);
+      } catch (_) {
+        errors.add(step.from);
+      }
+    }
+    // O visto acompanha o ficheiro.
+    final moved = {
+      for (final step in steps)
+        if (!step.isFolder) step.from: step.to,
+    };
+    for (final step in steps.where((s) => s.isFolder)) {
+      for (final e in [...moved.entries]) {
+        final ctx = contextFor(e.value);
+        if (ctx.isWithin(step.from, e.value)) {
+          moved[e.key] = ctx.join(
+            step.to,
+            ctx.relative(e.value, from: step.from),
+          );
+        }
+      }
+    }
+    for (final e in moved.entries) {
+      final w = _watch.remove(_watchKey(e.key));
+      if (w != null) _watch[_watchKey(e.value)] = w;
+    }
+    await rescan();
+    return errors;
+  }
 
   /// Chamado a cada reconstrução (ex.: aplicar capas/géneros do TMDB).
   void Function(LocalCatalog catalog)? onCatalog;
@@ -480,11 +784,169 @@ class LocalLibrary extends ChangeNotifier {
     _rebuild();
   }
 
+  /// "Está certo": tira o título da fila "Por rever".
+  Future<void> markReviewed(String key) async {
+    final old = overrides[key];
+    overrides[key] = TitleOverride(
+      category: old?.category,
+      adult: old?.adult,
+      reviewed: true,
+    );
+    await _save();
+    _rebuild();
+  }
+
   /// Volta a deixar a app decidir.
   Future<void> clearOverride(String key) async {
     if (overrides.remove(key) == null) return;
     await _save();
     _rebuild();
+  }
+
+  /// Regra para uma pasta inteira (e subpastas). [rule] null apaga.
+  Future<void> setFolderRule(String folder, TitleOverride? rule) async {
+    if (rule == null || rule.isEmpty) {
+      folderRules.remove(folder);
+    } else {
+      final old = folderRules[folder];
+      folderRules[folder] = TitleOverride(
+        category: rule.category ?? old?.category,
+        adult: rule.adult ?? old?.adult,
+      );
+    }
+    await _save();
+    _rebuild();
+  }
+
+  /// Pastas acima de um ficheiro até à fonte (a mais funda primeiro).
+  List<String> foldersOf(String path) {
+    final ctx = contextFor(path);
+    final source = sources
+        .where((s) => s.path == path || ctx.isWithin(s.path, path))
+        .firstOrNull;
+    final out = <String>[];
+    var dir = ctx.dirname(path);
+    while (true) {
+      out.add(dir);
+      if (source == null || ctx.equals(dir, source.path)) break;
+      final up = ctx.dirname(dir);
+      if (up == dir) break;
+      dir = up;
+    }
+    return out;
+  }
+
+  // --- Visto / continuar a ver ---
+
+  String _watchKey(String path) => '${scopedKey('w')}|$path';
+
+  LocalWatch? watchOf(String path) => _watch[_watchKey(path)];
+
+  bool watched(String path) => watchOf(path)?.done ?? false;
+
+  /// Chamado pelo leitor (via watchProgress) a cada registo.
+  void recordWatch(PlaylistEntry entry, Duration position, Duration duration) {
+    if (entry.url.scheme != 'file') return;
+    final path = entry.url.toFilePath(windows: Platform.isWindows);
+    if (duration <= Duration.zero) return;
+    final done = position.inMilliseconds >= duration.inMilliseconds * 0.92;
+    final old = watchOf(path);
+    if (position < const Duration(seconds: 20) && !(old?.done ?? false)) {
+      return;
+    }
+    _watch[_watchKey(path)] = LocalWatch(
+      position: done ? Duration.zero : position,
+      duration: duration,
+      at: DateTime.now(),
+      done: done || (old?.done ?? false) && position < duration ~/ 20,
+    );
+    _scheduleWatchSave();
+    notifyListeners();
+  }
+
+  /// Marca (ou desmarca) vídeos como vistos.
+  Future<void> setWatched(Iterable<String> paths, bool done) async {
+    for (final p in paths) {
+      if (done) {
+        _watch[_watchKey(p)] = LocalWatch(
+          position: Duration.zero,
+          duration: watchOf(p)?.duration ?? Duration.zero,
+          at: DateTime.now(),
+          done: true,
+        );
+      } else {
+        _watch.remove(_watchKey(p));
+      }
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  void _scheduleWatchSave() {
+    _watchSave?.cancel();
+    _watchSave = Timer(const Duration(seconds: 3), () => unawaited(_save()));
+  }
+
+  /// 0–1: filme = ponto onde parou (1 se visto); série/curso = parte vista.
+  double progressOf(LocalTitle t) {
+    if (t is LocalShow) {
+      if (t.episodes.isEmpty) return 0;
+      final seen = t.episodes.where((e) => watched(e.video.path)).length;
+      return seen / t.episodes.length;
+    }
+    var best = 0.0;
+    for (final v in t.videos) {
+      final w = watchOf(v.path);
+      if (w == null) continue;
+      final f = w.done ? 1.0 : w.fraction;
+      if (f > best) best = f;
+    }
+    return best;
+  }
+
+  DateTime? lastWatched(LocalTitle t) {
+    DateTime? last;
+    for (final v in t.videos) {
+      final at = watchOf(v.path)?.at;
+      if (at != null && (last == null || at.isAfter(last))) last = at;
+    }
+    return last;
+  }
+
+  /// Próximo a ver numa série/curso/livro: o que ficou a meio, senão o
+  /// primeiro por ver depois do último visto.
+  LocalEpisode? nextUp(LocalShow show) {
+    final all = show.ordered;
+    LocalEpisode? latest;
+    DateTime? latestAt;
+    for (final e in all) {
+      final w = watchOf(e.video.path);
+      if (w != null && (latestAt == null || w.at.isAfter(latestAt))) {
+        latest = e;
+        latestAt = w.at;
+      }
+    }
+    if (latest == null) return null;
+    if (!watched(latest.video.path)) return latest;
+    final i = all.indexOf(latest);
+    for (final e in all.skip(i + 1)) {
+      if (!watched(e.video.path)) return e;
+    }
+    return null;
+  }
+
+  /// "Continuar a ver": títulos começados e não acabados, mais recentes
+  /// primeiro.
+  List<LocalTitle> continueWatching(Iterable<LocalTitle> titles) {
+    final out = <(LocalTitle, DateTime)>[];
+    for (final t in titles) {
+      final at = lastWatched(t);
+      if (at == null) continue;
+      if (t is LocalShow ? nextUp(t) == null : progressOf(t) >= 1) continue;
+      out.add((t, at));
+    }
+    out.sort((a, b) => b.$2.compareTo(a.$2));
+    return [for (final o in out) o.$1];
   }
 
   /// Reconstrói o catálogo sem varrer (depois de chegarem capas).
@@ -613,4 +1075,4 @@ PlaylistEntry localEntry(String title, String path) => PlaylistEntry(
 );
 
 /// Global da app (carregado em main).
-final localLibrary = LocalLibrary();
+final localLibrary = LocalLibrary()..autoThumbs = true;

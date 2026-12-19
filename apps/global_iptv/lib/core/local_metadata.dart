@@ -124,7 +124,11 @@ class LocalMetadata {
     for (final t in catalog.titles) {
       if (!eligible(t)) continue;
       final info = _cache[_cacheKey(t)];
-      if (info == null || !info.found) continue;
+      if (info == null) continue;
+      if (!info.found) {
+        t.tmdbMissing = true;
+        continue;
+      }
       applyInfo(t, info);
     }
   }
@@ -188,6 +192,72 @@ class LocalMetadata {
     return found;
   }
 
+  /// Resultados para o utilizador escolher (filmes e séries).
+  Future<List<(TmdbInfo, String, bool)>> candidates(
+    String query, {
+    int? year,
+  }) async {
+    final key = _apiKey();
+    if (key.isEmpty || query.trim().isEmpty) return const [];
+    final http = _http ?? trailerFinder.http;
+    final body = jsonDecode(
+      await http(
+        Uri.https('api.themoviedb.org', '/3/search/multi', {
+          'api_key': key,
+          'query': query.trim(),
+          'language': _language(),
+          'include_adult': 'false',
+        }),
+      ),
+    );
+    final results = body is Map ? body['results'] as List? : null;
+    final out = <(TmdbInfo, String, bool)>[];
+    for (final r in results ?? const []) {
+      if (r is! Map) continue;
+      final type = r['media_type'];
+      if (type != 'movie' && type != 'tv') continue;
+      final tv = type == 'tv';
+      out.add((_infoOf(r, tv: tv), '${r[tv ? 'name' : 'title'] ?? ''}', tv));
+    }
+    // O ano do nome primeiro (ordem estável: o resto como o TMDB deu).
+    bool far((TmdbInfo, String, bool) c) =>
+        year != null && c.$1.year != null && (c.$1.year! - year).abs() > 1;
+    final near = [
+      for (final c in out)
+        if (!far(c)) c,
+    ];
+    out
+      ..removeWhere((c) => !far(c))
+      ..insertAll(0, near);
+    return out.take(8).toList();
+  }
+
+  /// Guarda a escolha do utilizador para este título (vale mais do que a
+  /// procura automática).
+  Future<void> choose(LocalTitle t, TmdbInfo info) async {
+    await load();
+    _cache[_cacheKey(t)] = info;
+    await _save();
+  }
+
+  static TmdbInfo _infoOf(Map r, {required bool tv}) {
+    final date = '${r[tv ? 'first_air_date' : 'release_date'] ?? ''}';
+    return TmdbInfo(
+      id: r['id'] as int?,
+      poster: r['poster_path'] as String?,
+      backdrop: r['backdrop_path'] as String?,
+      overview: '${r['overview'] ?? ''}'.trim().isEmpty
+          ? null
+          : '${r['overview']}'.trim(),
+      rating: (r['vote_average'] as num?)?.toDouble(),
+      year: date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
+      genres: [
+        for (final g in (r['genre_ids'] as List? ?? const []))
+          if (g is int) g,
+      ],
+    );
+  }
+
   Future<TmdbInfo?> _search(LocalTitle t, String key) async {
     final http = _http ?? trailerFinder.http;
     final tv = t.isShow;
@@ -215,22 +285,7 @@ class LocalMetadata {
       if (results == null || results.isEmpty || results.first is! Map) {
         return const TmdbInfo();
       }
-      final r = results.first as Map;
-      final date = '${r[tv ? 'first_air_date' : 'release_date'] ?? ''}';
-      return TmdbInfo(
-        id: r['id'] as int?,
-        poster: r['poster_path'] as String?,
-        backdrop: r['backdrop_path'] as String?,
-        overview: '${r['overview'] ?? ''}'.trim().isEmpty
-            ? null
-            : '${r['overview']}'.trim(),
-        rating: (r['vote_average'] as num?)?.toDouble(),
-        year: date.length >= 4 ? int.tryParse(date.substring(0, 4)) : null,
-        genres: [
-          for (final g in (r['genre_ids'] as List? ?? const []))
-            if (g is int) g,
-        ],
-      );
+      return _infoOf(results.first as Map, tv: tv);
     } catch (_) {
       return null;
     }

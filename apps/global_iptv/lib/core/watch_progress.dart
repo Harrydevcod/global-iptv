@@ -49,6 +49,10 @@ class WatchProgress {
   static const minResume = Duration(seconds: 30);
   static const finishedAt = 0.95;
 
+  /// Avisado a cada registo (o conteúdo local guarda "visto" por ficheiro).
+  void Function(PlaylistEntry entry, Duration position, Duration duration)?
+  onRecord;
+
   final _items = <String, WatchEntry>{};
   Future<void>? _loading;
 
@@ -123,6 +127,7 @@ class WatchProgress {
     DateTime? now,
   }) async {
     if (isPrivateUrl(entry.url)) return;
+    onRecord?.call(entry, position, duration);
     await load();
     final key = vodKey(entry);
     if (duration > Duration.zero &&

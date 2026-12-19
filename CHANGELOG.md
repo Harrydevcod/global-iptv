@@ -9,6 +9,32 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.21.0 — 2026-12-19
+
+- **Continuar a ver no conteúdo local:** a app lembra onde parou em cada
+  filme, episódio e aula; fila "Continuar a ver" no topo, barra de
+  progresso nas capas, ✓ nos vistos, botão "Continuar" na série/curso e
+  filtro Vistos / A meio / Por ver. Marcar como visto à mão (toque longo).
+- **Por rever:** fila e filtro com os títulos que a app não conseguiu
+  identificar bem; "Está certo" tira-os da lista.
+- **Escolher no TMDB:** lista de resultados (com capa e ano) para escolher
+  o título certo quando o automático errou.
+- **Corrigir a pasta inteira:** tipo (filme, série, documentário, curso…)
+  ou adulto para todos os títulos de uma pasta, incluindo os que entrarem
+  depois. As regras ficam em "Regras de pastas".
+- **Leitura em segundo plano:** os discos são lidos sozinhos a cada 30 min
+  e a app avisa só do que é novo ("Conteúdo novo em FILMES: 3 filmes").
+- **Ferramentas** (botão na barra do conteúdo local):
+  - **Duplicados e espaço:** filmes e episódios repetidos, com a melhor
+    versão a ficar e o espaço que se liberta; apagar pede confirmação.
+  - **Arrumar nomes:** propõe "Título (Ano)/Título (Ano).mkv" (legendas e
+    capas acompanham) e só muda o que confirmar.
+  - **Legendas em falta:** lista os vídeos sem legenda na sua língua e
+    procura no OpenSubtitles/SubDL, um a um ou todos de uma vez.
+- **Miniaturas tiradas do próprio vídeo** quando não há capa nem TMDB (com
+  o nome por cima), e nos episódios. Ficam guardadas no aparelho; nunca
+  para conteúdo adulto.
+
 ## 0.20.1 — 2026-12-19
 
 - **Vídeos locais que recomeçavam ou paravam:** avisos do leitor que não

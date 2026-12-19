@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/downloads.dart' show formatBytes;
+import 'local_tools.dart';
 import '../core/local_library.dart';
 import '../core/local_metadata.dart';
 import '../core/m3u.dart';
@@ -60,7 +61,8 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   String query = '';
   YearRange? years;
   String? genre, collection;
-  String quality = '', subs = '', sort = 'az';
+  String quality = '', subs = '', sort = 'az', state = '';
+  bool reviewOnly = false;
   bool listView = false;
   final search = TextEditingController();
 
@@ -80,8 +82,15 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
 
   /// Capas, géneros e sinopses do TMDB (só com a chave do utilizador).
   Future<void> fetchCovers() async {
-    if (widget.library != null || !localMetadata.hasKey) return;
-    await localMetadata.fetchMissing(lib.catalog, onFound: lib.refreshCatalog);
+    if (widget.library != null) return;
+    if (localMetadata.hasKey) {
+      await localMetadata.fetchMissing(
+        lib.catalog,
+        onFound: lib.refreshCatalog,
+      );
+    }
+    // O que ficou sem capa nem TMDB: imagem tirada do próprio vídeo.
+    await lib.makeThumbs();
   }
 
   /// Ao voltar das definições do Android (acesso) ou com um disco novo.
@@ -505,6 +514,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     MaterialPageRoute<void>(
       builder: (_) => LocalShowScreen(
         show: show,
+        library: lib,
         onPlay: (context, entries, index) =>
             play(context, entries, index, private: show.adult),
       ),
@@ -524,6 +534,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   Future<void> titleOptions(LocalTitle t) async {
     final override = lib.overrides[t.key];
     final q = t.quality;
+    final watchedAll = lib.progressOf(t) >= 1;
     final action = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -554,6 +565,37 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
             leading: const Icon(Icons.play_arrow),
             title: Text(tr('Ver')),
             onTap: () => Navigator.pop(context, 'ver'),
+          ),
+          ListTile(
+            key: const Key('local-titulo-visto'),
+            leading: Icon(watchedAll ? Icons.remove_done : Icons.done_all),
+            title: Text(
+              watchedAll ? tr('Marcar como por ver') : tr('Marcar como visto'),
+            ),
+            onTap: () => Navigator.pop(context, 'visto'),
+          ),
+          if (t.needsReview)
+            ListTile(
+              key: const Key('local-titulo-certo'),
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(tr('Está certo')),
+              subtitle: Text(tr('Sai da lista "Por rever"')),
+              onTap: () => Navigator.pop(context, 'certo'),
+            ),
+          if (localMetadata.hasKey && LocalMetadata.eligible(t))
+            ListTile(
+              key: const Key('local-titulo-tmdb'),
+              leading: const Icon(Icons.image_search),
+              title: Text(tr('Escolher no TMDB…')),
+              subtitle: Text(tr('Capa, ano e sinopse certos')),
+              onTap: () => Navigator.pop(context, 'tmdb'),
+            ),
+          ListTile(
+            key: const Key('local-titulo-pasta'),
+            leading: const Icon(Icons.drive_file_move_outline),
+            title: Text(tr('Corrigir a pasta inteira…')),
+            subtitle: Text(tr('Tipo ou adulto para todos os títulos da pasta')),
+            onTap: () => Navigator.pop(context, 'pasta'),
           ),
           const Divider(),
           Padding(
@@ -598,6 +640,14 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     if (action == null || !mounted) return;
     if (action == 'ver') {
       openTitle(t);
+    } else if (action == 'visto') {
+      await lib.setWatched(t.videos.map((v) => v.path), !watchedAll);
+    } else if (action == 'certo') {
+      await lib.markReviewed(t.key);
+    } else if (action == 'tmdb') {
+      await chooseTmdb(t);
+    } else if (action == 'pasta') {
+      await folderRule(t);
     } else if (action == 'adulto') {
       await lib.setOverride(t.key, adult: !t.adult);
     } else if (action == 'repor') {
@@ -609,6 +659,119 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       );
     }
   }
+
+  /// Procura no TMDB e deixa escolher a capa certa (filme ou série).
+  Future<void> chooseTmdb(LocalTitle t) async {
+    final picked = await showDialog<TmdbInfo>(
+      context: context,
+      builder: (_) => TmdbPicker(title: t),
+    );
+    if (picked == null || !mounted) return;
+    await localMetadata.choose(t, picked);
+    await lib.markReviewed(t.key);
+  }
+
+  /// Regra para uma pasta inteira: escolhe a pasta e depois o que fazer.
+  Future<void> folderRule(LocalTitle t) async {
+    if (t.videos.isEmpty) return;
+    final folders = lib.foldersOf(t.videos.first.path);
+    final folder = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(tr('Que pasta?')),
+        children: [
+          for (final (i, f) in folders.indexed)
+            ListTile(
+              key: ValueKey('local-pasta-regra-$i'),
+              autofocus: i == 0,
+              leading: const Icon(Icons.folder),
+              title: Text(contextFor(f).basename(f)),
+              subtitle: Text(f),
+              onTap: () => Navigator.pop(context, f),
+            ),
+        ],
+      ),
+    );
+    if (folder == null || !mounted) return;
+    final current = lib.folderRules[folder];
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(contextFor(folder).basename(folder)),
+        children: [
+          for (final c in LocalCategory.values)
+            ListTile(
+              key: ValueKey('local-regra-tipo-${c.name}'),
+              autofocus: c == LocalCategory.film,
+              leading: Icon(categoryIcon(c)),
+              title: Text(
+                c == LocalCategory.film || c == LocalCategory.series
+                    ? tr('Filmes e séries normais')
+                    : tr(c.label),
+              ),
+              selected: current?.category == c,
+              onTap: () => Navigator.pop(context, 'cat:${c.name}'),
+            ),
+          const Divider(),
+          ListTile(
+            key: const Key('local-regra-adulto'),
+            leading: const Icon(Icons.lock_outline),
+            title: Text(tr('Tudo é conteúdo adulto')),
+            selected: current?.adult == true,
+            onTap: () => Navigator.pop(context, 'adulto'),
+          ),
+          ListTile(
+            key: const Key('local-regra-nao-adulto'),
+            leading: const Icon(Icons.lock_open),
+            title: Text(tr('Nada é conteúdo adulto')),
+            selected: current?.adult == false,
+            onTap: () => Navigator.pop(context, 'nao-adulto'),
+          ),
+          if (current != null)
+            ListTile(
+              key: const Key('local-regra-apagar'),
+              leading: const Icon(Icons.delete_outline),
+              title: Text(tr('Apagar a regra desta pasta')),
+              onTap: () => Navigator.pop(context, 'apagar'),
+            ),
+        ],
+      ),
+    );
+    if (action == null) return;
+    await lib.setFolderRule(folder, switch (action) {
+      'adulto' => const TitleOverride(adult: true),
+      'nao-adulto' => const TitleOverride(adult: false),
+      'apagar' => null,
+      _ => TitleOverride(category: LocalCategory.byName(action.substring(4))),
+    });
+    if (action == 'apagar') return;
+    showMessage(
+      tr('Regra aplicada a "{0}".', [contextFor(folder).basename(folder)]),
+    );
+  }
+
+  Widget folderRuleTile(String folder, TitleOverride rule) => ListTile(
+    key: ValueKey('local-regra-${folder.hashCode}'),
+    leading: const Icon(Icons.rule_folder_outlined),
+    title: Text(contextFor(folder).basename(folder)),
+    subtitle: Text(
+      _join([
+        if (rule.category != null)
+          rule.category == LocalCategory.film ||
+                  rule.category == LocalCategory.series
+              ? tr('Filmes e séries normais')
+              : tr(rule.category!.label),
+        if (rule.adult == true) tr('Tudo é conteúdo adulto'),
+        if (rule.adult == false) tr('Nada é conteúdo adulto'),
+        folder,
+      ]),
+    ),
+    trailing: IconButton(
+      tooltip: tr('Apagar a regra desta pasta'),
+      onPressed: () => unawaited(lib.setFolderRule(folder, null)),
+      icon: const Icon(Icons.delete_outline),
+    ),
+  );
 
   // --- Filtros ---
 
@@ -647,7 +810,9 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       genre != null ||
       collection != null ||
       quality.isNotEmpty ||
-      subs.isNotEmpty;
+      subs.isNotEmpty ||
+      state.isNotEmpty ||
+      reviewOnly;
 
   void clearFilters() => setState(() {
     category = null;
@@ -659,6 +824,8 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
     collection = null;
     quality = '';
     subs = '';
+    state = '';
+    reviewOnly = false;
   });
 
   static const _kidsGenres = {'Infantil', 'Animação', 'Família'};
@@ -687,7 +854,9 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
             (genre == null || t.genres.contains(genre)) &&
             (collection == null || t.collections.contains(collection)) &&
             matchesQuality(t) &&
-            matchesSubs(t))
+            matchesSubs(t) &&
+            matchesState(t) &&
+            (!reviewOnly || t.needsReview))
           t,
     ];
     switch (sort) {
@@ -707,6 +876,17 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
         list.sort((a, b) => naturalCompare(a.title, b.title));
     }
     return list;
+  }
+
+  bool matchesState(LocalTitle t) {
+    if (state.isEmpty) return true;
+    final p = lib.progressOf(t);
+    return switch (state) {
+      'porver' => p == 0,
+      'ameio' => p > 0 && p < 1,
+      'vistos' => p >= 1,
+      _ => true,
+    };
   }
 
   bool matchesQuality(LocalTitle t) {
@@ -795,6 +975,21 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                       setState(() => category = on ? cat : null),
                 ),
               ),
+          if (base.any((t) => t.needsReview))
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                key: const Key('local-cat-rever'),
+                avatar: const Icon(Icons.rule, size: 18),
+                label: Text(
+                  tr('Por rever ({0})', [
+                    base.where((t) => t.needsReview).length,
+                  ]),
+                ),
+                selected: reviewOnly,
+                onSelected: (on) => setState(() => reviewOnly = on),
+              ),
+            ),
           if (!kidsProfileActive && adultCount > 0)
             ChoiceChip(
               key: const Key('local-cat-adultos'),
@@ -825,116 +1020,130 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
         spacing: 8,
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: phone ? double.infinity : 260,
-            child: TextField(
-              key: const Key('local-pesquisa'),
-              controller: search,
-              onChanged: (v) => setState(() => query = v),
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const Icon(Icons.search),
-                hintText: tr('Procurar no conteúdo local'),
-                border: const OutlineInputBorder(),
-                suffixIcon: query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() {
-                          query = '';
-                          search.clear();
-                        }),
-                      ),
+        children:
+            [
+              SizedBox(
+                width: phone ? double.infinity : 260,
+                child: TextField(
+                  key: const Key('local-pesquisa'),
+                  controller: search,
+                  onChanged: (v) => setState(() => query = v),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: tr('Procurar no conteúdo local'),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() {
+                              query = '';
+                              search.clear();
+                            }),
+                          ),
+                  ),
+                ),
               ),
-            ),
-          ),
-          YearFilterButton(
-            value: years,
-            onChanged: (r) => setState(() => years = r),
-          ),
-          if (genres.isNotEmpty)
-            menuButton(
-              'local-filtro-genero',
-              Icons.theater_comedy_outlined,
-              tr('Género'),
-              genre ?? '',
-              [
-                ('', tr('Todos os géneros')),
-                for (final g in genres) (g, tr(g)),
-              ],
-              (v) => setState(() => genre = v.isEmpty ? null : v),
-            ),
-          menuButton(
-            'local-filtro-qualidade',
-            Icons.high_quality_outlined,
-            tr('Qualidade'),
-            quality,
-            [
-              ('', tr('Todas as qualidades')),
-              ('uhd', '4K'),
-              ('fullHd', '1080p'),
-              ('hd', '720p'),
-              ('sd', 'SD'),
-              ('hdr', 'HDR / Dolby Vision'),
-              ('desconhecida', tr('Desconhecida')),
+              YearFilterButton(
+                value: years,
+                onChanged: (r) => setState(() => years = r),
+              ),
+              if (genres.isNotEmpty)
+                menuButton(
+                  'local-filtro-genero',
+                  Icons.theater_comedy_outlined,
+                  tr('Género'),
+                  genre ?? '',
+                  [
+                    ('', tr('Todos os géneros')),
+                    for (final g in genres) (g, tr(g)),
+                  ],
+                  (v) => setState(() => genre = v.isEmpty ? null : v),
+                ),
+              menuButton(
+                'local-filtro-qualidade',
+                Icons.high_quality_outlined,
+                tr('Qualidade'),
+                quality,
+                [
+                  ('', tr('Todas as qualidades')),
+                  ('uhd', '4K'),
+                  ('fullHd', '1080p'),
+                  ('hd', '720p'),
+                  ('sd', 'SD'),
+                  ('hdr', 'HDR / Dolby Vision'),
+                  ('desconhecida', tr('Desconhecida')),
+                ],
+                (v) => setState(() => quality = v),
+              ),
+              if (collections.isNotEmpty)
+                menuButton(
+                  'local-filtro-pasta',
+                  Icons.folder_outlined,
+                  tr('Coleção'),
+                  collection ?? '',
+                  [
+                    ('', tr('Todas as pastas')),
+                    for (final c in collections) (c, c),
+                  ],
+                  (v) => setState(() => collection = v.isEmpty ? null : v),
+                ),
+              menuButton(
+                'local-filtro-legendas',
+                Icons.subtitles_outlined,
+                tr('Legendas'),
+                subs,
+                [
+                  ('', tr('Com ou sem legendas')),
+                  ('com', tr('Com legendas')),
+                  ('pt', tr('Legendas em português')),
+                  ('en', tr('Legendas em inglês')),
+                  ('sem', tr('Sem legendas')),
+                ],
+                (v) => setState(() => subs = v),
+              ),
+              menuButton(
+                'local-filtro-estado',
+                Icons.visibility_outlined,
+                tr('Visto'),
+                state,
+                [
+                  ('', tr('Vistos e por ver')),
+                  ('porver', tr('Por ver')),
+                  ('ameio', tr('A meio')),
+                  ('vistos', tr('Vistos')),
+                ],
+                (v) => setState(() => state = v),
+              ),
+              menuButton(
+                'local-ordenar',
+                Icons.sort,
+                tr('Ordenar'),
+                sort == 'az' ? '' : sort,
+                [
+                  ('', tr('Título (A–Z)')),
+                  ('ano', tr('Ano (mais recentes)')),
+                  ('recentes', tr('Adicionados recentemente')),
+                  ('qualidade', tr('Melhor qualidade')),
+                  ('tamanho', tr('Maiores ficheiros')),
+                ],
+                (v) => setState(() => sort = v.isEmpty ? 'az' : v),
+              ),
+              IconButton(
+                key: const Key('local-vista'),
+                tooltip: listView ? tr('Mosaico') : tr('Lista'),
+                onPressed: () => setState(() => listView = !listView),
+                icon: Icon(listView ? Icons.grid_view : Icons.view_list),
+              ),
+              if (filtering)
+                TextButton.icon(
+                  key: const Key('local-limpar-filtros'),
+                  onPressed: clearFilters,
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: Text(tr('Limpar filtros')),
+                ),
             ],
-            (v) => setState(() => quality = v),
-          ),
-          if (collections.isNotEmpty)
-            menuButton(
-              'local-filtro-pasta',
-              Icons.folder_outlined,
-              tr('Coleção'),
-              collection ?? '',
-              [
-                ('', tr('Todas as pastas')),
-                for (final c in collections) (c, c),
-              ],
-              (v) => setState(() => collection = v.isEmpty ? null : v),
-            ),
-          menuButton(
-            'local-filtro-legendas',
-            Icons.subtitles_outlined,
-            tr('Legendas'),
-            subs,
-            [
-              ('', tr('Com ou sem legendas')),
-              ('com', tr('Com legendas')),
-              ('pt', tr('Legendas em português')),
-              ('en', tr('Legendas em inglês')),
-              ('sem', tr('Sem legendas')),
-            ],
-            (v) => setState(() => subs = v),
-          ),
-          menuButton(
-            'local-ordenar',
-            Icons.sort,
-            tr('Ordenar'),
-            sort == 'az' ? '' : sort,
-            [
-              ('', tr('Título (A–Z)')),
-              ('ano', tr('Ano (mais recentes)')),
-              ('recentes', tr('Adicionados recentemente')),
-              ('qualidade', tr('Melhor qualidade')),
-              ('tamanho', tr('Maiores ficheiros')),
-            ],
-            (v) => setState(() => sort = v.isEmpty ? 'az' : v),
-          ),
-          IconButton(
-            key: const Key('local-vista'),
-            tooltip: listView ? tr('Mosaico') : tr('Lista'),
-            onPressed: () => setState(() => listView = !listView),
-            icon: Icon(listView ? Icons.grid_view : Icons.view_list),
-          ),
-          if (filtering)
-            TextButton.icon(
-              key: const Key('local-limpar-filtros'),
-              onPressed: clearFilters,
-              icon: const Icon(Icons.filter_alt_off_outlined),
-              label: Text(tr('Limpar filtros')),
-            ),
-        ],
       ),
     );
   }
@@ -945,6 +1154,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
       LocalPosterCard(
         key: ValueKey('local-titulo-${t.key}'),
         title: t,
+        progress: lib.progressOf(t),
         width: width,
         autofocus: autofocus,
         onTap: () => openTitle(t),
@@ -978,6 +1188,10 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
   /// coleções (pastas) com mais títulos.
   List<Widget> browse(List<LocalTitle> base) {
     final rows = <Widget>[];
+    final going = lib.continueWatching(base);
+    if (going.isNotEmpty) {
+      rows.add(posterRow(tr('Continuar a ver'), going, id: 'continuar'));
+    }
     if (base.length > 8) {
       final recent = [...base]..sort((a, b) => b.added.compareTo(a.added));
       rows.add(
@@ -1000,6 +1214,20 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
           items,
           id: cat.name,
           onAll: () => setState(() => category = cat),
+        ),
+      );
+    }
+    final review = [
+      for (final t in base)
+        if (t.needsReview) t,
+    ];
+    if (review.isNotEmpty) {
+      rows.add(
+        posterRow(
+          tr('Por rever'),
+          review,
+          id: 'rever',
+          onAll: () => setState(() => reviewOnly = true),
         ),
       );
     }
@@ -1081,6 +1309,50 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                     : null,
                 icon: const Icon(Icons.refresh),
               ),
+            if (lib.hasSources)
+              PopupMenuButton<int>(
+                key: const Key('local-ferramentas'),
+                tooltip: tr('Ferramentas'),
+                icon: const Icon(Icons.handyman_outlined),
+                onSelected: (i) {
+                  final Widget page = switch (i) {
+                    0 => LocalDuplicatesScreen(library: lib),
+                    1 => LocalRenameScreen(library: lib),
+                    _ => LocalSubtitlesScreen(library: lib),
+                  };
+                  unawaited(
+                    Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => page)),
+                  );
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    key: const Key('local-ferr-duplicados'),
+                    value: 0,
+                    child: ListTile(
+                      leading: const Icon(Icons.copy_all_outlined),
+                      title: Text(tr('Duplicados e espaço')),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    key: const Key('local-ferr-nomes'),
+                    value: 1,
+                    child: ListTile(
+                      leading: const Icon(Icons.drive_file_rename_outline),
+                      title: Text(tr('Arrumar nomes')),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    key: const Key('local-ferr-legendas'),
+                    value: 2,
+                    child: ListTile(
+                      leading: const Icon(Icons.subtitles_outlined),
+                      title: Text(tr('Legendas em falta')),
+                    ),
+                  ),
+                ],
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: FilledButton.icon(
@@ -1131,6 +1403,15 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               for (final s in lib.sources) sourceTile(s),
+              if (lib.folderRules.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  tr('Regras de pastas'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                for (final e in lib.folderRules.entries)
+                  folderRuleTile(e.key, e.value),
+              ],
             ],
           ],
         ),
@@ -1222,11 +1503,56 @@ class LocalCover extends StatelessWidget {
         errorBuilder: (_, _, _) => generated(),
       );
     }
-    return Image.file(
+    final image = Image.file(
       File(cover),
       fit: BoxFit.cover,
       cacheWidth: 360,
       errorBuilder: (_, _, _) => generated(),
+    );
+    if (cover != title.thumb) return image;
+    // Imagem tirada do vídeo: não traz o nome, por isso vai escrito por cima.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        image,
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.45, 1],
+              colors: [Colors.transparent, Color(0xe6000000)],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 8,
+          right: 8,
+          bottom: 8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              if (title.year != null)
+                Text(
+                  '${title.year}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1269,10 +1595,14 @@ class LocalPosterCard extends StatefulWidget {
     required this.onMenu,
     this.width = 150,
     this.autofocus = false,
+    this.progress = 0,
   });
   final LocalTitle title;
   final VoidCallback onTap, onMenu;
   final double width;
+
+  /// 0–1 visto (barra por baixo da capa; 1 = visto, mostra ✓).
+  final double progress;
   final bool autofocus;
 
   @override
@@ -1358,6 +1688,27 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                                 child: QualityTag(
                                   '18+',
                                   color: Color(0xddc62828),
+                                ),
+                              ),
+                            if (widget.progress > 0 && widget.progress < 1)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: LinearProgressIndicator(
+                                  value: widget.progress,
+                                  minHeight: 4,
+                                  color: tvAccent,
+                                  backgroundColor: const Color(0x66000000),
+                                ),
+                              ),
+                            if (widget.progress >= 1)
+                              const Positioned(
+                                bottom: 6,
+                                right: 6,
+                                child: QualityTag(
+                                  '✓',
+                                  color: Color(0xdd2e7d32),
                                 ),
                               ),
                             if (t.rating != null && t.rating! > 0)
@@ -1448,19 +1799,224 @@ class LocalTitleTile extends StatelessWidget {
   }
 }
 
+/// Resultados do TMDB com capa para o utilizador escolher o certo.
+class TmdbPicker extends StatefulWidget {
+  const TmdbPicker({super.key, required this.title, this.metadata});
+  final LocalTitle title;
+  final LocalMetadata? metadata;
+
+  @override
+  State<TmdbPicker> createState() => _TmdbPickerState();
+}
+
+class _TmdbPickerState extends State<TmdbPicker> {
+  late final query = TextEditingController(text: widget.title.title);
+  List<(TmdbInfo, String, bool)> results = const [];
+  bool loading = false, error = false;
+
+  LocalMetadata get meta => widget.metadata ?? localMetadata;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(search());
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  Future<void> search() async {
+    setState(() {
+      loading = true;
+      error = false;
+    });
+    try {
+      final found = await meta.candidates(query.text, year: widget.title.year);
+      if (!mounted) return;
+      setState(() {
+        results = found;
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        error = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return AlertDialog(
+      title: Text(tr('Escolher no TMDB')),
+      content: SizedBox(
+        width: size.width.clamp(280, 640).toDouble(),
+        height: size.height * 0.65,
+        child: Column(
+          children: [
+            TextField(
+              key: const Key('local-tmdb-pesquisa'),
+              controller: query,
+              onSubmitted: (_) => unawaited(search()),
+              decoration: InputDecoration(
+                isDense: true,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () => unawaited(search()),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : error
+                  ? Center(child: Text(tr('Sem ligação ao TMDB.')))
+                  : results.isEmpty
+                  ? Center(child: Text(tr('Nada encontrado.')))
+                  : ListView(
+                      children: [
+                        for (final (i, r) in results.indexed)
+                          ListTile(
+                            key: ValueKey('local-tmdb-$i'),
+                            autofocus: i == 0,
+                            leading: SizedBox(
+                              width: 40,
+                              height: 60,
+                              child: r.$1.poster == null
+                                  ? const Icon(Icons.movie_outlined)
+                                  : Image.network(
+                                      LocalMetadata.imageUrl(
+                                        r.$1.poster!,
+                                        size: 'w92',
+                                      ),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const Icon(Icons.movie_outlined),
+                                    ),
+                            ),
+                            title: Text(r.$2),
+                            subtitle: Text(
+                              _join([
+                                r.$1.year?.toString(),
+                                r.$3 ? tr('Série') : tr('Filme'),
+                                r.$1.overview,
+                              ]),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => Navigator.pop(context, r.$1),
+                          ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(tr('Cancelar')),
+        ),
+      ],
+    );
+  }
+}
+
 /// Temporadas e episódios de uma série, módulos e aulas de um curso, ou
 /// capítulos de um livro, com a capa e a sinopse por cima.
 class LocalShowScreen extends StatefulWidget {
-  const LocalShowScreen({super.key, required this.show, required this.onPlay});
+  const LocalShowScreen({
+    super.key,
+    required this.show,
+    required this.onPlay,
+    this.library,
+  });
   final LocalShow show;
   final PlayLocal onPlay;
+  final LocalLibrary? library;
 
   @override
   State<LocalShowScreen> createState() => _LocalShowScreenState();
 }
 
 class _LocalShowScreenState extends State<LocalShowScreen> {
-  late int season = widget.show.seasons.first;
+  LocalLibrary get lib => widget.library ?? localLibrary;
+
+  @override
+  void initState() {
+    super.initState();
+    thumbsFor(season);
+  }
+
+  /// Miniaturas dos episódios da temporada/módulo mostrado.
+  void thumbsFor(int n) => unawaited(
+    lib.makeEpisodeThumbs(widget.show, [
+      for (final e in widget.show.episodes)
+        if (e.season == n) e.video,
+    ]),
+  );
+
+  /// Imagem do episódio (tirada do vídeo) com o número por cima.
+  Widget episodeLeading(LocalEpisode e) {
+    final watched = lib.watched(e.video.path);
+    final avatar = CircleAvatar(
+      backgroundColor: watched
+          ? const Color(0xff2e7d32)
+          : const Color(0xff222b45),
+      child: watched
+          ? const Icon(Icons.check, color: Colors.white)
+          : Text(
+              e.episode == 0 ? '–' : '${e.episode}',
+              style: const TextStyle(color: Colors.white),
+            ),
+    );
+    final thumb = lib.thumbOf(widget.show, e.video);
+    if (thumb == null) return avatar;
+    final progress = lib.watchOf(e.video.path)?.fraction ?? 0;
+    return SizedBox(
+      width: 112,
+      height: 63,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.file(
+              File(thumb),
+              fit: BoxFit.cover,
+              cacheWidth: 240,
+              errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black),
+            ),
+            Positioned(
+              left: 4,
+              top: 4,
+              child: SizedBox(width: 26, height: 26, child: avatar),
+            ),
+            if (progress > 0 && !watched)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 3,
+                  backgroundColor: Colors.black54,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Abre na temporada/módulo do próximo a ver.
+  late int season =
+      lib.nextUp(widget.show)?.season ?? widget.show.seasons.first;
 
   bool get grouped =>
       widget.show.category == LocalCategory.course ||
@@ -1488,6 +2044,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
 
   Widget header(List<LocalEpisode> all) {
     final show = widget.show;
+    final next = lib.nextUp(show);
     final phone = MediaQuery.sizeOf(context).width < 600;
     final coverWidth = phone ? 110.0 : 160.0;
     final info = Column(
@@ -1514,12 +2071,31 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
           Text(show.overview!, maxLines: 5, overflow: TextOverflow.ellipsis),
         ],
         const SizedBox(height: 12),
-        FilledButton.icon(
-          key: const Key('local-ver-inicio'),
-          autofocus: true,
-          onPressed: all.isEmpty ? null : () => playFrom(all, all.first),
-          icon: const Icon(Icons.play_arrow),
-          label: Text(tr('Ver do início')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (next != null)
+              FilledButton.icon(
+                key: const Key('local-continuar'),
+                autofocus: true,
+                onPressed: () => playFrom(all, next),
+                icon: const Icon(Icons.play_arrow),
+                label: Text(
+                  grouped
+                      ? tr('Continuar: {0}', [next.title])
+                      : tr('Continuar {0}', [next.code]),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            (next == null ? FilledButton.icon : OutlinedButton.icon)(
+              key: const Key('local-ver-inicio'),
+              autofocus: next == null,
+              onPressed: all.isEmpty ? null : () => playFrom(all, all.first),
+              icon: const Icon(Icons.replay),
+              label: Text(tr('Ver do início')),
+            ),
+          ],
         ),
       ],
     );
@@ -1543,8 +2119,16 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
     );
   }
 
+  Future<void> toggleWatched(LocalEpisode e) =>
+      lib.setWatched([e.video.path], !lib.watched(e.video.path));
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: lib,
+    builder: (context, _) => page(context),
+  );
+
+  Widget page(BuildContext context) {
     final show = widget.show;
     final all = show.ordered;
     final shown = all.where((e) => e.season == season).toList();
@@ -1564,7 +2148,10 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
                     key: ValueKey('local-temporada-$n'),
                     label: Text(seasonName(n)),
                     selected: n == season,
-                    onSelected: (_) => setState(() => season = n),
+                    onSelected: (_) {
+                      setState(() => season = n);
+                      thumbsFor(n);
+                    },
                   ),
               ],
             ),
@@ -1574,13 +2161,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
               key: ValueKey(
                 'local-episodio-${e.code}-${e.video.path.hashCode}',
               ),
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xff222b45),
-                child: Text(
-                  e.episode == 0 ? '–' : '${e.episode}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
+              leading: episodeLeading(e),
               title: Text(
                 grouped
                     ? e.title
@@ -1591,6 +2172,9 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
               subtitle: Text(
                 _join([
                   if (!grouped) e.code,
+                  if (lib.watchOf(e.video.path) case final w?
+                      when !w.done && w.position > Duration.zero)
+                    tr('parou em {0}', [formatDuration(w.position)]),
                   partText(e),
                   if (e.video.file.duration != null)
                     formatDuration(e.video.file.duration!),
@@ -1599,7 +2183,17 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
                   subtitleSummary(e.video.file.subtitles),
                 ]),
               ),
-              trailing: const Icon(Icons.play_arrow),
+              trailing: IconButton(
+                key: ValueKey('local-visto-${e.video.path.hashCode}'),
+                tooltip: lib.watched(e.video.path)
+                    ? tr('Marcar como por ver')
+                    : tr('Marcar como visto'),
+                onPressed: () => unawaited(toggleWatched(e)),
+                icon: Icon(
+                  lib.watched(e.video.path) ? Icons.remove_done : Icons.done,
+                ),
+              ),
+              onLongPress: () => unawaited(toggleWatched(e)),
               onTap: () => playFrom(all, e),
             ),
         ],
