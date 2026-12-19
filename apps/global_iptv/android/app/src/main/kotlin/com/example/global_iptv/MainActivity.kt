@@ -89,6 +89,26 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // Leitor de áudio: ecrã de bloqueio, notificação e auscultadores.
+        MediaControls.channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/media").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "update" -> {
+                        try {
+                            askNotifications()
+                        } catch (_: Exception) {
+                        }
+                        (call.arguments as? Map<*, *>)?.let { MediaControls.update(applicationContext, it) }
+                        result.success(null)
+                    }
+                    "release" -> {
+                        MediaControls.release(applicationContext)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         val pip = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "global_iptv/pip")
         pip.setMethodCallHandler { call, result ->
             when (call.method) {

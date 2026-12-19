@@ -78,4 +78,6 @@ flutter {
 dependencies {
     // FileProvider (instalar atualizações).
     implementation("androidx.core:core:1.13.1")
+    // Sessão de média: ecrã de bloqueio, notificação e botões Bluetooth.
+    implementation("androidx.media:media:1.7.0")
 }

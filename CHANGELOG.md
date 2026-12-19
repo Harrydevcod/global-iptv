@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.23.0 — 2026-12-19
+
+- **Controlos de música no ecrã de bloqueio (Android):** capa, título,
+  barra de tempo, tocar/pausa, anterior/seguinte, também na notificação,
+  no relógio e nos botões dos auscultadores/Bluetooth.
+- **Pausa sozinha** numa chamada, quando outra app começa a tocar ou ao
+  tirar os auscultadores; retoma depois de uma interrupção curta.
+- A música continua com a app fechada; "Fechar" na notificação para tudo.
+
 ## 0.22.0 — 2026-12-19
 
 - **Leitor de áudio tipo Spotify** para música e audiolivros do conteúdo

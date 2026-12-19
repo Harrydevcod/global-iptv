@@ -6,7 +6,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:global_iptv/core/audio_session.dart';
+import 'package:flutter/services.dart';
 import 'package:global_iptv/core/local_library.dart';
+import 'package:global_iptv/core/media_controls.dart';
 import 'package:global_iptv/tv/audio_player_screen.dart';
 
 class FakeBackend implements AudioBackend {
@@ -202,6 +204,60 @@ void main() {
     await tester.runAsync(s.stop);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('audio-titulo')), findsNothing);
+  });
+
+  test('ecrã de bloqueio: manda o estado e obedece aos botões', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('teste/media');
+    final sent = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      sent.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final bridge = MediaControlsBridge(s, channel: channel, enabled: true)
+      ..start();
+    addTearDown(bridge.dispose);
+
+    await s.playQueue(tracks(3), 0);
+    await Future<void>.delayed(Duration.zero);
+    final last = sent.lastWhere((c) => c.method == 'update');
+    final args = last.arguments as Map;
+    expect(args['title'], 'Faixa 0');
+    expect(args['artist'], 'Artista');
+    expect(args['playing'], isTrue);
+    expect(args['duration'], const Duration(minutes: 3).inMilliseconds);
+
+    // A posição a andar normalmente não manda nada de novo.
+    final count = sent.length;
+    fake.pos.add(const Duration(milliseconds: 300));
+    expect(sent.length, count);
+    // Um salto manda.
+    fake.pos.add(const Duration(minutes: 2));
+    await Future<void>.delayed(Duration.zero);
+    expect(sent.length, count + 1);
+
+    // Botões vindos do Android.
+    Future<void> press(String method, [Object? args]) =>
+        messenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, args)),
+          (_) {},
+        );
+    await press('pause');
+    expect(s.playing, isFalse);
+    await press('play');
+    expect(s.playing, isTrue);
+    await press('next');
+    expect(s.index, 1);
+    await press('seek', 90000);
+    expect(s.position, const Duration(seconds: 90));
+    await press('stop');
+    await Future<void>.delayed(Duration.zero);
+    expect(s.active, isFalse);
+    expect(sent.last.method, 'release');
   });
 
   group('juntar e separar', () {

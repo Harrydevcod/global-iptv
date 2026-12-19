@@ -20,6 +20,7 @@ import 'core/local_thumbs.dart';
 import 'core/local_metadata.dart';
 import 'core/epg.dart';
 import 'core/m3u.dart';
+import 'core/media_controls.dart';
 import 'core/pip.dart';
 import 'core/playback_prefs.dart';
 import 'core/player_factory.dart';
@@ -95,14 +96,6 @@ Future<void> main(List<String> args) async {
     downloads,
     onHostClosed: () =>
         appNavigator.currentState?.popUntil((route) => route.isFirst),
-    // Música/audiolivro a tocar com o ecrã desligado ou noutra app.
-    extra: audioSession,
-    extraStatus: () => audioSession.active && audioSession.playing
-        ? KeepAliveStatus(
-            tr('A tocar: {0}', [audioSession.title]),
-            audioSession.subtitle,
-          )
-        : null,
   ).start();
   // Língua dos títulos/descrições e chaves (TMDB, IA) que ela usa.
   unawaited(contentLanguage.load());
@@ -111,6 +104,8 @@ Future<void> main(List<String> args) async {
   // Conteúdo local (discos, pens, cartões SD): índice guardado no aparelho.
   localLibrary.onCatalog = localMetadata.apply;
   watchProgress.onRecord = localLibrary.recordWatch;
+  // Android: controlos no ecrã de bloqueio, notificação e auscultadores.
+  MediaControlsBridge(audioSession).start();
   audioSession.onProgress = (path, position, duration) =>
       localLibrary.recordWatch(
         PlaylistEntry(title: '', url: Uri.file(path)),
