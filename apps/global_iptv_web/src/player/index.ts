@@ -1,4 +1,6 @@
 import type { Engine } from '../core/storage';
+import { loadSubtitleSettings } from '../subtitles/online';
+import { preferredTextTrack } from '../subtitles/prefs';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
 import { cueAt, type Cue } from '../subtitles/parse';
 import { Html5Player } from './html5';
@@ -36,6 +38,7 @@ class VideoController {
   private events: PlayerEvents | null = null;
   private cues: Cue[] | null = null;
   private cueTimer: ReturnType<typeof setInterval> | undefined;
+  private autoTimer: ReturnType<typeof setInterval> | undefined;
   state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '', subtitle: null, subtitleDelay: 0, aspect: 'fit', external: null };
 
   attach(host: HTMLElement): void {
@@ -82,6 +85,7 @@ class VideoController {
       onEnded: () => this.events?.onEnded?.(),
     }, options);
     this.clearExternal();
+    this.autoSubtitles();
     this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name, subtitle: null, subtitleDelay: 0 });
     return false;
   }
@@ -121,6 +125,7 @@ class VideoController {
   }
 
   selectText(id: number): void {
+    clearInterval(this.autoTimer);
     this.clearExternal();
     this.player?.selectText(id);
     if (id < 0) this.update({ subtitle: null });
@@ -133,6 +138,7 @@ class VideoController {
 
   /** Usa uma legenda de ficheiro: desliga as do vídeo e desenha esta pela posição do leitor. */
   setExternal(cues: Cue[], label: string): void {
+    clearInterval(this.autoTimer);
     this.player?.selectText(-1);
     this.player?.setSubtitleDelay(0);
     this.cues = cues;
@@ -144,6 +150,26 @@ class VideoController {
       if (text !== this.state.subtitle) this.update({ subtitle: text });
     }, 200);
     this.update({ external: label, subtitle: null });
+  }
+
+  /**
+   * Liga a legenda do vídeo na 1.ª língua preferida que existir (Definições >
+   * Legendas). As faixas só aparecem depois de o vídeo arrancar: procura
+   * durante 20 s; escolher outra legenda à mão para esta procura.
+   */
+  private autoSubtitles(): void {
+    clearInterval(this.autoTimer);
+    const s = loadSubtitleSettings();
+    if (!s.auto || !s.langs.length) return;
+    let tries = 0;
+    this.autoTimer = setInterval(() => {
+      const t = this.tracks();
+      if (++tries > 40) return clearInterval(this.autoTimer);
+      if (!t.text.length) return;
+      clearInterval(this.autoTimer);
+      const id = preferredTextTrack(t.text, s.langs);
+      if (id >= 0 && id !== t.textId && !this.cues) this.player?.selectText(id);
+    }, 500);
   }
 
   /** Falas da legenda de ficheiro em uso (para traduzir). */
@@ -173,6 +199,7 @@ class VideoController {
   }
 
   stop(): void {
+    clearInterval(this.autoTimer);
     this.clearExternal();
     this.player?.stop();
     this.events = null;

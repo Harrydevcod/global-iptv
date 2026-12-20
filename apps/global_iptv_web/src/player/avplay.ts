@@ -111,11 +111,11 @@ export class AvPlayPlayer implements Player {
       const cur = av.getCurrentStreamInfo?.() ?? [];
       const audio = all.filter((t) => t.type === 'AUDIO').map((t, i) => {
         const x = extra(t);
-        return { id: t.index, label: trackLabel(i, x.language, [x.fourCC, channelsLabel(Number(x.channels))].filter(Boolean).join(' ')) };
+        return { id: t.index, lang: x.language, label: trackLabel(i, x.language, [x.fourCC, channelsLabel(Number(x.channels))].filter(Boolean).join(' ')) };
       });
       const text = all.filter((t) => t.type === 'TEXT').map((t, i) => {
         const x = extra(t);
-        return { id: t.index, label: trackLabel(i, x.track_lang || x.language) };
+        return { id: t.index, lang: x.track_lang || x.language, label: trackLabel(i, x.track_lang || x.language) };
       });
       const audioId = cur.find((t) => t.type === 'AUDIO')?.index ?? audio[0]?.id ?? -1;
       const curText = cur.find((t) => t.type === 'TEXT')?.index;

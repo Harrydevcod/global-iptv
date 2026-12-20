@@ -25,6 +25,22 @@ const names: Record<string, [string, string]> = {
   fa: ['Persa', 'Persian'], per: ['Persa', 'Persian'], fas: ['Persa', 'Persian'],
 };
 
+/** Código de 2 letras (pt, en…) a partir de um código ISO ou de um nome ("Portuguese"). */
+export function baseLanguage(code: string | undefined | null): string {
+  const raw = (code ?? '').trim().toLowerCase();
+  if (!raw) return '';
+  const c = raw.split(/[-_ ]/)[0];
+  const n = names[c];
+  if (n) return Object.keys(names).find((k) => k.length === 2 && names[k][1] === n[1]) ?? c;
+  for (const k of Object.keys(names)) {
+    if (k.length !== 2) continue;
+    const [pt, en] = names[k];
+    if (raw.startsWith(pt.toLowerCase()) || raw.startsWith(en.toLowerCase())) return k;
+  }
+  if (raw.startsWith('portugu')) return 'pt';
+  return '';
+}
+
 export function languageName(code: string | undefined | null): string {
   const c = (code ?? '').trim().toLowerCase().split(/[-_]/)[0];
   const n = names[c];

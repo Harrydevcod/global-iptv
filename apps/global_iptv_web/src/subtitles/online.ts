@@ -1,6 +1,7 @@
 // Legendas online (lib/subtitles/subtitle_providers.dart): OpenSubtitles e SubDL,
 // cada um com a chave grátis do próprio cliente (Definições > Legendas online).
 import { unzipSync } from 'fflate';
+import { cleanSubLangs, DEFAULT_SUB_LANGS } from './prefs';
 import { tr } from '../i18n';
 import { decodeSubtitle, parseSubtitles, type Cue } from './parse';
 
@@ -206,14 +207,18 @@ export interface SubtitleSettings {
   /** Tradução por IA. */
   aiEngine: 'gemini' | 'groq';
   aiKey: string;
+  /** Línguas preferidas (até 3, por ordem). */
+  langs: string[];
+  /** Ligar sozinha a legenda do vídeo numa das línguas preferidas. */
+  auto: boolean;
 }
 
 export function loadSubtitleSettings(): SubtitleSettings {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SubtitleSettings>;
-    return { opensubtitles: v.opensubtitles ?? '', subdl: v.subdl ?? '', aiEngine: v.aiEngine === 'groq' ? 'groq' : 'gemini', aiKey: v.aiKey ?? '' };
+    return { opensubtitles: v.opensubtitles ?? '', subdl: v.subdl ?? '', aiEngine: v.aiEngine === 'groq' ? 'groq' : 'gemini', aiKey: v.aiKey ?? '', langs: cleanSubLangs(v.langs), auto: v.auto !== false };
   } catch {
-    return { opensubtitles: '', subdl: '', aiEngine: 'gemini', aiKey: '' };
+    return { opensubtitles: '', subdl: '', aiEngine: 'gemini', aiKey: '', langs: [...DEFAULT_SUB_LANGS], auto: true };
   }
 }
 

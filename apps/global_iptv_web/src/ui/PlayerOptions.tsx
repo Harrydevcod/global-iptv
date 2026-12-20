@@ -3,7 +3,7 @@ import { useBack } from '../app/back';
 import { saveAspect } from '../core/aspectPrefs';
 import { video, type Aspect, type Tracks } from '../player';
 import { tr } from '../i18n';
-import { FocusContext, setFocus, useTv } from './focus';
+import { doesFocusableExist, FocusContext, setFocus, useTv } from './focus';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { Spinner } from './Spinner';
@@ -30,7 +30,7 @@ function Note({ children }: { children: ReactNode }) {
   return <div className="px-3 py-1 text-[13px] text-muted">{children}</div>;
 }
 
-function Option({ label, selected, onPress, icon, focusKey, sub }: { label: string; selected?: boolean; onPress(): void; icon?: IconName; focusKey?: string; sub?: string }) {
+function Option({ label, selected, onPress, icon, focusKey, sub, more }: { label: string; selected?: boolean; onPress(): void; icon?: IconName; focusKey?: string; sub?: string; more?: boolean }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
     <div
@@ -42,10 +42,11 @@ function Option({ label, selected, onPress, icon, focusKey, sub }: { label: stri
       <div className="w-6 flex-none">
         {icon ? <Icon name={icon} size={20} /> : selected ? <Icon name="check" size={20} style={{ color: '#ff9800' }} /> : null}
       </div>
-      <div className="ml-2 min-w-0">
+      <div className="ml-2 min-w-0 flex-1">
         <div className="text-[15px] ellipsis" style={{ color: selected ? '#ff9800' : undefined, fontWeight: selected ? 700 : 400 }}>{label}</div>
         {sub && <div className="text-[12px] text-muted ellipsis">{sub}</div>}
       </div>
+      {more && <Icon name="chevron_right" size={22} className="flex-none text-muted" />}
     </div>
   );
 }
@@ -82,7 +83,7 @@ export interface PlayerOptionsProps {
 }
 
 export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
-  const [view, setView] = useState<'main' | 'usb' | 'online' | 'translate'>('main');
+  const [view, setView] = useState<'main' | 'subs' | 'usb' | 'online' | 'translate'>('main');
   const [phone, setPhone] = useState(false);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
   const [tracks, setTracks] = useState<Tracks>(() => video.tracks());
@@ -92,7 +93,7 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
   useEffect(() => {
     const t = setInterval(() => setTracks(video.tracks()), 1000);
     const off = video.subscribe(setState);
-    const f = setTimeout(() => setFocus('opt-first'), 0);
+    const f = setTimeout(() => setFocus(['opt-first', 'opt-subs'].find((k) => doesFocusableExist(k)) ?? 'opt-aspect'), 0);
     return () => {
       clearInterval(t);
       clearTimeout(f);
@@ -105,6 +106,12 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
     return true;
   });
 
+  // Ao voltar de uma lista, o foco fica na linha "Legendas".
+  const back = () => {
+    setView('main');
+    setTimeout(() => setFocus('opt-subs'), 0);
+  };
+
   const pickAudio = (id: number) => {
     video.selectAudio(id);
     setTimeout(() => setTracks(video.tracks()), 300);
@@ -112,6 +119,7 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
   const pickText = (id: number) => {
     video.selectText(id);
     setTimeout(() => setTracks(video.tracks()), 300);
+    back();
   };
   const delay = (ms: number) => video.setSubtitleDelay(Math.round(ms / 100) * 100);
   const textId = state.external ? -2 : tracks.textId;
@@ -131,11 +139,22 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         style={{ background: 'rgba(9,14,28,0.94)', borderLeft: '1px solid rgba(255,255,255,0.13)', zIndex: 30 }}
       >
         {view === 'usb' ? (
-          <UsbPicker title={title ?? ''} onDone={() => setView('main')} />
+          <UsbPicker title={title ?? ''} onDone={back} />
         ) : view === 'translate' ? (
-          <TranslateView onDone={() => setView('main')} />
+          <TranslateView onDone={back} />
         ) : view === 'online' ? (
-          <OnlinePicker title={title ?? ''} onDone={() => setView('main')} />
+          <OnlinePicker title={title ?? ''} onDone={back} />
+        ) : view === 'subs' ? (
+          <SubtitleList
+            tracks={tracks}
+            textId={textId}
+            external={state.external}
+            files={title !== undefined}
+            onPick={pickText}
+            onView={setView}
+            onPhone={() => setPhone(true)}
+            onDone={back}
+          />
         ) : (
         <>
         <div className="flex items-center px-3">
@@ -151,24 +170,17 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         )}
 
         <Header>{tr('Legendas')}</Header>
-        {tracks.text.length || state.external ? (
-          <>
-            <Option focusKey={fk()} label={tr('Desligadas')} selected={!subtitlesOn} onPress={() => pickText(-1)} />
-            {tracks.text.map((t) => (
-              <Option key={`t${t.id}`} label={t.label} selected={t.id === textId} onPress={() => pickText(t.id)} />
-            ))}
-            {state.external && <Option label={state.external} sub={tr('Ficheiro de legenda')} selected onPress={() => undefined} />}
-            {state.external && <Option icon="translate" label={lang() === 'en' ? tr('Traduzir para inglês') : tr('Traduzir para português')} sub={tr('Com IA (Gemini ou Groq)')} onPress={() => setView('translate')} />}
-          </>
+        {tracks.text.length || state.external || title !== undefined ? (
+          <Option
+            focusKey="opt-subs"
+            icon={subtitlesOn ? 'subtitles' : 'subtitles_off'}
+            label={state.external ?? tracks.text.find((t) => t.id === textId)?.label ?? tr('Desligadas')}
+            sub={tracks.text.length ? tr('{0} no vídeo · escolher ou procurar', tracks.text.length) : tr('Escolher ou procurar')}
+            more
+            onPress={() => setView('subs')}
+          />
         ) : (
           <Note>{tr('Este vídeo não traz legendas.')}</Note>
-        )}
-        {title !== undefined && (
-          <>
-            <Option focusKey={fk()} icon="search" label={tr('Procurar legendas online')} sub="OpenSubtitles · SubDL" onPress={() => setView('online')} />
-            <Option icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => setView('usb')} />
-            {loginRelay && <Option icon="qr_code" label={tr('Enviar do telemóvel')} sub={tr('Escolha o ficheiro no telemóvel com um QR')} onPress={() => setPhone(true)} />}
-          </>
         )}
 
         {subtitlesOn && (
@@ -186,10 +198,10 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         )}
 
         <Header>{tr('Proporção')}</Header>
-        {video.aspects().map((a) => (
+        {video.aspects().map((a, i) => (
           <Option
             key={a}
-            focusKey={fk()}
+            focusKey={i === 0 ? 'opt-aspect' : undefined}
             label={tr(aspectLabels[a])}
             selected={state.aspect === a}
             onPress={() => {
@@ -241,6 +253,75 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
       )}
     </FocusContext.Provider>
   );
+}
+
+/** Lista de legendas (aberta a partir da linha "Legendas" das opções). */
+function SubtitleList({
+  tracks,
+  textId,
+  external,
+  files,
+  onPick,
+  onView,
+  onPhone,
+  onDone,
+}: {
+  tracks: Tracks;
+  textId: number;
+  external: string | null;
+  files: boolean;
+  onPick(id: number): void;
+  onView(v: 'online' | 'usb' | 'translate'): void;
+  onPhone(): void;
+  onDone(): void;
+}) {
+  useBack(() => {
+    onDone();
+    return true;
+  });
+  useEffect(() => {
+    const f = setTimeout(() => setFocus('subs-current'), 0);
+    return () => clearTimeout(f);
+  }, []);
+  const current = external ? -2 : textId;
+  const key = (id: number) => (id === current ? 'subs-current' : undefined);
+  return (
+    <>
+      <div className="flex items-center px-3">
+        <Icon name="subtitles" size={24} />
+        <span className="ml-3 text-[20px] font-bold">{tr('Legendas')}</span>
+      </div>
+      <Header>{tr('Do vídeo')}</Header>
+      <Option focusKey={key(-1)} label={tr('Desligadas')} selected={current === -1} onPress={() => onPick(-1)} />
+      {tracks.text.map((t) => (
+        <Option key={`t${t.id}`} focusKey={key(t.id)} label={t.label} selected={t.id === current} onPress={() => onPick(t.id)} />
+      ))}
+      {!tracks.text.length && <Note>{tr('Este vídeo não traz legendas.')}</Note>}
+      {external && (
+        <>
+          <Header>{tr('Ficheiro de legenda')}</Header>
+          <Option focusKey={key(-2)} label={external} selected onPress={onDone} />
+          <Option icon="translate" label={lang() === 'en' ? tr('Traduzir para inglês') : tr('Traduzir para português')} sub={tr('Com IA (Gemini ou Groq)')} onPress={() => onView('translate')} />
+        </>
+      )}
+      {files && (
+        <>
+          <Header>{tr('Mais legendas')}</Header>
+          <Option icon="search" label={tr('Procurar legendas online')} sub="OpenSubtitles · SubDL" onPress={() => onView('online')} />
+          <Option icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => onView('usb')} />
+          {loginRelay && <Option icon="qr_code" label={tr('Enviar do telemóvel')} sub={tr('Escolha o ficheiro no telemóvel com um QR')} onPress={onPhone} />}
+        </>
+      )}
+      <Note>{tr('Línguas preferidas: Definições > Legendas.')}</Note>
+      <Option icon="arrow_back" label={tr('Voltar')} onPress={onDone} />
+    </>
+  );
+}
+
+/** Línguas das Definições para procurar online (ou as de sempre, se não houver nenhuma). */
+function onlineLangs(): string[] {
+  const l = loadSubtitleSettings().langs;
+  return l.length ? l : ['pt-pt', 'pt-br', 'en'];
 }
 
 const usbMessages: Record<UsbError['problem'], string> = {
@@ -346,7 +427,7 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
       return;
     }
     let alive = true;
-    void searchAll(queryFromTitle(title), providers).then(({ results: r, errors: e }) => {
+    void searchAll(queryFromTitle(title, onlineLangs()), providers).then(({ results: r, errors: e }) => {
       if (!alive) return;
       setResults(r.slice(0, 60));
       setErrors(e);

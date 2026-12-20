@@ -119,7 +119,7 @@ export class Html5Player implements Player {
     if (hls) {
       return {
         audio: hls.audioTracks.map((t, i) => ({ id: i, label: t.name && !/^audio/i.test(t.name) ? t.name : trackLabel(i, t.lang) })),
-        text: hls.subtitleTracks.map((t, i) => ({ id: i, label: t.name || trackLabel(i, t.lang) })),
+        text: hls.subtitleTracks.map((t, i) => ({ id: i, lang: t.lang, label: t.name || trackLabel(i, t.lang) })),
         audioId: hls.audioTrack,
         textId: this.textId,
       };
@@ -135,7 +135,7 @@ export class Html5Player implements Player {
     }
     const tt = this.video.textTracks;
     for (let i = 0; i < tt.length; i++) {
-      if (tt[i].kind === 'subtitles' || tt[i].kind === 'captions') out.text.push({ id: i, label: tt[i].label || trackLabel(i, tt[i].language) });
+      if (tt[i].kind === 'subtitles' || tt[i].kind === 'captions') out.text.push({ id: i, lang: tt[i].language, label: tt[i].label || trackLabel(i, tt[i].language) });
     }
     return out;
   }

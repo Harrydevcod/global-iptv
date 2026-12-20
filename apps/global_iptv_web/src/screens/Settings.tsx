@@ -17,6 +17,7 @@ import { TextField } from '../ui/TextField';
 import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneKeys } from '../subtitles/phone';
 import { PhonePanel } from './PhoneLoginPanel';
+import { MAX_SUB_LANGS, SUB_LANGS, subLangName, toggleSubLang } from '../subtitles/prefs';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -68,12 +69,64 @@ function withTime(text: string): string {
   return `${text} ${tr('Última procura às {0}.', `${hh}:${mm}`)}`;
 }
 
+/** Línguas preferidas das legendas (até 3, pela ordem em que se escolhem). */
+function SubtitlePrefs() {
+  const [s, setS] = useState(loadSubtitleSettings);
+  const set = (patch: Partial<typeof s>) => {
+    const next = { ...loadSubtitleSettings(), ...patch };
+    setS(next);
+    saveSubtitleSettings(next);
+  };
+  const full = s.langs.length >= MAX_SUB_LANGS;
+  return (
+    <>
+      <Row icon="subtitles" title={tr('Ligar legendas sozinho')} subtitle={tr('Ao abrir um vídeo, liga a legenda na 1.ª língua preferida que existir.')}>
+        <Segmented<number>
+          className="w-[200px]"
+          focusPrefix="subauto"
+          value={s.auto ? 1 : 0}
+          onChange={(v) => set({ auto: v === 1 })}
+          options={[
+            { value: 1, label: tr('Sim') },
+            { value: 0, label: tr('Não') },
+          ]}
+        />
+      </Row>
+      <div className="py-2">
+        <div className="text-[15px]">{tr('Línguas preferidas')}</div>
+        <div className="text-[13px] text-muted">
+          {s.langs.length
+            ? tr('Por ordem: {0}. Também ordenam as legendas online.', s.langs.map((c, i) => `${i + 1}. ${subLangName(c)}`).join(', '))
+            : tr('Nenhuma escolhida. Escolha até 3, pela ordem que prefere.')}
+        </div>
+        <div className="mt-3 flex flex-wrap">
+          {SUB_LANGS.map((l) => {
+            const pos = s.langs.indexOf(l.code);
+            return (
+              <div key={l.code} className="mr-2 mb-2">
+                <Button
+                  focusKey={`sublang-${l.code}`}
+                  variant={pos >= 0 ? 'filled' : 'outlined'}
+                  label={pos >= 0 ? `${pos + 1} · ${subLangName(l.code)}` : subLangName(l.code)}
+                  disabled={pos < 0 && full}
+                  onPress={() => set({ langs: toggleSubLang(s.langs, l.code) })}
+                />
+              </div>
+            );
+          })}
+        </div>
+        {full && <div className="text-[12px] text-muted">{tr('Já tem 3. Tire uma para escolher outra.')}</div>}
+      </div>
+    </>
+  );
+}
+
 /** Chaves grátis do OpenSubtitles e do SubDL (ficam só nesta TV). */
 function SubtitleKeys() {
   const [s, setS] = useState(loadSubtitleSettings);
   const [phone, setPhone] = useState(false);
   const set = (patch: Partial<typeof s>) => {
-    const next = { ...s, ...patch };
+    const next = { ...loadSubtitleSettings(), ...patch };
     setS(next);
     saveSubtitleSettings(next);
   };
@@ -331,6 +384,9 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
+            </Section>
+            <Section title={tr('Legendas')}>
+              <SubtitlePrefs />
             </Section>
             <Section title={tr('Legendas online')}>
               <SubtitleKeys />

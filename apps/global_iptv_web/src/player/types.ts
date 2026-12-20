@@ -11,6 +11,8 @@ export interface PlayerEvents {
 export interface Track {
   id: number;
   label: string;
+  /** Código de língua do motor (pt, por, pt-BR…), se houver. */
+  lang?: string;
 }
 
 export interface Tracks {
