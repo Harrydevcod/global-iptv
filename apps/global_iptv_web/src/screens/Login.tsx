@@ -6,7 +6,7 @@ import { wrapUrl } from '../platform/platform';
 import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
-import { PasswordField, TextField } from '../ui/TextField';
+import { TextField } from '../ui/TextField';
 import { tr } from '../i18n';
 
 // "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
@@ -59,7 +59,7 @@ export function Login() {
               <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
               <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} onSubmit={tidyServer} />
               <TextField focusKey="login-user" label={tr('Utilizador')} value={username} onChange={setUsername} />
-              <PasswordField focusKey="login-pass" label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
+              <TextField focusKey="login-pass" reveal label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
             </div>
             <div className="mt-3 text-[14px]">{tr('Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.')}</div>
             {error && <div className="mt-3 text-[14px] text-[#ff5252]">{error}</div>}
