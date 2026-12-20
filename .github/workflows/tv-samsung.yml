@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # para publicar as atualizações no ramo tv-updates
 
 concurrency:
   group: tizen-${{ github.ref }}
@@ -52,3 +52,26 @@ jobs:
           name: GlobalIPTV-tizen
           path: apps/global_iptv_web/build/*.zip
           retention-days: 30
+      # Atualização automática: assina o app.js e publica-o no ramo tv-updates,
+      # de onde as TVs o vão buscar (raw.githubusercontent.com). Só em pushes do
+      # ramo da app da TV (variável TV_UPDATE_BRANCH, por defeito o de desenvolvimento)
+      # e com o segredo TV_UPDATE_KEY (chave privada Ed25519; a pública está em
+      # platform/update-key.pub). Ver docs/tv-samsung.md.
+      - name: Publicar atualização para as TVs
+        if: github.event_name != 'pull_request' && github.ref_name == (vars.TV_UPDATE_BRANCH || 'claude/project-thread-9b0nwv')
+        env:
+          TV_UPDATE_KEY: ${{ secrets.TV_UPDATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$TV_UPDATE_KEY" ] || [ ! -f platform/update-key.pub ]; then
+            echo "::notice::Sem TV_UPDATE_KEY ou platform/update-key.pub: atualização não publicada."
+            exit 0
+          fi
+          out="$RUNNER_TEMP/tv-updates"
+          node scripts/publish-update.mjs "$out"
+          cd "$out"
+          git init -q -b tv-updates
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "App Samsung: $(node -p "require('./tizen/manifest.json').build") (${GITHUB_SHA::7})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tv-updates

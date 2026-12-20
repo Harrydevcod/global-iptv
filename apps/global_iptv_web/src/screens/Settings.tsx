@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { PinDialog } from '../ui/PinDialog';
 import { lang, languages, setLang, tr, type Lang } from '../i18n';
+import { useUpdater } from '../core/appUpdate';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -23,6 +24,55 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </div>
     </div>
+  );
+}
+
+function versionLabel(up: ReturnType<typeof useUpdater>): string {
+  if (!up) return tr('Versão {0}', __APP_VERSION__);
+  const r = up.running;
+  const v = `${tr('Versão {0}', r.version)} (${r.commit})`;
+  return r.source === 'update' ? `${v} · ${tr('atualizada pela internet')}` : v;
+}
+
+function updateText(up: NonNullable<ReturnType<typeof useUpdater>>): string {
+  switch (up.status) {
+    case 'checking':
+      return tr('A procurar…');
+    case 'downloading':
+      return tr('A descarregar a versão nova…');
+    case 'ready':
+      return tr('Versão {0} pronta. Entra na próxima vez que abrir a app.', up.pending ? `${up.pending.version} (${up.pending.commit})` : '');
+    case 'latest':
+      return tr('Tem a versão mais recente.');
+    case 'error':
+      return tr('Não foi possível procurar agora. Tente de novo mais tarde.');
+    case 'reinstall':
+      return tr('Há uma versão que tem de ser instalada pelo PC.');
+    case 'disabled':
+      return tr('Desligadas neste pacote.');
+    default:
+      return tr('Automáticas: a app procura sozinha versões novas.');
+  }
+}
+
+/** Atualização automática (só no pacote da TV). */
+function UpdateRow() {
+  const up = useUpdater()!;
+  const busy = up.status === 'checking' || up.status === 'downloading';
+  return (
+    <Row icon="system_update" title={tr('Atualizações')} subtitle={updateText(up)}>
+      {up.status === 'ready' ? (
+        <Button focusKey="update-restart" label={tr('Abrir já a versão nova')} onPress={() => up.restart()} />
+      ) : (
+        <Button
+          focusKey="update-check"
+          variant="outlined"
+          label={tr('Procurar agora')}
+          disabled={busy || up.status === 'disabled'}
+          onPress={() => void up.check()}
+        />
+      )}
+    </Row>
   );
 }
 
@@ -134,6 +184,7 @@ function ParentalSection() {
 }
 
 export function SettingsScreen() {
+  const up = useUpdater();
   const app = useApp();
   useLibraryVersion();
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
@@ -226,7 +277,8 @@ export function SettingsScreen() {
               </Row>
             </Section>
             <Section title={tr('Sobre')}>
-              <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={tr('Versão {0}', __APP_VERSION__)} />
+              <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
+              {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
             </Section>
           </div>

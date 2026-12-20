@@ -30,6 +30,7 @@ import i27 from '@material-design-icons/svg/filled/calendar_today.svg?raw';
 import i28 from '@material-design-icons/svg/filled/view_list.svg?raw';
 import i29 from '@material-design-icons/svg/filled/error_outline.svg?raw';
 import i51 from '@material-design-icons/svg/outlined/visibility.svg?raw';
+import i52 from '@material-design-icons/svg/outlined/system_update.svg?raw';
 import i50 from '@material-design-icons/svg/filled/lock_open.svg?raw';
 import i30 from '@material-design-icons/svg/filled/lock.svg?raw';
 import i31 from '@material-design-icons/svg/filled/arrow_back.svg?raw';
@@ -105,6 +106,7 @@ export const icons = {
   skip_next: i49,
   lock_open: i50,
   visibility: i51,
+  system_update: i52,
 };
 
 export type IconName = keyof typeof icons;

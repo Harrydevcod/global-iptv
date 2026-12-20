@@ -21,7 +21,8 @@ import { Episodes } from './screens/Episodes';
 import { VodPlayer } from './screens/VodPlayer';
 import { Search } from './screens/Search';
 import { Guide } from './screens/Guide';
-import { lang, onLangChange } from './i18n';
+import { lang, onLangChange, tr } from './i18n';
+import { markBooted, updater } from './core/appUpdate';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
   if (!a) return null;
@@ -97,6 +98,21 @@ export function App() {
     setToastText(text);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastText(''), 3500);
+  }, []);
+
+  // Atualização automática: avisa o carregador que a app abriu e diz quando
+  // uma versão nova ficou pronta (entra na próxima vez que a app abrir).
+  useEffect(() => {
+    markBooted();
+    const u = updater();
+    if (!u) return;
+    let told = false;
+    return u.onChange(() => {
+      if (u.status === 'ready' && u.pending && !told) {
+        told = true;
+        toast(tr('Versão {0} descarregada. Entra na próxima vez que abrir a app.', `${u.pending.version} (${u.pending.commit})`));
+      }
+    });
   }, []);
 
   const back = useCallback(() => {

@@ -17,10 +17,14 @@ mkdirSync(out, { recursive: true });
 cpSync(dist, out, { recursive: true });
 
 // webapis.js dá o AVPlay e os dados da TV. Só existe dentro da Samsung.
+// loader.js escolhe entre o app.js do pacote e a última versão descarregada
+// (atualização automática, ver src/updater/loader.ts).
+if (!existsSync(join(out, 'loader.js'))) throw new Error('Falta o dist/loader.js: corra npm run build');
 const html = readFileSync(join(out, 'index.html'), 'utf8').replace(
   '<script defer src="./app.js"></script>',
-  '<script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script defer src="./app.js"></script>',
+  '<script src="$WEBAPIS/webapis/webapis.js"></script>\n    <script defer src="./loader.js"></script>',
 );
+if (!html.includes('loader.js')) throw new Error('index.html inesperado: não encontrei o app.js');
 writeFileSync(join(out, 'index.html'), html);
 writeFileSync(join(out, 'config.xml'), readFileSync(join(root, 'platform/tizen/config.xml'), 'utf8').replace('__VERSION__', version));
 cpSync(join(root, 'platform/tizen/icon.png'), join(out, 'icon.png'));

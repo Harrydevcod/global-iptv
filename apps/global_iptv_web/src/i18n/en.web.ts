@@ -120,4 +120,18 @@ export const enWeb: Record<string, string> = {
   'BEM-VINDO': 'WELCOME',
   'CONTINUAR A VER': 'CONTINUE WATCHING',
   'Remover perfis': 'Remove profiles',
+  // Atualização automática
+  'Versão {0} descarregada. Entra na próxima vez que abrir a app.': 'Version {0} downloaded. It starts next time you open the app.',
+  'atualizada pela internet': 'updated over the internet',
+  'A procurar…': 'Checking…',
+  'A descarregar a versão nova…': 'Downloading the new version…',
+  'Versão {0} pronta. Entra na próxima vez que abrir a app.': 'Version {0} ready. It starts next time you open the app.',
+  'Tem a versão mais recente.': 'You have the latest version.',
+  'Não foi possível procurar agora. Tente de novo mais tarde.': 'Could not check right now. Try again later.',
+  'Há uma versão que tem de ser instalada pelo PC.': 'A new version must be installed from the PC.',
+  'Desligadas neste pacote.': 'Turned off in this package.',
+  'Automáticas: a app procura sozinha versões novas.': 'Automatic: the app looks for new versions by itself.',
+  'Atualizações': 'Updates',
+  'Abrir já a versão nova': 'Open the new version now',
+  'Procurar agora': 'Check now',
 };

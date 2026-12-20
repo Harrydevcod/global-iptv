@@ -51,6 +51,18 @@ O script liga à TV, assina com o certificado, instala e abre a app. A app fica 
 O script procura o Tizen Studio em `C:\tizen-studio` e `D:\tizen-studio` (usa o que tem o Certificate Manager). Noutro sítio, acrescentar `-TizenHome "X:\caminho\tizen-studio"`.
 O pacote é renomeado para `GlobalIPTV.wgt` (com espaço no nome a TV recusava) e, se o `tizen install` falhar, o script tenta o instalador da própria TV (`vd_appinstall`).
 
+## 5b. Atualizações automáticas (sem o PC)
+
+Depois de instalada uma vez pelo PC, a app atualiza-se sozinha:
+
+- Cada push no ramo da app da TV (`claude/project-thread-9b0nwv`, ou o da variável de repositório `TV_UPDATE_BRANCH`) gera o `app.js`, assina-o e publica-o no ramo `tv-updates`.
+- A app, 20 s depois de abrir e a cada 6 horas, lê `tizen/manifest.json` desse ramo. Se houver número de versão maior, descarrega, **confirma a assinatura** com a chave pública do pacote (`platform/update-key.pub`) e guarda.
+- A versão nova entra **na próxima vez que a app abrir** (ou já, em Definições > Sobre > Atualizações > "Abrir já a versão nova").
+- Se a versão nova não chegar ao 1.º ecrã duas vezes seguidas, a app volta sozinha à versão do pacote e não a usa mais.
+- Código alterado por terceiros é recusado (assinatura Ed25519). A chave privada só existe no segredo `TV_UPDATE_KEY` do GitHub.
+
+Continua a ser preciso instalar pelo PC quando muda o próprio pacote: `config.xml` (permissões, nome, ícone), o carregador (`src/updater/loader.ts`), imagens ou letras novas, ou quando Definições diz "Há uma versão que tem de ser instalada pelo PC".
+
 ## 6. O que testar e enviar
 
 Na app: entrar com a conta Xtream, abrir uma categoria e um canal, trocar de canal com **CH+/CH−** (ou cima/baixo).
