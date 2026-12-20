@@ -252,7 +252,7 @@ export function Home() {
               <div className="flex-1"><HomeTile title={tr('Filmes')} subtitle={tr('Por categoria')} icon="movie" onPress={() => openCatalog(1)} /></div>
               <div className="flex-1"><HomeTile title={tr('Séries')} subtitle={tr('Temporadas e episódios')} icon="video_library" onPress={() => openCatalog(2)} /></div>
               <div className="flex-1">
-                <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="#ff9800" onPress={() => app.push({ name: 'login' })} />
+                <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="#ff9800" onPress={() => app.push({ name: 'accounts' })} />
               </div>
             </div>
           </div>

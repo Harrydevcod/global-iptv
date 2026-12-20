@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Accounts } from './screens/Accounts';
+import { SourceTest } from './screens/SourceTest';
 import { AppContext, type AppState, type Route } from './app/state';
 import { handleBack } from './app/back';
 import { ChannelLibrary } from './core/library';
@@ -175,7 +177,9 @@ export function App() {
 
   const route = state.route;
   let screen: JSX.Element;
-  if (route.name === 'login') screen = <Login />;
+  if (route.name === 'login') screen = <Login fresh={route.fresh} />;
+  else if (route.name === 'accounts') screen = <Accounts />;
+  else if (route.name === 'sourceTest' && client) screen = <SourceTest />;
   else if (route.name === 'catalog' && client) screen = <Catalog key={client.accountKey + route.tab} tab={route.tab} search={route.search} />;
   else if (route.name === 'player' && client) screen = <LivePlayer key="player" channels={route.channels} start={route.index} />;
   else if (route.name === 'settings') screen = <SettingsScreen />;

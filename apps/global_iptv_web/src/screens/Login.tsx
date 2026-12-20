@@ -12,11 +12,13 @@ import { PhoneLoginPanel } from './PhoneLoginPanel';
 import { tr } from '../i18n';
 
 // "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
-export function Login() {
+/** [fresh]: formulário vazio ("Adicionar conta"), sem a conta em uso. */
+export function Login({ fresh }: { fresh?: boolean }) {
   const app = useApp();
+  const current = fresh ? null : app.account;
   const [name, setName] = useState('');
-  const [server, setServer] = useState(app.account?.server ?? defaultServer);
-  const [username, setUsername] = useState(app.account?.username ?? '');
+  const [server, setServer] = useState(current?.server ?? defaultServer);
+  const [username, setUsername] = useState(current?.username ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

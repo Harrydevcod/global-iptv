@@ -18,8 +18,50 @@ export function loadAccount(): XtreamAccount | null {
 }
 
 export function saveAccount(a: XtreamAccount | null): void {
-  if (a) localStorage.setItem(KEY, JSON.stringify(a));
-  else localStorage.removeItem(KEY);
+  if (a) {
+    localStorage.setItem(KEY, JSON.stringify(a));
+    rememberAccount(a);
+  } else localStorage.removeItem(KEY);
+}
+
+// ---- Várias contas Xtream (como "Contas Xtream" na app Android) ----
+const ACCOUNTS = 'giptv.accounts';
+
+/** Identificador de uma conta: servidor + utilizador. */
+export function accountId(a: Pick<XtreamAccount, 'server' | 'username'>): string {
+  return `${a.server.trim().replace(/\/+$/, '').toLowerCase()}|${a.username.trim()}`;
+}
+
+const valid = (v: unknown): v is XtreamAccount =>
+  !!v && typeof v === 'object' && typeof (v as XtreamAccount).server === 'string' && typeof (v as XtreamAccount).username === 'string' && typeof (v as XtreamAccount).password === 'string';
+
+/** Contas guardadas nesta TV (a ativa também, se ainda não estiver na lista). */
+export function loadAccounts(): XtreamAccount[] {
+  let list: XtreamAccount[] = [];
+  try {
+    const v = JSON.parse(localStorage.getItem(ACCOUNTS) ?? '[]');
+    if (Array.isArray(v)) list = v.filter(valid);
+  } catch {
+    list = [];
+  }
+  const active = loadAccount();
+  if (active && !list.some((x) => accountId(x) === accountId(active))) list.unshift(active);
+  return list;
+}
+
+function saveAccounts(list: XtreamAccount[]): void {
+  localStorage.setItem(ACCOUNTS, JSON.stringify(list));
+}
+
+/** Junta ou atualiza a conta na lista (fica em primeiro). */
+export function rememberAccount(a: XtreamAccount): void {
+  const id = accountId(a);
+  saveAccounts([a, ...loadAccounts().filter((x) => accountId(x) !== id)]);
+}
+
+/** Tira a conta da lista (não mexe na ativa). */
+export function forgetAccount(id: string): void {
+  saveAccounts(loadAccounts().filter((x) => accountId(x) !== id));
 }
 
 export type Engine = 'auto' | 'avplay' | 'html5';

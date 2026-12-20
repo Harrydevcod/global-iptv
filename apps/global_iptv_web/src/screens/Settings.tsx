@@ -392,6 +392,14 @@ export function SettingsScreen() {
                   <Button focusKey="set-login" icon="link" label={tr('Ligar Xtream')} onPress={() => app.push({ name: 'login' })} />
                 </Row>
               )}
+              <Row icon="manage_accounts" title={tr('Contas Xtream')} subtitle={tr('Trocar, adicionar ou remover contas')}>
+                <Button variant="outlined" label={tr('Gerir contas')} onPress={() => app.push({ name: 'accounts' })} />
+              </Row>
+              {app.client && (
+                <Row icon="speed" title={tr('Testar a fonte')} subtitle={tr('Mede conta, catálogos e arranque do vídeo')}>
+                  <Button variant="outlined" label={tr('Testar')} onPress={() => app.push({ name: 'sourceTest' })} />
+                </Row>
+              )}
             </Section>
             <Section title={tr('Perfis')}>
               <Row icon="manage_accounts" title={tr('A ver: {0}', app.profile.name)} subtitle={tr('{0} perfis · favoritos, recentes e "continuar a ver" são de cada perfil.', app.profiles.profiles.length)}>

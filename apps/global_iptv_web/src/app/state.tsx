@@ -8,7 +8,9 @@ import type { Category, Channel, VodItem, XtreamAccount, XtreamClient } from '..
 
 export type Route =
   | { name: 'home' }
-  | { name: 'login' }
+  | { name: 'login'; fresh?: boolean }
+  | { name: 'accounts' }
+  | { name: 'sourceTest' }
   | { name: 'catalog'; tab: 0 | 1 | 2; search?: boolean }
   | { name: 'player'; channels: Channel[]; index: number }
   | { name: 'settings' }
