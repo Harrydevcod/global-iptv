@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useApp, useLibraryVersion } from '../app/state';
+import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
+import type { QualityMode } from '../core/quality';
+import type { Latency } from '../core/storage';
+import { clearErrors, readErrors } from '../core/errorLog';
 import type { Engine } from '../core/storage';
 import type { LiveFormat } from '../core/xtream';
 import { avplayAvailable } from '../player/avplay';
@@ -188,6 +191,46 @@ function SubtitleKeys() {
   );
 }
 
+/** Registo de erros (só nesta TV), para mostrar ao suporte. */
+function ErrorLogRow() {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(readErrors);
+  const fmt = (t: number) => {
+    const d = new Date(t);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  return (
+    <>
+      <Row icon="bug_report" title={tr('Registo de erros')} subtitle={list.length ? tr('{0} erros guardados nesta TV. Sem endereços nem palavras-passe.', list.length) : tr('Sem erros registados.')}>
+        <Button variant="outlined" label={open ? tr('Esconder') : tr('Ver')} disabled={!list.length} onPress={() => setOpen(!open)} />
+        <div className="w-2" />
+        <Button
+          variant="outlined"
+          label={tr('Apagar')}
+          disabled={!list.length}
+          onPress={() => {
+            clearErrors();
+            setList([]);
+            setOpen(false);
+          }}
+        />
+      </Row>
+      {open && (
+        <div className="mb-3 rounded-xl px-4 py-2 text-[13px]" style={{ background: 'rgba(0,0,0,0.25)' }}>
+          {list.slice(0, 30).map((e, i) => (
+            <div key={i} className="py-1 flex">
+              <span className="flex-none w-[110px] text-muted">{fmt(e.t)}</span>
+              <span className="flex-none w-[220px] ellipsis text-muted">{e.where}</span>
+              <span className="ml-2 min-w-0 flex-1">{e.msg}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Atualização automática (só no pacote da TV). */
 function UpdateRow() {
   const up = useUpdater()!;
@@ -215,9 +258,9 @@ function Row({ icon, title, subtitle, children }: { icon: IconName; title: strin
       <Icon name={icon} size={24} style={{ color: '#b6bfd3' }} />
       <div className="ml-4 flex-1 min-w-0">
         <div className="text-[16px]">{title}</div>
-        {subtitle && <div className="text-[13px] text-muted ellipsis">{subtitle}</div>}
+        {subtitle && <div className="text-[13px] text-muted">{subtitle}</div>}
       </div>
-      {children && <div className="ml-4 flex-none">{children}</div>}
+      {children && <div className="ml-4 flex-none flex items-center">{children}</div>}
     </div>
   );
 }
@@ -320,6 +363,7 @@ export function SettingsScreen() {
   const up = useUpdater();
   const app = useApp();
   useLibraryVersion();
+  useProgressVersion();
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   useInitialFocus(app.account ? 'fmt-ts' : 'set-login');
   const s = app.settings;
@@ -330,6 +374,7 @@ export function SettingsScreen() {
     host = '';
   }
   const recents = app.library?.recents.length ?? 0;
+  const halfway = app.progress?.entries.length ?? 0;
 
   return (
     <FocusContext.Provider value={focusKey}>
@@ -354,6 +399,19 @@ export function SettingsScreen() {
               </Row>
             </Section>
             {!app.profile.kids && <ParentalSection />}
+            <Section title={tr('Aparência')}>
+              <Row icon="grid_view" title={tr('Filmes e séries')} subtitle={tr('Como mostrar as capas ao abrir uma categoria.')}>
+                <Segmented<'grid' | 'list'>
+                  className="w-[260px]"
+                  value={s.vodLayout}
+                  onChange={(vodLayout) => app.setSettings({ ...s, vodLayout })}
+                  options={[
+                    { value: 'grid', label: tr('Mosaico'), icon: 'grid_view' },
+                    { value: 'list', label: tr('Lista'), icon: 'view_list' },
+                  ]}
+                />
+              </Row>
+            </Section>
             <Section title={tr('Idioma')}>
               <Row icon="public" title={tr('Idioma da app')} subtitle={tr('Os nomes dos canais e dos filmes vêm do fornecedor e não mudam.')}>
                 <Segmented<Lang> className="w-[300px]" focusPrefix="lang" value={lang()} onChange={setLang} options={languages} />
@@ -381,6 +439,41 @@ export function SettingsScreen() {
                     { value: 'auto', label: tr('Auto') },
                     { value: 'avplay', label: 'AVPlay' },
                     { value: 'html5', label: 'HTML5' },
+                  ]}
+                />
+              </Row>
+            </Section>
+            <Section title={tr('Qualidade de vídeo')}>
+              <Row
+                icon="high_quality"
+                title={tr('Versão dos canais')}
+                subtitle={tr('Muitos canais existem em SD, HD, FHD e 4K. Automática toca a melhor e desce sozinha se a rede não aguentar; Poupar dados fica em HD.')}
+              >
+                <Segmented<QualityMode>
+                  className="w-[470px]"
+                  focusPrefix="quality"
+                  value={s.quality}
+                  onChange={(quality) => app.setSettings({ ...s, quality })}
+                  options={[
+                    { value: 'auto', label: tr('Automática') },
+                    { value: 'chosen', label: tr('Como escolhido') },
+                    { value: 'saver', label: tr('Poupar dados') },
+                  ]}
+                />
+              </Row>
+              <Row
+                icon="timer"
+                title={tr('Atraso no direto')}
+                subtitle={tr('Baixa latência fica mais perto da emissão (bom para desporto), mas pára mais em redes instáveis. Vale a partir do próximo canal.')}
+              >
+                <Segmented<Latency>
+                  className="w-[340px]"
+                  focusPrefix="latency"
+                  value={s.latency}
+                  onChange={(latency) => app.setSettings({ ...s, latency })}
+                  options={[
+                    { value: 'normal', label: tr('Normal') },
+                    { value: 'low', label: tr('Baixa latência') },
                   ]}
                 />
               </Row>
@@ -414,11 +507,24 @@ export function SettingsScreen() {
                   }}
                 />
               </Row>
+              <Row icon="replay" title={tr('Apagar "Continuar a ver"')} subtitle={tr('{0} filmes ou episódios a meio', halfway)}>
+                <Button
+                  variant="outlined"
+                  label={tr('Apagar')}
+                  disabled={!halfway}
+                  onPress={() => {
+                    app.progress?.clear();
+                    app.toast(tr('"Continuar a ver" apagado.'));
+                  }}
+                />
+              </Row>
+              <Row icon="shield" title={tr('Conteúdo para adultos')} subtitle={tr('Canais e filmes de grupos para adultos ou bloqueados com PIN nunca ficam no histórico.')} />
             </Section>
             <Section title={tr('Sobre')}>
               <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
               {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
+              <ErrorLogRow />
             </Section>
           </div>
         </div>

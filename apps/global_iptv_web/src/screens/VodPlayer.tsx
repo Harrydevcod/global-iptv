@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { logError } from '../core/errorLog';
 import { pause as pauseNav, resume as resumeNav } from '@noriginmedia/norigin-spatial-navigation';
 import { useApp } from '../app/state';
 import type { VodItem } from '../core/xtream';
@@ -97,6 +98,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         onFirstFrame: () => setBuffering(false),
         onBuffering: setBuffering,
         onError: (m) => {
+        logError(`vídeo ${item.name}`, m);
           setError(m);
           setBuffering(false);
           setOsd(true);

@@ -15,6 +15,7 @@ interface AVPlay {
   setDisplayMethod(m: string): void;
   setListener(l: Record<string, (...a: unknown[]) => void>): void;
   setTimeoutForBuffering?(s: number): void;
+  setBufferingParam?(option: string, unit: string, amount: number): void;
   getState(): string;
   pause(): void;
   seekTo(ms: number, ok?: () => void, fail?: () => void): void;
@@ -213,6 +214,15 @@ export class AvPlayPlayer implements Player {
       this.textOn = false;
       this.showSubtitle(null);
       av.setTimeoutForBuffering?.(10);
+      if (options.latency === 'low') {
+        // Reserva mínima que o AVPlay aceita (4 s) para ficar perto do direto.
+        try {
+          av.setBufferingParam?.('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4);
+          av.setBufferingParam?.('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4);
+        } catch {
+          // TV antiga sem este ajuste.
+        }
+      }
       av.setListener({
         onbufferingstart: () => live() && events.onBuffering(true),
         onbufferingcomplete: () => live() && events.onBuffering(false),

@@ -68,7 +68,12 @@ export class Html5Player implements Player {
     if (isFile) {
       v.src = url;
     } else if (isHls && Hls.isSupported()) {
-      const hls = new Hls({ lowLatencyMode: false, maxBufferLength: 10 });
+      const low = options.latency === 'low';
+      const hls = new Hls(
+        low
+          ? { lowLatencyMode: true, maxBufferLength: 6, liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.05 }
+          : { lowLatencyMode: false, maxBufferLength: 10 },
+      );
       hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && fail(tr('O canal não abriu ({0}).', `HLS: ${d.details}`)));
       hls.loadSource(url);
       hls.attachMedia(v);
@@ -79,7 +84,9 @@ export class Html5Player implements Player {
     } else if (!isHls && mpegts.isSupported()) {
       const p = mpegts.createPlayer(
         { type: 'mpegts', isLive: true, url },
-        { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1 },
+        options.latency === 'low'
+          ? { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 3, liveBufferLatencyMinRemain: 0.5 }
+          : { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1 },
       );
       p.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(tr('O canal não abriu ({0}).', `${type}: ${detail}`)));
       p.attachMediaElement(v);

@@ -38,6 +38,8 @@ export function aspectRect(r: Rect, aspect: Aspect): Rect {
 export interface OpenOptions {
   /** Começar nesta posição (ms), para "Continuar". */
   startAt?: number;
+  /** Direto: 'low' fica mais perto da emissão (reserva curta). */
+  latency?: 'normal' | 'low';
 }
 
 /** Retângulo no espaço de desenho da app (1280x720). */

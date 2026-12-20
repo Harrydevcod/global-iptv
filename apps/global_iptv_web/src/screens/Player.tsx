@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { lowerVersion, pickVersion } from '../core/quality';
+import { logError } from '../core/errorLog';
 import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
 import { useApp, useLibraryVersion } from '../app/state';
 import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
@@ -71,6 +73,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const [retry, setRetry] = useState(0);
   const [options, setOptions] = useState(false);
   const [stats, setStats] = useState(false);
+  // Versão mais leve deste canal, depois de a escolhida falhar (rede fraca).
+  const [lower, setLower] = useState<Channel | null>(null);
   const zapStart = useRef(0);
   const guideTimer = useRef<ReturnType<typeof setTimeout>>();
   const digitTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -104,7 +108,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     app.library?.watched(channel, app.privateMode);
     if (app.settings.lastChannel !== channel.id) app.setSettings({ ...app.settings, lastChannel: channel.id });
     const started = zapStart.current;
-    const reused = video.play(wrapUrl(client.liveUrl(channel, app.settings.format)), FULL, {
+    const target = lower ?? pickVersion(channel, channels, app.settings.quality);
+    const reused = video.play(wrapUrl(client.liveUrl(target, app.settings.format)), FULL, {
       onFirstFrame: () => {
         setBuffering(false);
         if (!started) return;
@@ -116,11 +121,18 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       onBuffering: setBuffering,
       onError: (m) => {
         zapStart.current = 0;
+        logError(`canal ${channel.name}`, m);
+        const next = app.settings.quality === 'auto' ? lowerVersion(target, channel, channels) : null;
+        if (next) {
+          app.toast(tr('Não abriu nesta qualidade. A tentar {0}.', next.name));
+          setLower(next);
+          return;
+        }
         setError(m);
         setBuffering(false);
         setGuide(true);
       },
-    });
+    }, { latency: app.settings.latency });
     video.setAspect(loadAspect(`live:${channel.id}`));
     if (reused) setBuffering(false);
     setPrograms(null);
@@ -129,11 +141,12 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     return () => {
       alive = false;
     };
-  }, [current, retry]);
+  }, [current, retry, lower]);
 
   const goTo = (i: number) => {
     if (i === current || i < 0 || i >= channels.length) return;
     zapStart.current = performance.now();
+    setLower(null);
     setPrevious(current);
     setCurrent(i);
   };

@@ -203,7 +203,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
   const [sel, setSel] = useState(mem?.sel ?? 'all');
   const [mode, setMode] = useState<GroupMode>(mem?.mode ?? 'countries');
   const [open, setOpen] = useState<string[]>(mem?.open ?? []);
-  const [layout, setLayout] = useState<Layout>(mem?.layout ?? 'grid');
+  const [layout, setLayout] = useState<Layout>(mem?.layout ?? app.settings.vodLayout);
   const [pinOpen, setPinOpen] = useState(false);
   const [year, setYear] = useState<number | null>(mem?.year ?? null);
   const [cursor, setCursor] = useState(mem?.cursor ?? 0);
@@ -385,6 +385,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
             value={layout}
             onChange={(l) => {
               setLayout(l);
+              app.setSettings({ ...app.settings, vodLayout: l });
               setCursor(0);
             }}
             options={[

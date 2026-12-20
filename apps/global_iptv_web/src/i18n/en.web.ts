@@ -219,4 +219,8 @@ export const enWeb: Record<string, string> = {
   'Nenhuma escolhida. Escolha até 3, pela ordem que prefere.': 'None chosen. Pick up to 3, in your order of preference.',
   'Por ordem: {0}. Também ordenam as legendas online.': 'In order: {0}. They also sort online subtitles.',
   '{0} no vídeo · escolher ou procurar': '{0} in the video · choose or search',
+  'Como mostrar as capas ao abrir uma categoria.': 'How to show covers when opening a category.',
+  'Esconder': 'Hide',
+  'Não abriu nesta qualidade. A tentar {0}.': 'Did not open in this quality. Trying {0}.',
+  '{0} erros guardados nesta TV. Sem endereços nem palavras-passe.': '{0} errors saved on this TV. No addresses or passwords.',
 };

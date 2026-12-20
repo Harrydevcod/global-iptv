@@ -1,4 +1,5 @@
 import './polyfills';
+import { installErrorLog } from './core/errorLog';
 import './index.css';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,4 +12,5 @@ registerTvKeys();
 startNavigation();
 const root = document.getElementById('root')!;
 fitToScreen(root);
+installErrorLog();
 createRoot(root).render(createElement(App));

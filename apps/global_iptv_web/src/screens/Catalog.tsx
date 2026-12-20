@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { pickVersion } from '../core/quality';
+import { logError } from '../core/errorLog';
 import { useAllowed, useApp, useLibraryVersion } from '../app/state';
 import { PinDialog } from '../ui/PinDialog';
 import { useBack } from '../app/back';
@@ -191,7 +193,7 @@ function ChannelList({ items, cursor, setCursor, previewId, onOk, onFavorite, cl
 
 /* ---------- pré-visualização ---------- */
 
-function Preview({ channel, client, onFull, onClose }: { channel: Channel | null; client: XtreamClient; onFull(): void; onClose(): void }) {
+function Preview({ channel, list, client, onFull, onClose }: { channel: Channel | null; list: Channel[]; client: XtreamClient; onFull(): void; onClose(): void }) {
   const app = useApp();
   const box = useRef<HTMLDivElement>(null);
   const [buffering, setBuffering] = useState(true);
@@ -202,14 +204,16 @@ function Preview({ channel, client, onFull, onClose }: { channel: Channel | null
     if (!channel || !box.current) return;
     setError('');
     setBuffering(true);
-    const reused = video.play(wrapUrl(client.liveUrl(channel, app.settings.format)), designRect(box.current), {
+    const target = pickVersion(channel, list, app.settings.quality);
+    const reused = video.play(wrapUrl(client.liveUrl(target, app.settings.format)), designRect(box.current), {
       onFirstFrame: () => setBuffering(false),
       onBuffering: setBuffering,
       onError: (m) => {
+        logError('pré-visualização', m);
         setError(m);
         setBuffering(false);
       },
-    });
+    }, { latency: app.settings.latency });
     if (reused) setBuffering(false);
   }, [channel?.id]);
 
@@ -447,7 +451,7 @@ function LiveTab() {
               </div>
               <div className="w-5" />
               <div className="flex-1 min-w-0">
-                <Preview channel={preview} client={client} onFull={() => fullScreen(Math.max(0, items.findIndex((c) => c.id === preview?.id)))} onClose={closePreview} />
+                <Preview channel={preview} list={items} client={client} onFull={() => fullScreen(Math.max(0, items.findIndex((c) => c.id === preview?.id)))} onClose={closePreview} />
               </div>
             </div>
           </>

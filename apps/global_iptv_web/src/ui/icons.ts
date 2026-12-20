@@ -35,6 +35,11 @@ import i53 from '@material-design-icons/svg/outlined/usb.svg?raw';
 import i54 from '@material-design-icons/svg/outlined/translate.svg?raw';
 import i55 from '@material-design-icons/svg/outlined/subtitles.svg?raw';
 import i56 from '@material-design-icons/svg/outlined/subtitles_off.svg?raw';
+import i57 from '@material-design-icons/svg/outlined/high_quality.svg?raw';
+import i58 from '@material-design-icons/svg/outlined/timer.svg?raw';
+import i59 from '@material-design-icons/svg/outlined/shield.svg?raw';
+import i60 from '@material-design-icons/svg/outlined/bug_report.svg?raw';
+import i61 from '@material-design-icons/svg/outlined/palette.svg?raw';
 import i50 from '@material-design-icons/svg/filled/lock_open.svg?raw';
 import i30 from '@material-design-icons/svg/filled/lock.svg?raw';
 import i31 from '@material-design-icons/svg/filled/arrow_back.svg?raw';
@@ -115,6 +120,11 @@ export const icons = {
   translate: i54,
   subtitles: i55,
   subtitles_off: i56,
+  high_quality: i57,
+  timer: i58,
+  shield: i59,
+  bug_report: i60,
+  palette: i61,
 };
 
 export type IconName = keyof typeof icons;
