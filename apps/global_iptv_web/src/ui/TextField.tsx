@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { editing, useTv } from './focus';
+import { IconButton } from './Button';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { tr } from '../i18n';
 
 /**
  * Campo de texto para o comando: OK abre o teclado da TV; Concluído, OK,
@@ -92,6 +94,29 @@ export function TextField({
         }}
         className={`w-full h-full bg-transparent outline-none text-[16px] text-white placeholder-[#cac4d0] ${icon ? 'pl-12' : 'pl-4'} pr-4`}
       />
+    </div>
+  );
+}
+
+/**
+ * Palavra-passe com botão de olho (seta direita a partir da caixa): mostra ou
+ * esconde o texto. Começa sempre escondida.
+ */
+export function PasswordField({ label, value, onChange, onSubmit, focusKey }: { label: string; value: string; onChange(v: string): void; onSubmit?: () => void; focusKey?: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="flex items-center">
+      <div className="flex-1 min-w-0">
+        <TextField focusKey={focusKey} label={label} type={shown ? 'text' : 'password'} value={value} onChange={onChange} onSubmit={onSubmit} />
+      </div>
+      <div className="ml-2 flex-none">
+        <IconButton
+          focusKey={focusKey ? `${focusKey}-eye` : undefined}
+          icon={shown ? 'visibility_off' : 'visibility'}
+          title={shown ? tr('Esconder palavra-passe') : tr('Mostrar palavra-passe')}
+          onPress={() => setShown(!shown)}
+        />
+      </div>
     </div>
   );
 }

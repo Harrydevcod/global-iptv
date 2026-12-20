@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useApp } from '../app/state';
 import { defaultServer } from '../core/storage';
-import { XtreamClient, XtreamError } from '../core/xtream';
+import { cleanServerInput, XtreamClient, XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
 import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
-import { TextField } from '../ui/TextField';
+import { PasswordField, TextField } from '../ui/TextField';
 import { tr } from '../i18n';
 
 // "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
@@ -26,7 +26,8 @@ export function Login() {
     setError('');
     setBusy(true);
     try {
-      const account = { server: server.trim(), username: username.trim(), password, name: name.trim() };
+      const clean = tidyServer();
+      const account = { server: clean.server, username: (clean.username ?? username).trim(), password: clean.password ?? password, name: name.trim() };
       const client = new XtreamClient(account, undefined, wrapUrl);
       await client.login();
       app.login(account, client);
@@ -35,6 +36,16 @@ export function Login() {
       setBusy(false);
     }
   }
+
+  // Ao fechar o teclado do servidor: arruma o endereço e, se for uma ligação
+  // M3U/Xtream completa, preenche também utilizador e palavra-passe.
+  const tidyServer = () => {
+    const c = cleanServerInput(server);
+    setServer(c.server);
+    if (c.username) setUsername(c.username);
+    if (c.password) setPassword(c.password);
+    return c;
+  };
 
   return (
     <FocusContext.Provider value={focusKey}>
@@ -46,9 +57,9 @@ export function Login() {
             <div className="mt-3 text-[14px]">{tr('A fonte será validada e guardada neste dispositivo.')}</div>
             <div className="mt-6 space-y-3">
               <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
-              <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} />
+              <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} onSubmit={tidyServer} />
               <TextField focusKey="login-user" label={tr('Utilizador')} value={username} onChange={setUsername} />
-              <TextField label={tr('Palavra-passe')} type="password" value={password} onChange={setPassword} onSubmit={login} />
+              <PasswordField focusKey="login-pass" label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
             </div>
             <div className="mt-3 text-[14px]">{tr('Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.')}</div>
             {error && <div className="mt-3 text-[14px] text-[#ff5252]">{error}</div>}

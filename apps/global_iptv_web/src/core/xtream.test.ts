@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { XtreamClient, XtreamError, parseServer } from './xtream';
+import { XtreamClient, XtreamError, cleanServerInput, parseServer } from './xtream';
 
 const account = { server: 'http://tv.exemplo:8080/', username: 'ana', password: 'p@ss' };
 
@@ -22,6 +22,20 @@ describe('parseServer', () => {
     for (const v of ['', 'ftp://x', 'http://u:p@x', 'http://x/?a=1', 'tv.exemplo']) {
       expect(() => parseServer(v)).toThrow(XtreamError);
     }
+  });
+});
+
+describe('cleanServerInput', () => {
+  it('acrescenta http:// e tira caminhos da API', () => {
+    expect(cleanServerInput(' tv.exemplo:8080/ ').server).toBe('http://tv.exemplo:8080');
+    expect(cleanServerInput('https://tv.exemplo/player_api.php').server).toBe('https://tv.exemplo');
+  });
+  it('tira utilizador e palavra-passe de uma ligação M3U colada', () => {
+    expect(cleanServerInput('http://tv.exemplo:80/get.php?username=ana&password=s3gr3do&type=m3u_plus')).toEqual({
+      server: 'http://tv.exemplo',
+      username: 'ana',
+      password: 's3gr3do',
+    });
   });
 });
 

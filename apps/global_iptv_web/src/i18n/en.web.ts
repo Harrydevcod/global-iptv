@@ -103,6 +103,8 @@ export const enWeb: Record<string, string> = {
   '{0} removido dos favoritos.': '{0} removed from favourites.',
   '4K / UHD': '4K / UHD',
   Auto: 'Auto',
+  'Mostrar palavra-passe': 'Show password',
+  'Esconder palavra-passe': 'Hide password',
   'BEM-VINDO': 'WELCOME',
   'CONTINUAR A VER': 'CONTINUE WATCHING',
   'Remover perfis': 'Remove profiles',

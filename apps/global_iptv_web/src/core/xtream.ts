@@ -178,6 +178,29 @@ export function parseServer(value: string): string {
   return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
 }
 
+/**
+ * Arruma o que o cliente escreve ou cola no campo do servidor: acrescenta
+ * http:// se faltar, tira /player_api.php, /get.php… e a barra final, e se
+ * colar uma ligação M3U/Xtream completa devolve também utilizador e
+ * palavra-passe. Não valida (isso é o parseServer).
+ */
+export function cleanServerInput(value: string): { server: string; username?: string; password?: string } {
+  let v = value.trim();
+  if (!v) return { server: '' };
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = 'http://' + v;
+  try {
+    const u = new URL(v);
+    const path = u.pathname.replace(/\/(player_api|get|xmltv|panel_api)\.php$/i, '').replace(/\/+$/, '');
+    return {
+      server: `${u.protocol}//${u.host}${path}`,
+      username: u.searchParams.get('username') || undefined,
+      password: u.searchParams.get('password') || undefined,
+    };
+  } catch {
+    return { server: value.trim() };
+  }
+}
+
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Medição de um pedido, sem endereço nem credenciais. */
