@@ -39,8 +39,12 @@ jobs:
       - name: Build
         # Servidor do operador pré-preenchido: variável do repositório
         # GLOBAL_DEFAULT_SERVER (Settings > Secrets and variables > Actions > Variables).
+        # Endereço do intermediário "Entrar com o telemóvel" (Cloudflare Worker):
+        # variável GLOBAL_LOGIN_RELAY, ex. https://global-iptv-login.<conta>.workers.dev
+        # Sem ela, o botão não aparece.
         env:
           VITE_DEFAULT_SERVER: ${{ vars.GLOBAL_DEFAULT_SERVER }}
+          VITE_LOGIN_RELAY: ${{ vars.GLOBAL_LOGIN_RELAY }}
         run: npm run build
       - run: npm run package
       - uses: actions/upload-artifact@v4

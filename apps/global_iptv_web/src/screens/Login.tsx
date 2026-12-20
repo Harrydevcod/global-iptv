@@ -5,8 +5,10 @@ import { cleanServerInput, XtreamClient, XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
 import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
-import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
+import { FocusContext, setFocus, useInitialFocus, useTv } from '../ui/focus';
 import { TextField } from '../ui/TextField';
+import { loginRelay, type PhoneAccount } from '../core/phoneLogin';
+import { PhoneLoginPanel } from './PhoneLoginPanel';
 import { tr } from '../i18n';
 
 // "Fontes Xtream" > "Ligue o seu provedor" (loginView em lib/xtream_screen.dart).
@@ -18,23 +20,42 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [phone, setPhone] = useState(false);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   useInitialFocus(server ? 'login-user' : 'login-server');
+
+  /** Valida e guarda a conta; devolve a mensagem de erro (ou null se ligou). */
+  async function connect(account: { server: string; username: string; password: string; name: string }): Promise<string | null> {
+    try {
+      const client = new XtreamClient(account, undefined, wrapUrl);
+      await client.login();
+      app.login(account, client);
+      return null;
+    } catch (e) {
+      return e instanceof XtreamError ? e.message : tr('Não foi possível ligar.');
+    }
+  }
 
   async function login() {
     if (busy) return;
     setError('');
     setBusy(true);
-    try {
-      const clean = tidyServer();
-      const account = { server: clean.server, username: (clean.username ?? username).trim(), password: clean.password ?? password, name: name.trim() };
-      const client = new XtreamClient(account, undefined, wrapUrl);
-      await client.login();
-      app.login(account, client);
-    } catch (e) {
-      setError(e instanceof XtreamError ? e.message : tr('Não foi possível ligar.'));
+    const clean = tidyServer();
+    const err = await connect({ server: clean.server, username: (clean.username ?? username).trim(), password: clean.password ?? password, name: name.trim() });
+    if (err) {
+      setError(err);
       setBusy(false);
     }
+  }
+
+  // Conta enviada pelo telemóvel: preenche o formulário (sem a palavra-passe à vista) e liga.
+  async function fromPhone(a: PhoneAccount): Promise<string | null> {
+    const c = cleanServerInput(a.server);
+    setServer(c.server);
+    setUsername(a.username.trim());
+    setPassword(a.password);
+    if (a.name) setName(a.name.trim());
+    return connect({ server: c.server, username: a.username.trim(), password: a.password, name: a.name.trim() });
   }
 
   // Ao fechar o teclado do servidor: arruma o endereço e, se for uma ligação
@@ -66,9 +87,24 @@ export function Login() {
             <div className="mt-5">
               <Button full label={busy ? tr('A ligar…') : tr('Ligar')} disabled={busy} onPress={login} />
             </div>
+            {loginRelay && (
+              <div className="mt-3">
+                <Button full focusKey="login-phone" variant="outlined" icon="qr_code" label={tr('Entrar com o telemóvel')} onPress={() => setPhone(true)} />
+              </div>
+            )}
           </div>
         </div>
       </div>
+      {phone && (
+        <PhoneLoginPanel
+          server={cleanServerInput(server).server}
+          onAccount={fromPhone}
+          onClose={() => {
+            setPhone(false);
+            setTimeout(() => setFocus('login-phone'), 0);
+          }}
+        />
+      )}
     </FocusContext.Provider>
   );
 }

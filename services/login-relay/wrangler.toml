@@ -1,0 +1,15 @@
+# Intermediário do "Entrar com o telemóvel" da app Samsung/LG (Cloudflare Worker).
+# Guarda só dados CIFRADOS (a chave vai no #fragmento do QR e nunca chega aqui),
+# entrega-os uma vez à TV que criou o código e apaga tudo ao fim de 10 minutos.
+name = "global-iptv-login"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "Pairing"
+
+# Durable Objects com SQLite: incluídos no plano grátis dos Workers.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pairing"]
