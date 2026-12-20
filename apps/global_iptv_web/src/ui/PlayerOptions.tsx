@@ -9,6 +9,7 @@ import type { IconName } from './icons';
 import { Spinner } from './Spinner';
 import { findSubtitleFiles, readUsbFile, UsbError, type UsbFile } from '../platform/usb';
 import { decodeSubtitle, matchScore, parseSubtitles } from '../subtitles/parse';
+import { configuredProviders, describeError, queryFromTitle, searchAll, type SubtitleResult } from '../subtitles/online';
 
 // Painel de opções do leitor (lib/tv/player_options.dart): áudio, legendas,
 // sincronizar, proporção, favorito e estatísticas. O vídeo continua por trás.
@@ -75,7 +76,7 @@ export interface PlayerOptionsProps {
 }
 
 export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
-  const [usb, setUsb] = useState(false);
+  const [view, setView] = useState<'main' | 'usb' | 'online'>('main');
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
   const [tracks, setTracks] = useState<Tracks>(() => video.tracks());
   const [state, setState] = useState(video.state);
@@ -122,8 +123,10 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         className="absolute right-0 top-0 h-full w-[380px] overflow-y-auto px-4 py-6"
         style={{ background: 'rgba(9,14,28,0.94)', borderLeft: '1px solid rgba(255,255,255,0.13)', zIndex: 30 }}
       >
-        {usb ? (
-          <UsbPicker title={title ?? ''} onDone={() => setUsb(false)} />
+        {view === 'usb' ? (
+          <UsbPicker title={title ?? ''} onDone={() => setView('main')} />
+        ) : view === 'online' ? (
+          <OnlinePicker title={title ?? ''} onDone={() => setView('main')} />
         ) : (
         <>
         <div className="flex items-center px-3">
@@ -150,7 +153,12 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         ) : (
           <Note>{tr('Este vídeo não traz legendas.')}</Note>
         )}
-        {title !== undefined && <Option focusKey={fk()} icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => setUsb(true)} />}
+        {title !== undefined && (
+          <>
+            <Option focusKey={fk()} icon="search" label={tr('Procurar legendas online')} sub="OpenSubtitles · SubDL" onPress={() => setView('online')} />
+            <Option icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => setView('usb')} />
+          </>
+        )}
 
         {subtitlesOn && (
           <>
@@ -286,6 +294,79 @@ function UsbPicker({ title, onDone }: { title: string; onDone(): void }) {
           <Option focusKey="usb-retry" icon="refresh" label={tr('Procurar de novo')} onPress={() => setRound((r) => r + 1)} />
         </>
       )}
+    </>
+  );
+}
+
+/** Procura no OpenSubtitles/SubDL com as chaves de Definições > Legendas online. */
+function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
+  const providers = configuredProviders();
+  const [results, setResults] = useState<SubtitleResult[] | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [busy, setBusy] = useState('');
+
+  useBack(() => {
+    onDone();
+    return true;
+  });
+
+  useEffect(() => {
+    if (!providers.length) {
+      setTimeout(() => setFocus('online-back'), 0);
+      return;
+    }
+    let alive = true;
+    void searchAll(queryFromTitle(title), providers).then(({ results: r, errors: e }) => {
+      if (!alive) return;
+      setResults(r.slice(0, 60));
+      setErrors(e);
+      setTimeout(() => setFocus(r.length ? 'online-0' : 'online-back'), 0);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const pick = async (r: SubtitleResult) => {
+    setBusy(r.name);
+    setErrors([]);
+    try {
+      const doc = await r.provider.download(r);
+      if (!doc.cues.length) throw new Error('vazia');
+      video.setExternal(doc.cues, doc.label);
+      onDone();
+    } catch (e) {
+      setErrors([describeError(e)]);
+      setBusy('');
+    }
+  };
+
+  return (
+    <>
+      <div className="flex items-center px-3">
+        <Icon name="search" size={24} />
+        <span className="ml-3 text-[20px] font-bold">{tr('Legendas online')}</span>
+      </div>
+      <Note>{queryFromTitle(title).title}</Note>
+      {!providers.length ? (
+        <Note>{tr('Ponha a chave grátis do OpenSubtitles ou do SubDL em Definições > Legendas online.')}</Note>
+      ) : results === null || busy ? (
+        <div className="mt-6 flex items-center px-3 text-[14px] text-muted">
+          <Spinner size={24} />
+          <span className="ml-3 ellipsis">{busy ? tr('A descarregar {0}…', busy) : tr('A procurar…')}</span>
+        </div>
+      ) : (
+        <>
+          {errors.map((e) => (
+            <div key={e} className="mt-2 px-3 text-[13px] text-[#ff8a80]">{e}</div>
+          ))}
+          {!results.length && <Note>{tr('Nenhuma legenda encontrada.')}</Note>}
+          {results.map((r, i) => (
+            <Option key={`${r.provider.id}${r.handle}`} focusKey={`online-${i}`} label={r.name} sub={`${r.language} · ${r.provider.name}${r.downloads ? ` · ${r.downloads}↓` : ''}`} onPress={() => void pick(r)} />
+          ))}
+        </>
+      )}
+      <Option focusKey="online-back" icon="arrow_back" label={tr('Voltar')} onPress={onDone} />
     </>
   );
 }

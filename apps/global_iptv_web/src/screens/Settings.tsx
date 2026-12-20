@@ -12,6 +12,8 @@ import type { IconName } from '../ui/icons';
 import { PinDialog } from '../ui/PinDialog';
 import { lang, languages, setLang, tr, type Lang } from '../i18n';
 import { lastUpdateCheck, useUpdater } from '../core/appUpdate';
+import { loadSubtitleSettings, saveSubtitleSettings } from '../subtitles/online';
+import { TextField } from '../ui/TextField';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -61,6 +63,31 @@ function withTime(text: string): string {
   const hh = String(t.getHours()).padStart(2, '0');
   const mm = String(t.getMinutes()).padStart(2, '0');
   return `${text} ${tr('Última procura às {0}.', `${hh}:${mm}`)}`;
+}
+
+/** Chaves grátis do OpenSubtitles e do SubDL (ficam só nesta TV). */
+function SubtitleKeys() {
+  const [s, setS] = useState(loadSubtitleSettings);
+  const set = (patch: Partial<typeof s>) => {
+    const next = { ...s, ...patch };
+    setS(next);
+    saveSubtitleSettings(next);
+  };
+  return (
+    <div className="py-2">
+      <div className="text-[13px] text-muted">
+        {tr('Para procurar legendas no leitor (Opções > Legendas). Chaves grátis: opensubtitles.com > API consumers; subdl.com > painel > API.')}
+      </div>
+      <div className="mt-3 flex">
+        <div className="flex-1 mr-3">
+          <TextField label={tr('Chave OpenSubtitles')} value={s.opensubtitles} onChange={(v) => set({ opensubtitles: v.trim() })} focusKey="key-os" dense />
+        </div>
+        <div className="flex-1">
+          <TextField label={tr('Chave SubDL')} value={s.subdl} onChange={(v) => set({ subdl: v.trim() })} focusKey="key-subdl" dense />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Atualização automática (só no pacote da TV). */
@@ -259,6 +286,9 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
+            </Section>
+            <Section title={tr('Legendas online')}>
+              <SubtitleKeys />
             </Section>
             <Section title={tr('Privacidade')}>
               <Row icon="visibility_off" title={tr('Modo anónimo')} subtitle={tr('Até fechar a app, os canais vistos não ficam no histórico.')}>
