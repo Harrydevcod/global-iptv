@@ -18,7 +18,7 @@ export const platform: PlatformName =
 
 export type Key =
   | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back'
-  | 'chUp' | 'chDown' | 'play' | 'pause' | 'playPause' | 'stop' | 'info' | 'guide' | 'red'
+  | 'chUp' | 'chDown' | 'play' | 'pause' | 'playPause' | 'stop' | 'info' | 'guide' | 'red' | 'tools'
   | `digit${number}`;
 
 // Códigos de tecla. Tizen: https://developer.samsung.com/smarttv/develop/guides/user-interaction/remote-control.html
@@ -26,7 +26,7 @@ const codes: Record<number, Key> = {
   37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'ok',
   10009: 'back', 461: 'back', 8: 'back', 27: 'back',
   427: 'chUp', 428: 'chDown', 33: 'chUp', 34: 'chDown',
-  415: 'play', 19: 'pause', 10252: 'playPause', 413: 'stop', 457: 'info', 458: 'guide', 403: 'red',
+  415: 'play', 19: 'pause', 10252: 'playPause', 413: 'stop', 457: 'info', 458: 'guide', 403: 'red', 10135: 'tools',
 };
 
 export function keyOf(e: KeyboardEvent): Key | null {
@@ -44,7 +44,7 @@ export function keyOf(e: KeyboardEvent): Key | null {
 export function registerTvKeys(): void {
   const input = window.tizen?.tvinputdevice;
   if (!input) return;
-  const wanted = ['ChannelUp', 'ChannelDown', 'MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'Info', 'Guide', 'ColorF0Red',
+  const wanted = ['ChannelUp', 'ChannelDown', 'MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaStop', 'Info', 'Guide', 'ColorF0Red', 'Tools',
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   for (const name of wanted) {
     try {

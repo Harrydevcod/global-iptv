@@ -23,6 +23,7 @@ import { Search } from './screens/Search';
 import { Guide } from './screens/Guide';
 import { lang, onLangChange, tr } from './i18n';
 import { markBooted, updater } from './core/appUpdate';
+import { SubtitleOverlay } from './ui/PlayerOptions';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
   if (!a) return null;
@@ -190,6 +191,7 @@ export function App() {
     <AppContext.Provider value={state}>
       <Backdrop />
       <div className="absolute left-0 top-0 w-full h-full">{screen}</div>
+      <SubtitleOverlay />
       {toastText && <Toast text={toastText} />}
     </AppContext.Provider>
   );

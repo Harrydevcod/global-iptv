@@ -43,7 +43,8 @@ const movies = Array.from({ length: 60 }, (_, i) => ({
   rating: String((5 + (i * 37) % 50 / 10).toFixed(1)),
   added: String(1760000000 + i * 86400),
   category_id: vodCats[i % vodCats.length].category_id,
-  container_extension: 'mp4',
+  // MOCK_HLS_DIR: o 1.º filme passa a HLS com 2 áudios e legendas (testar o painel de opções).
+  container_extension: i === 0 && process.env.MOCK_HLS_DIR ? 'm3u8' : 'mp4',
 }));
 const seriesCats = [
   { category_id: '21', category_name: 'BR | Novelas' },
@@ -121,6 +122,16 @@ createServer((req, res) => {
     res.setHeader('content-type', 'video/mp2t');
     res.setHeader('access-control-allow-origin', '*');
     return createReadStream(video).pipe(res);
+  }
+  const hlsDir = process.env.MOCK_HLS_DIR;
+  if (hlsDir && url.pathname.startsWith('/movie/')) {
+    const name = url.pathname.split('/').pop() ?? '';
+    const file = `${hlsDir}/${name === '5000.m3u8' ? 'master.m3u8' : name}`;
+    if (/^[\w.-]+$/.test(name) && existsSync(file)) {
+      res.setHeader('access-control-allow-origin', '*');
+      res.setHeader('content-type', name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : name.endsWith('.vtt') ? 'text/vtt' : 'video/mp2t');
+      return createReadStream(file).pipe(res);
+    }
   }
   if ((url.pathname.startsWith('/movie/') || url.pathname.startsWith('/series/')) && movieFile && existsSync(movieFile)) {
     const size = statSync(movieFile).size;

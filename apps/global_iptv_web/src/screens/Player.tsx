@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
-import { useApp } from '../app/state';
+import { useApp, useLibraryVersion } from '../app/state';
 import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
 import type { Channel } from '../core/xtream';
 import { useKeys } from '../keys';
 import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
+import { loadAspect } from '../core/aspectPrefs';
+import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { tr } from '../i18n';
@@ -47,12 +49,14 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
       ) : (
         programs && <div className="mt-[6px] text-[17px] text-muted">{tr('Guia indisponível para este canal')}</div>
       )}
-      {zap && <div className="mt-2 text-[12px] text-[#7f8aa3]">{zap}</div>}
+      <div className="mt-2 text-[12px] text-[#7f8aa3]">{tr('▲▼ canal · ◀ anterior · ▶ opções (áudio, legendas, proporção)')}</div>
+      {zap && <div className="mt-1 text-[12px] text-[#7f8aa3]">{zap}</div>}
     </div>
   );
 }
 
 export function LivePlayer({ channels, start }: { channels: Channel[]; start: number }) {
+  useLibraryVersion();
   const app = useApp();
   const client = app.client!;
   const [current, setCurrent] = useState(start);
@@ -65,6 +69,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const [lastZap, setLastZap] = useState<number | null>(null);
   const [digits, setDigits] = useState('');
   const [retry, setRetry] = useState(0);
+  const [options, setOptions] = useState(false);
+  const [stats, setStats] = useState(false);
   const zapStart = useRef(0);
   const guideTimer = useRef<ReturnType<typeof setTimeout>>();
   const digitTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -76,9 +82,12 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     guideTimer.current = setTimeout(() => setGuide(false), ms);
   };
 
-  // Sem navegação por setas aqui: as teclas são do leitor.
+  // Sem navegação por setas aqui (as teclas são do leitor), exceto no painel de opções.
   useEffect(() => {
-    pause();
+    if (options) resume();
+    else pause();
+  }, [options]);
+  useEffect(() => {
     return () => {
       resume();
       video.stop();
@@ -112,6 +121,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         setGuide(true);
       },
     });
+    video.setAspect(loadAspect(`live:${channel.id}`));
     if (reused) setBuffering(false);
     setPrograms(null);
     let alive = true;
@@ -131,6 +141,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
 
   useKeys((key) => {
     if (key === 'back') return false; // tratado pela app (volta à lista)
+    if (key === 'tools') return setOptions(true);
     if (key === 'chUp' || key === 'up') return zap(-1);
     if (key === 'chDown' || key === 'down') return zap(1);
     if (key === 'left') return previous !== null ? goTo(previous) : showGuide();
@@ -147,7 +158,12 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       return showGuide(8000);
     }
     if (key === 'guide') return app.replace({ name: 'guide', channels, index: current });
-    if (key === 'info' || key === 'right') return showGuide(8000);
+    if (key === 'info') return showGuide(8000);
+    // Seta direita = painel de opções (como na app Android TV).
+    if (key === 'right') {
+      setGuide(false);
+      return setOptions(true);
+    }
     if (key === 'red') {
       if (!app.library || !channel) return;
       const on = app.library.toggleFavorite(channel);
@@ -167,7 +183,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       return;
     }
     return false;
-  });
+  }, !options);
 
   const sum = summarize(samples);
   const zapText =
@@ -177,6 +193,16 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
 
   return (
     <div className="w-full h-full relative">
+      {stats && <StatsOverlay />}
+      {options && channel && (
+        <PlayerOptions
+          aspectKey={`live:${channel.id}`}
+          favorite={app.library ? { on: app.library.isFavorite(channel.id), toggle: () => app.library?.toggleFavorite(channel) } : undefined}
+          statsOn={stats}
+          onStats={setStats}
+          onClose={() => setOptions(false)}
+        />
+      )}
       {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
       {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[rgba(9,14,28,0.87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid #a77cff' }}>{digits}</div>}
       {buffering && !error && (

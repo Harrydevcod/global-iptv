@@ -1,9 +1,9 @@
 import type { Engine } from '../core/storage';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
 import { Html5Player } from './html5';
-import { FULL, type OpenOptions, type Player, type PlayerEvents, type Rect } from './types';
+import { FULL, NO_TRACKS, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 
-export type { Player, PlayerEvents, Rect } from './types';
+export type { Player, PlayerEvents, Rect, Aspect, Tracks, Track } from './types';
 export { FULL } from './types';
 
 export interface VideoState {
@@ -13,6 +13,11 @@ export interface VideoState {
   underlay: boolean;
   url: string | null;
   engine: string;
+  /** Legenda a mostrar agora (null = nada). */
+  subtitle: string | null;
+  /** Atraso das legendas em ms. */
+  subtitleDelay: number;
+  aspect: Aspect;
 }
 
 /**
@@ -26,7 +31,7 @@ class VideoController {
   private host: HTMLElement | null = null;
   private listeners = new Set<(s: VideoState) => void>();
   private events: PlayerEvents | null = null;
-  state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '' };
+  state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '', subtitle: null, subtitleDelay: 0, aspect: 'fit' };
 
   attach(host: HTMLElement): void {
     this.host = host;
@@ -45,6 +50,8 @@ class VideoController {
       if (!this.host) throw new Error('VideoLayer ainda não montado');
       const useAv = (this.engine === 'avplay' || this.engine === 'auto') && avplayAvailable();
       this.player = useAv ? new AvPlayPlayer(this.host) : new Html5Player(this.host);
+      this.player.onSubtitle = (text) => this.update({ subtitle: text });
+      this.player.setAspect(this.state.aspect);
     }
     return this.player;
   }
@@ -67,7 +74,7 @@ class VideoController {
       onError: (m) => this.events?.onError(m),
       onEnded: () => this.events?.onEnded?.(),
     }, options);
-    this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name });
+    this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name, subtitle: null, subtitleDelay: 0 });
     return false;
   }
 
@@ -95,6 +102,38 @@ class VideoController {
   setRect(rect: Rect): void {
     this.player?.setRect(rect);
     this.update({ rect });
+  }
+
+  tracks(): Tracks {
+    return this.player?.tracks() ?? NO_TRACKS;
+  }
+
+  selectAudio(id: number): void {
+    this.player?.selectAudio(id);
+  }
+
+  selectText(id: number): void {
+    this.player?.selectText(id);
+    if (id < 0) this.update({ subtitle: null });
+  }
+
+  setSubtitleDelay(ms: number): void {
+    this.player?.setSubtitleDelay(ms);
+    this.update({ subtitleDelay: ms });
+  }
+
+  aspects(): Aspect[] {
+    return this.player?.aspects ?? ['fit'];
+  }
+
+  setAspect(aspect: Aspect): void {
+    const ok = this.aspects().includes(aspect) ? aspect : 'fit';
+    this.player?.setAspect(ok);
+    this.update({ aspect: ok });
+  }
+
+  stats(): [string, string][] {
+    return this.player?.stats() ?? [];
   }
 
   stop(): void {

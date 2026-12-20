@@ -5,6 +5,8 @@ import type { VodItem } from '../core/xtream';
 import { useKeys } from '../keys';
 import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
+import { loadAspect } from '../core/aspectPrefs';
+import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { tr } from '../i18n';
@@ -31,6 +33,8 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const [error, setError] = useState('');
   const [time, setTime] = useState({ position: 0, duration: 0 });
   const [seekTo, setSeekTo] = useState<number | null>(null);
+  const [options, setOptions] = useState(false);
+  const [stats, setStats] = useState(false);
   const osdTimer = useRef<ReturnType<typeof setTimeout>>();
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const item = queue[index];
@@ -49,8 +53,13 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     if (it && t.duration) app.progress?.record(it, t.position, t.duration, series, app.privateMode);
   };
 
+  // Setas do leitor; o painel de opções usa a navegação normal.
   useEffect(() => {
-    pauseNav();
+    if (options) resumeNav();
+    else pauseNav();
+  }, [options]);
+
+  useEffect(() => {
     const poll = setInterval(() => setTime(video.time()), 500);
     const keep = setInterval(save, 10000);
     return () => {
@@ -101,6 +110,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       },
       { startAt },
     );
+    video.setAspect(loadAspect('vod'));
   }, [index]);
 
   const go = (i: number) => {
@@ -132,6 +142,11 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
 
   useKeys((key) => {
     if (key === 'back') return false;
+    // Seta baixo ou Tools = painel de opções (áudio, legendas, proporção…).
+    if (key === 'down' || key === 'tools') {
+      setOsd(false);
+      return setOptions(true);
+    }
     if (key === 'ok' || key === 'playPause') {
       if (error) {
         video.stop();
@@ -148,9 +163,9 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     if (key === 'left') return seekBy(-10000);
     if (key === 'chDown') return go(index + 1);
     if (key === 'chUp') return go(index - 1);
-    if (key === 'up' || key === 'down' || key === 'info') return showOsd(5000);
+    if (key === 'up' || key === 'info') return showOsd(5000);
     return false;
-  });
+  }, !options);
 
   const pos = seekTo ?? time.position;
   const frac = time.duration ? Math.min(1, pos / time.duration) : 0;
@@ -163,6 +178,8 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
           <Spinner size={56} />
         </div>
       )}
+      {stats && <StatsOverlay />}
+      {options && <PlayerOptions aspectKey="vod" statsOn={stats} onStats={setStats} onClose={() => setOptions(false)} />}
       {paused && !osd && (
         <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'rgba(9,14,28,0.7)' }}>
           <Icon name="pause" size={32} />
@@ -193,7 +210,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
             <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
           </div>
           <div className="mt-3 text-[13px] text-[#7f8aa3]">
-            {tr('OK pausa · ◀ ▶ 10 s')}{queue.length > 1 ? ` · ${tr('CH± episódio')}${hasNext ? ` (${tr('a seguir: {0}', queue[index + 1].name)})` : ''}` : ''}
+            {tr('OK pausa · ◀ ▶ 10 s · ▼ opções')}{queue.length > 1 ? ` · ${tr('CH± episódio')}${hasNext ? ` (${tr('a seguir: {0}', queue[index + 1].name)})` : ''}` : ''}
           </div>
         </div>
       )}

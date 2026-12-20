@@ -7,6 +7,32 @@ export interface PlayerEvents {
   onEnded?(): void;
 }
 
+/** Faixa de áudio ou de legendas do vídeo. id = índice do próprio motor. */
+export interface Track {
+  id: number;
+  label: string;
+}
+
+export interface Tracks {
+  audio: Track[];
+  text: Track[];
+  /** id da faixa ativa; -1 = nenhuma (legendas desligadas). */
+  audioId: number;
+  textId: number;
+}
+
+export const NO_TRACKS: Tracks = { audio: [], text: [], audioId: -1, textId: -1 };
+
+/** Proporção da imagem (como AspectMode da app Android). */
+export type Aspect = 'fit' | 'fill' | 'wide' | 'classic';
+
+/** Retângulo ocupado pela imagem dentro de [r] para uma proporção forçada. */
+export function aspectRect(r: Rect, aspect: Aspect): Rect {
+  if (aspect !== 'classic') return r;
+  const w = Math.min(r.w, Math.round((r.h * 4) / 3));
+  return { x: r.x + Math.round((r.w - w) / 2), y: r.y, w, h: r.h };
+}
+
 export interface OpenOptions {
   /** Começar nesta posição (ms), para "Continuar". */
   startAt?: number;
@@ -35,6 +61,20 @@ export interface Player {
   /** Posição e duração em ms (duração 0 = direto ou desconhecida). */
   time(): { position: number; duration: number };
   setRect(rect: Rect): void;
+  /** Faixas de áudio/legendas que o motor conhece (pode mudar depois de abrir). */
+  tracks(): Tracks;
+  selectAudio(id: number): void;
+  /** -1 desliga as legendas do vídeo. */
+  selectText(id: number): void;
+  /** Atraso das legendas em ms (+ mostra mais tarde). */
+  setSubtitleDelay(ms: number): void;
+  /** Proporções que este motor consegue fazer. */
+  readonly aspects: Aspect[];
+  setAspect(aspect: Aspect): void;
+  /** Linhas "nome: valor" para a janela de estatísticas. */
+  stats(): [string, string][];
+  /** Texto da legenda a mostrar agora (a app desenha-o por cima do vídeo). */
+  onSubtitle: ((text: string | null) => void) | null;
   stop(): void;
   destroy(): void;
 }

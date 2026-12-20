@@ -1,4 +1,5 @@
-import type { OpenOptions, Player, PlayerEvents, Rect } from './types';
+import { NO_TRACKS, aspectRect, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
+import { channelsLabel, trackLabel } from './trackNames';
 import { tr } from '../i18n';
 
 // Leitor nativo da Samsung: https://developer.samsung.com/smarttv/develop/api-references/samsung-product-api-references/avplay-api.html
@@ -19,6 +20,38 @@ interface AVPlay {
   seekTo(ms: number, ok?: () => void, fail?: () => void): void;
   getCurrentTime(): number;
   getDuration(): number;
+  getTotalTrackInfo?(): StreamInfo[];
+  getCurrentStreamInfo?(): StreamInfo[];
+  setSelectTrack?(type: string, index: number): void;
+  setSilentSubtitle?(silent: boolean): void;
+  setSubtitlePosition?(ms: number): void;
+  getStreamingProperty?(name: string): string;
+}
+
+interface StreamInfo {
+  index: number;
+  type: 'VIDEO' | 'AUDIO' | 'TEXT' | string;
+  extra_info: string;
+}
+
+function extra(info: StreamInfo): Record<string, string> {
+  try {
+    return JSON.parse(info.extra_info) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** Texto da legenda sem etiquetas (<i>, <font>…). */
+export function plainSubtitle(text: string): string {
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
 }
 
 function api(): AVPlay | null {
@@ -35,6 +68,11 @@ export class AvPlayPlayer implements Player {
   private obj: HTMLObjectElement;
   private session = 0;
   private rect: Rect = { x: 0, y: 0, w: 1280, h: 720 };
+  private aspect: Aspect = 'fit';
+  private textOn = false;
+  private subTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly aspects: Aspect[] = ['fit', 'wide', 'classic'];
+  onSubtitle: ((text: string | null) => void) | null = null;
 
   constructor(host: HTMLElement) {
     this.obj = document.createElement('object');
@@ -44,12 +82,116 @@ export class AvPlayPlayer implements Player {
   }
 
   private applyRect(av: AVPlay): void {
-    const r = this.rect;
+    const r = aspectRect(this.rect, this.aspect);
     try {
       av.setDisplayRect(Math.round(r.x * k), Math.round(r.y * k), Math.round(r.w * k), Math.round(r.h * k));
+      av.setDisplayMethod(this.aspect === 'fit' ? 'PLAYER_DISPLAY_MODE_LETTER_BOX' : 'PLAYER_DISPLAY_MODE_FULL_SCREEN');
     } catch {
       // ainda não aberto
     }
+  }
+
+  setAspect(aspect: Aspect): void {
+    this.aspect = this.aspects.includes(aspect) ? aspect : 'fit';
+    const av = api();
+    if (av && av.getState() !== 'NONE') this.applyRect(av);
+  }
+
+  private showSubtitle(text: string | null, ms = 0): void {
+    clearTimeout(this.subTimer);
+    this.onSubtitle?.(text);
+    if (text && ms > 0) this.subTimer = setTimeout(() => this.onSubtitle?.(null), ms);
+  }
+
+  tracks(): Tracks {
+    const av = api();
+    if (!av?.getTotalTrackInfo || av.getState() === 'NONE') return NO_TRACKS;
+    try {
+      const all = av.getTotalTrackInfo();
+      const cur = av.getCurrentStreamInfo?.() ?? [];
+      const audio = all.filter((t) => t.type === 'AUDIO').map((t, i) => {
+        const x = extra(t);
+        return { id: t.index, label: trackLabel(i, x.language, [x.fourCC, channelsLabel(Number(x.channels))].filter(Boolean).join(' ')) };
+      });
+      const text = all.filter((t) => t.type === 'TEXT').map((t, i) => {
+        const x = extra(t);
+        return { id: t.index, label: trackLabel(i, x.track_lang || x.language) };
+      });
+      const audioId = cur.find((t) => t.type === 'AUDIO')?.index ?? audio[0]?.id ?? -1;
+      const curText = cur.find((t) => t.type === 'TEXT')?.index;
+      return { audio, text, audioId, textId: this.textOn && curText !== undefined ? curText : -1 };
+    } catch {
+      return NO_TRACKS;
+    }
+  }
+
+  selectAudio(id: number): void {
+    try {
+      api()?.setSelectTrack?.('AUDIO', id);
+    } catch {
+      // segue
+    }
+  }
+
+  selectText(id: number): void {
+    const av = api();
+    if (!av) return;
+    try {
+      if (id < 0) {
+        this.textOn = false;
+        av.setSilentSubtitle?.(true);
+        this.showSubtitle(null);
+        return;
+      }
+      av.setSelectTrack?.('TEXT', id);
+      av.setSilentSubtitle?.(false);
+      this.textOn = true;
+    } catch {
+      // segue
+    }
+  }
+
+  setSubtitleDelay(ms: number): void {
+    try {
+      api()?.setSubtitlePosition?.(Math.round(ms));
+    } catch {
+      // segue
+    }
+  }
+
+  stats(): [string, string][] {
+    const av = api();
+    if (!av || av.getState() === 'NONE') return [];
+    const out: [string, string][] = [['Motor', 'AVPlay']];
+    try {
+      for (const t of av.getCurrentStreamInfo?.() ?? []) {
+        const x = extra(t);
+        if (t.type === 'VIDEO') {
+          if (x.Width && x.Height) out.push(['Resolução', `${x.Width}x${x.Height}`]);
+          if (x.fourCC) out.push(['Vídeo', x.fourCC]);
+          if (x.framerate) out.push(['Imagens/s', String(Math.round(Number(x.framerate) / (Number(x.framerate) > 1000 ? 1000 : 1)))]);
+          if (Number(x.Bit_rate) > 0) out.push(['Débito do vídeo', `${(Number(x.Bit_rate) / 1e6).toFixed(1)} Mbit/s`]);
+        } else if (t.type === 'AUDIO') {
+          out.push(['Áudio', [x.fourCC, channelsLabel(Number(x.channels)), x.sample_rate ? `${Math.round(Number(x.sample_rate) / 1000)} kHz` : ''].filter(Boolean).join(' · ')]);
+        }
+      }
+    } catch {
+      // segue
+    }
+    try {
+      const bw = Number(av.getStreamingProperty?.('CURRENT_BANDWIDTH'));
+      if (bw > 0) out.push(['Ligação', `${(bw / 1e6).toFixed(1)} Mbit/s`]);
+    } catch {
+      // nem todos os conteúdos têm
+    }
+    try {
+      const { position } = this.time();
+      out.push(['Estado', av.getState()]);
+      if (position) out.push(['Posição', `${Math.round(position / 1000)} s`]);
+    } catch {
+      // segue
+    }
+    return out;
   }
 
   setRect(rect: Rect): void {
@@ -68,7 +210,8 @@ export class AvPlayPlayer implements Player {
     try {
       av.open(url);
       this.applyRect(av);
-      av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
+      this.textOn = false;
+      this.showSubtitle(null);
       av.setTimeoutForBuffering?.(10);
       av.setListener({
         onbufferingstart: () => live() && events.onBuffering(true),
@@ -79,6 +222,9 @@ export class AvPlayPlayer implements Player {
             events.onBuffering(false);
             events.onFirstFrame();
           }
+        },
+        onsubtitlechange: (duration: unknown, text: unknown) => {
+          if (live() && this.textOn) this.showSubtitle(plainSubtitle(String(text ?? '')) || null, Number(duration) || 4000);
         },
         onerror: (e: unknown) => live() && events.onError(tr('Erro do leitor: {0}', String(e))),
         onstreamcompleted: () => {
@@ -153,6 +299,7 @@ export class AvPlayPlayer implements Player {
 
   stop(): void {
     this.session++;
+    this.showSubtitle(null);
     const av = api();
     if (av) this.close(av);
   }

@@ -31,6 +31,19 @@ function devProxy(): Plugin {
           // Range: para andar para a frente/trás nos filmes.
           const range = req.headers.range;
           const upstream = await fetch(target, { redirect: 'follow', headers: range ? { range } : {} });
+          // Listas HLS: os endereços relativos passam também pelo proxy.
+          if (/\.m3u8(\?|$)/.test(new URL(upstream.url).pathname + new URL(upstream.url).search) || /mpegurl/i.test(upstream.headers.get('content-type') ?? '')) {
+            const base = upstream.url;
+            const wrap = (u: string) => `/__proxy?url=${encodeURIComponent(new URL(u, base).toString())}`;
+            const text = (await upstream.text())
+              .split('\n')
+              .map((l) => (l && !l.startsWith('#') ? wrap(l.trim()) : l.replace(/URI="([^"]+)"/g, (_m, u: string) => `URI="${wrap(u)}"`)))
+              .join('\n');
+            res.statusCode = upstream.status;
+            res.setHeader('content-type', 'application/vnd.apple.mpegurl');
+            res.setHeader('access-control-allow-origin', '*');
+            return res.end(text);
+          }
           res.statusCode = upstream.status;
           for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
             const v = upstream.headers.get(h);
