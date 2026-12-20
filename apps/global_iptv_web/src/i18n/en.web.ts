@@ -249,4 +249,9 @@ export const enWeb: Record<string, string> = {
   "{0} categorias": "{0} categories",
   "{0} filmes": "{0} movies",
   "{0} séries": "{0} series",
+  "A descrição é traduzida pela IA das legendas. Com a chave TMDB também os títulos e géneros.": "The description is translated by the subtitles AI. With the TMDB key, titles and genres too.",
+  "Automático: todo o catálogo.": "Automatic: the whole catalogue.",
+  "Grátis em themoviedb.org > Definições > API.": "Free at themoviedb.org > Settings > API.",
+  "Precisa da chave TMDB (abaixo) ou de uma chave de IA (em Legendas online).": "Needs the TMDB key (below) or an AI key (in Online subtitles).",
+  "Só destaques": "Highlights only",
 };

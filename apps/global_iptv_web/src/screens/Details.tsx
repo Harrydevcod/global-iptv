@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { localizeInfo } from '../core/contentLang';
 import { useApp, useProgressVersion } from '../app/state';
 import { loadInfo, peekVod } from '../core/vodCache';
 import { ratingOf, type VodInfo, type VodItem } from '../core/xtream';
@@ -23,7 +24,12 @@ export function Details({ item }: { item: VodItem }) {
   useEffect(() => {
     let alive = true;
     loadInfo(app.client!, item)
-      .then((i) => alive && setInfo(i))
+      .then((i) => {
+        if (!alive) return;
+        setInfo(i);
+        // Título, descrição e géneros na língua de Definições (TMDB ou IA), quando houver chave.
+        void localizeInfo(item, i).then((l) => alive && l !== i && setInfo(l));
+      })
       .catch(() => undefined)
       .finally(() => alive && setLoading(false));
     return () => {

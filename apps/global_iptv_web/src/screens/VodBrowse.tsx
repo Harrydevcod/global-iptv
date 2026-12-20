@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
 import { useAllowed, useApp, useProgressVersion } from '../app/state';
 import { useBack } from '../app/back';
 import { cleanCategoryName } from '../core/categories';
@@ -245,10 +246,12 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
   useBack(() => false);
 
   const allowed = useAllowed(data?.items ?? [], data?.categories);
-  const all = allowed.items;
-  const lockKey = `${allowed.hidden}|${app.profile.id}`;
+  const countries = loadVodCountries(app.profile.id);
+  const lockKey = `${allowed.hidden}|${app.profile.id}|${countries.codes.join(',')}|${countries.limit}`;
+  const view = useMemo(() => applyVodCountries(allowed.items, allowed.categories, countries), [data, lockKey]);
+  const all = view.items;
   const counts = useMemo(() => countBy(all), [data, lockKey]);
-  const groups = useMemo(() => buildGroups(allowed.categories, counts, mode), [data, counts, mode, lockKey]);
+  const groups = useMemo(() => buildGroups(view.categories, counts, mode), [data, counts, mode, lockKey]);
   const years = useMemo(() => Array.from(new Set(all.map((i) => i.year).filter(Boolean))).sort((a, b) => b - a), [data, lockKey]);
   const fraction = (i: VodItem) => app.progress?.fraction(i) ?? 0;
 
@@ -263,7 +266,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
 
   const featured = useMemo(() => {
     const liked = new Set(all.filter((i) => fraction(i) > 0).map((i) => i.categoryId));
-    return pickFeatured(all, { liked, fraction });
+    return pickFeatured(view.featuredPool, { liked, fraction });
   }, [data, lockKey]);
 
   const rows = useMemo(() => {
@@ -285,7 +288,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         if (l.length < 20) l.push(i);
       } else byCat.set(i.categoryId, [i]);
     }
-    for (const c of allowed.categories) {
+    for (const c of view.categories) {
       const l = byCat.get(c.id);
       if (!l) continue;
       out.push({ id: 'c' + c.id, title: cleanCategoryName(c.name), items: l, categoryId: c.id });

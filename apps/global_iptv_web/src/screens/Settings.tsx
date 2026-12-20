@@ -20,6 +20,9 @@ import { TextField } from '../ui/TextField';
 import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneKeys } from '../subtitles/phone';
 import { PhonePanel } from './PhoneLoginPanel';
+import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
+import { loadVodCountries, saveVodCountries, VOD_COUNTRY_CHOICES } from '../core/vodCountries';
+import { countryByCode } from '../core/categories';
 import { MAX_SUB_LANGS, SUB_LANGS, subLangName, toggleSubLang } from '../subtitles/prefs';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
@@ -187,6 +190,99 @@ function SubtitleKeys() {
           onClose={() => setPhone(false)}
         />
       )}
+    </div>
+  );
+}
+
+/** Países preferidos em Filmes e Séries (por perfil). */
+function VodCountryPrefs() {
+  const app = useApp();
+  const [v, setV] = useState(() => loadVodCountries(app.profile.id));
+  const set = (next: typeof v) => {
+    setV(next);
+    saveVodCountries(app.profile.id, next);
+  };
+  const names = v.codes.map((c) => countryByCode(c)?.name ?? c).join(', ');
+  return (
+    <div className="py-2">
+      <div className="flex items-center">
+        <Icon name="public" size={24} style={{ color: '#b6bfd3' }} />
+        <div className="ml-4 flex-1 min-w-0">
+          <div className="text-[16px]">{tr('Filmes e séries: países e línguas')}</div>
+          <div className="text-[13px] text-muted">
+            {v.codes.length ? (v.limit ? names : tr('{0} (só destaques)', names)) : tr('Automático: todo o catálogo.')}
+          </div>
+        </div>
+        <Segmented<number>
+          className="w-[300px]"
+          focusPrefix="vodc"
+          value={v.limit ? 1 : 0}
+          onChange={(x) => set({ ...v, limit: x === 1 })}
+          options={[
+            { value: 1, label: tr('Tudo') },
+            { value: 0, label: tr('Só destaques') },
+          ]}
+        />
+      </div>
+      <div className="mt-3 ml-10 flex flex-wrap">
+        {VOD_COUNTRY_CHOICES.map((c) => {
+          const on = v.codes.includes(c);
+          return (
+            <div key={c} className="mr-2 mb-2">
+              <Button
+                focusKey={`vodc-${c}`}
+                variant={on ? 'filled' : 'outlined'}
+                label={countryByCode(c)?.name ?? c}
+                onPress={() => set({ ...v, codes: on ? v.codes.filter((x) => x !== c) : [...v.codes, c] })}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Língua dos títulos e descrições de filmes e séries (TMDB ou IA). */
+function ContentLangPrefs() {
+  const [c, setC] = useState(loadContentSettings);
+  const ai = loadSubtitleSettings().aiKey.trim();
+  const set = (patch: Partial<typeof c>) => {
+    const next = { ...c, ...patch };
+    setC(next);
+    saveContentSettings(next);
+  };
+  return (
+    <div className="py-2">
+      <div className="flex items-center">
+        <Icon name="translate" size={24} style={{ color: '#b6bfd3' }} />
+        <div className="ml-4 flex-1 min-w-0">
+          <div className="text-[16px]">{tr('Títulos e descrições')}</div>
+          <div className="text-[13px] text-muted">
+            {c.tmdbKey.trim()
+              ? tr('Título, descrição e géneros oficiais do TMDB nesta língua.')
+              : ai
+                ? tr('A descrição é traduzida pela IA das legendas. Com a chave TMDB também os títulos e géneros.')
+                : tr('Precisa da chave TMDB (abaixo) ou de uma chave de IA (em Legendas online).')}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 ml-10 flex flex-wrap">
+        {contentLanguages.map((l) => (
+          <div key={l.code || 'orig'} className="mr-2 mb-2">
+            <Button
+              focusKey={`clang-${l.code || 'orig'}`}
+              variant={c.lang === l.code ? 'filled' : 'outlined'}
+              label={lang() === 'en' ? l.en : l.pt}
+              onPress={() => set({ lang: l.code })}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 ml-10">
+        <TextField label={tr('Chave da API do TMDB (v3)')} value={c.tmdbKey} onChange={(v) => set({ tmdbKey: v.trim() })} focusKey="key-tmdb" dense />
+        <div className="mt-1 text-[12px] text-muted">{tr('Grátis em themoviedb.org > Definições > API.')}</div>
+      </div>
     </div>
   );
 }
@@ -419,11 +515,13 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
+              <VodCountryPrefs />
             </Section>
             <Section title={tr('Idioma')}>
-              <Row icon="public" title={tr('Idioma da app')} subtitle={tr('Os nomes dos canais e dos filmes vêm do fornecedor e não mudam.')}>
+              <Row icon="public" title={tr('Idioma da app')} subtitle={tr('Menus, botões e mensagens.')}>
                 <Segmented<Lang> className="w-[300px]" focusPrefix="lang" value={lang()} onChange={setLang} options={languages} />
               </Row>
+              <ContentLangPrefs />
             </Section>
             <Section title={tr('Leitor')}>
               <Row icon="smart_display" title={tr('Formato do direto')} subtitle={tr('TS abre mais depressa; HLS ajuda em redes instáveis.')}>
