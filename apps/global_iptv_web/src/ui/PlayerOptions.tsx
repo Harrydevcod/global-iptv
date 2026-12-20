@@ -9,7 +9,9 @@ import type { IconName } from './icons';
 import { Spinner } from './Spinner';
 import { findSubtitleFiles, readUsbFile, UsbError, type UsbFile } from '../platform/usb';
 import { decodeSubtitle, matchScore, parseSubtitles } from '../subtitles/parse';
-import { configuredProviders, describeError, queryFromTitle, searchAll, type SubtitleResult } from '../subtitles/online';
+import { configuredProviders, describeError, loadSubtitleSettings, queryFromTitle, searchAll, type SubtitleResult } from '../subtitles/online';
+import { SubtitleTranslator, engines } from '../subtitles/translate';
+import { lang } from '../i18n';
 
 // Painel de opções do leitor (lib/tv/player_options.dart): áudio, legendas,
 // sincronizar, proporção, favorito e estatísticas. O vídeo continua por trás.
@@ -76,7 +78,7 @@ export interface PlayerOptionsProps {
 }
 
 export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
-  const [view, setView] = useState<'main' | 'usb' | 'online'>('main');
+  const [view, setView] = useState<'main' | 'usb' | 'online' | 'translate'>('main');
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
   const [tracks, setTracks] = useState<Tracks>(() => video.tracks());
   const [state, setState] = useState(video.state);
@@ -125,6 +127,8 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
       >
         {view === 'usb' ? (
           <UsbPicker title={title ?? ''} onDone={() => setView('main')} />
+        ) : view === 'translate' ? (
+          <TranslateView onDone={() => setView('main')} />
         ) : view === 'online' ? (
           <OnlinePicker title={title ?? ''} onDone={() => setView('main')} />
         ) : (
@@ -149,6 +153,7 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
               <Option key={`t${t.id}`} label={t.label} selected={t.id === textId} onPress={() => pickText(t.id)} />
             ))}
             {state.external && <Option label={state.external} sub={tr('Ficheiro de legenda')} selected onPress={() => undefined} />}
+            {state.external && <Option icon="translate" label={lang() === 'en' ? tr('Traduzir para inglês') : tr('Traduzir para português')} sub={tr('Com IA (Gemini ou Groq)')} onPress={() => setView('translate')} />}
           </>
         ) : (
           <Note>{tr('Este vídeo não traz legendas.')}</Note>
@@ -367,6 +372,72 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
         </>
       )}
       <Option focusKey="online-back" icon="arrow_back" label={tr('Voltar')} onPress={onDone} />
+    </>
+  );
+}
+
+/** Traduz a legenda de ficheiro em uso, lote a lote, com a chave de IA do cliente. */
+function TranslateView({ onDone }: { onDone(): void }) {
+  const settings = loadSubtitleSettings();
+  const [progress, setProgress] = useState<[number, number]>([0, 0]);
+  const [error, setError] = useState('');
+  const [worker] = useState(() => (settings.aiKey ? new SubtitleTranslator(engines[settings.aiEngine], settings.aiKey) : null));
+
+  // Voltar fecha o painel e a tradução continua; só "Cancelar" a pára.
+  useBack(() => {
+    onDone();
+    return true;
+  });
+
+  useEffect(() => {
+    setTimeout(() => setFocus('translate-stop'), 0);
+    const cues = video.externalCues();
+    const label = video.state.external ?? '';
+    if (!worker || !cues) return;
+    const en = lang() === 'en';
+    void worker
+      .translate(cues, en ? 'English' : 'português de Portugal', (d, t) => setProgress([d, t]))
+      .then((out) => {
+        // Só se ainda estiver a ver a mesma legenda (e o mesmo vídeo).
+        if (video.state.external !== label || video.externalCues() !== cues) return;
+        video.setExternal(out, `${label} (${en ? 'EN' : 'PT'})`);
+        onDone();
+      })
+      .catch((e) => setError(describeError(e)));
+  }, []);
+
+  const [done, total] = progress;
+  return (
+    <>
+      <div className="flex items-center px-3">
+        <Icon name="translate" size={24} />
+        <span className="ml-3 text-[20px] font-bold">{tr('Traduzir legenda')}</span>
+      </div>
+      {!worker ? (
+        <Note>{tr('Ponha a chave grátis do Gemini ou do Groq em Definições > Legendas online.')}</Note>
+      ) : error ? (
+        <div className="mt-3 px-3 text-[14px] text-[#ff8a80]">{error}</div>
+      ) : (
+        <>
+          <div className="mt-4 flex items-center px-3 text-[14px] text-muted">
+            <Spinner size={24} />
+            <span className="ml-3">{total ? tr('A traduzir {0} de {1} falas…', done, total) : tr('A traduzir…')}</span>
+          </div>
+          <div className="mx-3 mt-3 h-[6px] rounded bg-[rgba(255,255,255,0.2)]">
+            <div className="h-[6px] rounded bg-primary" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+          </div>
+          <Note>{tr('Pode fechar o painel e continuar a ver: a legenda muda sozinha quando acabar.')}</Note>
+        </>
+      )}
+      <Option
+        focusKey="translate-stop"
+        icon={worker && !error ? 'close' : 'arrow_back'}
+        label={worker && !error ? tr('Cancelar') : tr('Voltar')}
+        onPress={() => {
+          worker?.cancel();
+          onDone();
+        }}
+      />
     </>
   );
 }

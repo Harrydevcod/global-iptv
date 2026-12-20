@@ -203,14 +203,17 @@ const KEY = 'giptv.subtitles';
 export interface SubtitleSettings {
   opensubtitles: string;
   subdl: string;
+  /** Tradução por IA. */
+  aiEngine: 'gemini' | 'groq';
+  aiKey: string;
 }
 
 export function loadSubtitleSettings(): SubtitleSettings {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SubtitleSettings>;
-    return { opensubtitles: v.opensubtitles ?? '', subdl: v.subdl ?? '' };
+    return { opensubtitles: v.opensubtitles ?? '', subdl: v.subdl ?? '', aiEngine: v.aiEngine === 'groq' ? 'groq' : 'gemini', aiKey: v.aiKey ?? '' };
   } catch {
-    return { opensubtitles: '', subdl: '' };
+    return { opensubtitles: '', subdl: '', aiEngine: 'gemini', aiKey: '' };
   }
 }
 

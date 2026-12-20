@@ -86,6 +86,23 @@ function SubtitleKeys() {
           <TextField label={tr('Chave SubDL')} value={s.subdl} onChange={(v) => set({ subdl: v.trim() })} focusKey="key-subdl" dense />
         </div>
       </div>
+      <div className="mt-4 text-[13px] text-muted">
+        {tr('Tradução por IA: chave grátis em aistudio.google.com (Gemini) ou console.groq.com (Groq).')}
+      </div>
+      <div className="mt-3 flex items-center">
+        <Segmented<'gemini' | 'groq'>
+          className="w-[240px] mr-3"
+          value={s.aiEngine}
+          onChange={(v) => set({ aiEngine: v })}
+          options={[
+            { value: 'gemini', label: 'Gemini' },
+            { value: 'groq', label: 'Groq' },
+          ]}
+        />
+        <div className="flex-1">
+          <TextField label={tr('Chave da IA')} value={s.aiKey} onChange={(v) => set({ aiKey: v.trim() })} focusKey="key-ai" dense />
+        </div>
+      </div>
     </div>
   );
 }

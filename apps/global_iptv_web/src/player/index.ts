@@ -146,6 +146,11 @@ class VideoController {
     this.update({ external: label, subtitle: null });
   }
 
+  /** Falas da legenda de ficheiro em uso (para traduzir). */
+  externalCues(): Cue[] | null {
+    return this.cues;
+  }
+
   private clearExternal(): void {
     if (!this.cues) return;
     this.cues = null;

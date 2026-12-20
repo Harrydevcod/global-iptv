@@ -187,4 +187,14 @@ export const enWeb: Record<string, string> = {
   'SubDL respondeu {0}.': 'SubDL answered {0}.',
   'Chave OpenSubtitles': 'OpenSubtitles key',
   'Chave SubDL': 'SubDL key',
+  // Tradução por IA
+  'A traduzir…': 'Translating…',
+  'Chave da IA': 'AI key',
+  'Com IA (Gemini ou Groq)': 'With AI (Gemini or Groq)',
+  'Pode fechar o painel e continuar a ver: a legenda muda sozinha quando acabar.': 'You can close the panel and keep watching: the subtitle switches by itself when done.',
+  'Ponha a chave grátis do Gemini ou do Groq em Definições > Legendas online.': 'Add the free Gemini or Groq key in Settings > Online subtitles.',
+  'Traduzir para inglês': 'Translate to English',
+  'Tradução por IA: chave grátis em aistudio.google.com (Gemini) ou console.groq.com (Groq).': 'AI translation: free key at aistudio.google.com (Gemini) or console.groq.com (Groq).',
+  '{0} recusou a chave. Confirme-a em Definições.': '{0} rejected the key. Check it in Settings.',
+  '{0} respondeu {1}.': '{0} answered {1}.',
 };
