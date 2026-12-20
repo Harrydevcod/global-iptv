@@ -9,7 +9,7 @@ Testado para: Samsung UN43TU700 (2020, Tizen 5.5). Tempo da 1.ª vez: cerca de 4
    <https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html>.
 2. Instalar em `C:\tizen-studio` (precisa de ~5 GB livres; no D: o instalador encheu o disco). Pede o Java só se faltar.
    Abrir o Package Manager com Windows + R > `C:\tizen-studio\package-manager\package-manager.exe` (como administrador).
-   Se os downloads derem erro 403, em `C:\tizen-studio\.info\repository.info` usar o servidor oficial `http://download.tizen.org/sdk/tizenstudio/official`.
+   Se os downloads derem erro 403, em `C:\tizen-studio\.info\repository.info` pôr `Repository: http://download.tizen.org/sdk/tizenstudio` e, numa linha separada, `Distribution: official`.
 3. Abrir o **Package Manager** (abre no fim da instalação):
    - separador **Main SDK**: instalar **Tizen SDK tools**;
    - separador **Extension SDK**: instalar **TV Extensions** (a versão mais recente) e **Samsung Certificate Extension**.
