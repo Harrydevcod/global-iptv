@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { PinDialog } from '../ui/PinDialog';
 import { lang, languages, setLang, tr, type Lang } from '../i18n';
-import { useUpdater } from '../core/appUpdate';
+import { lastUpdateCheck, useUpdater } from '../core/appUpdate';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -55,12 +55,20 @@ function updateText(up: NonNullable<ReturnType<typeof useUpdater>>): string {
   }
 }
 
+function withTime(text: string): string {
+  const t = lastUpdateCheck();
+  if (!t) return text;
+  const hh = String(t.getHours()).padStart(2, '0');
+  const mm = String(t.getMinutes()).padStart(2, '0');
+  return `${text} ${tr('Última procura às {0}.', `${hh}:${mm}`)}`;
+}
+
 /** Atualização automática (só no pacote da TV). */
 function UpdateRow() {
   const up = useUpdater()!;
   const busy = up.status === 'checking' || up.status === 'downloading';
   return (
-    <Row icon="system_update" title={tr('Atualizações')} subtitle={updateText(up)}>
+    <Row icon="system_update" title={tr('Atualizações')} subtitle={withTime(updateText(up))}>
       {up.status === 'ready' ? (
         <Button focusKey="update-restart" label={tr('Abrir já a versão nova')} onPress={() => up.restart()} />
       ) : (

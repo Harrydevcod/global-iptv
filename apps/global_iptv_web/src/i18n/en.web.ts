@@ -134,4 +134,5 @@ export const enWeb: Record<string, string> = {
   'Atualizações': 'Updates',
   'Abrir já a versão nova': 'Open the new version now',
   'Procurar agora': 'Check now',
+  'Última procura às {0}.': 'Last checked at {0}.',
 };
