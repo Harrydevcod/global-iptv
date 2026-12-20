@@ -7,7 +7,9 @@ Testado para: Samsung UN43TU700 (2020, Tizen 5.5). Tempo da 1.ª vez: cerca de 4
 
 1. Descarregar o **Tizen Studio** (instalador com IDE) em
    <https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html>.
-2. Instalar em `D:\tizen-studio` (o disco C: está cheio). Pede o Java só se faltar.
+2. Instalar em `C:\tizen-studio` (precisa de ~5 GB livres; no D: o instalador encheu o disco). Pede o Java só se faltar.
+   Abrir o Package Manager com Windows + R > `C:\tizen-studio\package-manager\package-manager.exe` (como administrador).
+   Se os downloads derem erro 403, em `C:\tizen-studio\.info\repository.info` usar o servidor oficial `http://download.tizen.org/sdk/tizenstudio/official`.
 3. Abrir o **Package Manager** (abre no fim da instalação):
    - separador **Main SDK**: instalar **Tizen SDK tools**;
    - separador **Extension SDK**: instalar **TV Extensions** (a versão mais recente) e **Samsung Certificate Extension**.
@@ -23,7 +25,7 @@ Testado para: Samsung UN43TU700 (2020, Tizen 5.5). Tempo da 1.ª vez: cerca de 4
 ## 3. Criar o certificado Samsung (uma vez; acrescentar cada TV nova)
 
 1. No Tizen Studio: **Tools > Device Manager > Remote Device Manager > +**, escrever o IP da TV e ligar.
-   A TV aparece na lista. (Em alternativa, no PowerShell: `D:\tizen-studio\tools\sdb.exe connect 192.168.1.50`.)
+   A TV aparece na lista. (Em alternativa, no PowerShell: `C:\tizen-studio\tools\sdb.exe connect 192.168.1.50`.)
 2. **Tools > Certificate Manager > +** (novo perfil) e escolher **Samsung**, tipo **TV**.
 3. Nome do perfil: `GlobalIPTV`.
 4. **Author certificate**: criar novo; entrar com a conta Samsung quando pedir.
@@ -46,7 +48,8 @@ powershell -ExecutionPolicy Bypass -File .\instalar-samsung.ps1 -TvIp 192.168.1.
 ```
 
 O script liga à TV, assina com o certificado, instala e abre a app. A app fica na lista de apps da TV.
-Se o Tizen Studio não estiver em `D:\tizen-studio`, acrescentar `-TizenHome "C:\caminho\tizen-studio"`.
+O script procura o Tizen Studio em `C:\tizen-studio` e `D:\tizen-studio` (usa o que tem o Certificate Manager). Noutro sítio, acrescentar `-TizenHome "X:\caminho\tizen-studio"`.
+O pacote é renomeado para `GlobalIPTV.wgt` (com espaço no nome a TV recusava) e, se o `tizen install` falhar, o script tenta o instalador da própria TV (`vd_appinstall`).
 
 ## 6. O que testar e enviar
 
