@@ -2,8 +2,8 @@
 //
 // 1. A TV pede um código: POST /api/pair → { id, token }. Gera ela própria uma
 //    chave AES-256 que só vai no QR, depois de "#" (nunca chega a este servidor).
-// 2. O telemóvel abre /l#p=<id>&k=<chave>&s=<servidor>, cifra os dados da conta
-//    e envia-os: PUT /api/pair/<id> { iv, ct } (só uma vez).
+// 2. O telemóvel abre /l#p=<id>&k=<chave>&s=<servidor>[&m=sub|keys], cifra os
+//    dados (conta, ficheiro de legenda ou chaves das legendas/IA) e envia-os: PUT /api/pair/<id> { iv, ct } (só uma vez).
 // 3. A TV pergunta a cada 2 s: GET /api/pair/<id> com o cabeçalho x-token.
 //    Recebe { iv, ct } uma única vez; o registo é apagado logo a seguir.
 // Tudo expira ao fim de 10 minutos. Este serviço nunca vê nada em claro.
@@ -30,7 +30,9 @@ export interface Env {
 }
 
 const TTL_MS = 10 * 60 * 1000;
-const MAX_BODY = 4096;
+// Uma legenda (até ~700 KB) cifrada e em base64 cabe em 1,5 MB (limite de um
+// valor no Durable Object com SQLite: 2 MB).
+const MAX_BODY = 1_500_000;
 const MAX_PAIRS_PER_IP = 30; // por 10 minutos
 
 const cors = {
@@ -56,7 +58,7 @@ function randomId(bytes = 16): string {
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
-const B64_RE = /^[A-Za-z0-9_-]{1,4096}$/;
+const B64_RE = /^[A-Za-z0-9_-]+$/;
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

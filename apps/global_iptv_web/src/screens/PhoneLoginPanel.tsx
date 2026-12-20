@@ -1,8 +1,9 @@
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBack } from '../app/back';
 import { lang, tr } from '../i18n';
-import { PhoneLoginSession, type PhoneAccount } from '../core/phoneLogin';
+import { PhoneLoginSession, type PhoneAccount, type PhoneMode } from '../core/phoneLogin';
 import { Button } from '../ui/Button';
 import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Spinner } from '../ui/Spinner';
@@ -20,10 +21,49 @@ function Qr({ text, size }: { text: string; size: number }) {
   return <div style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-type State = { kind: 'starting' } | { kind: 'waiting'; s: PhoneLoginSession } | { kind: 'connecting' } | { kind: 'error'; text: string };
+type State<T> = { kind: 'starting' } | { kind: 'waiting'; s: PhoneLoginSession<T> } | { kind: 'connecting' } | { kind: 'error'; text: string };
 
 export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string; onAccount(a: PhoneAccount): Promise<string | null>; onClose(): void }) {
-  const [state, setState] = useState<State>({ kind: 'starting' });
+  return (
+    <PhonePanel<PhoneAccount>
+      title={tr('Entrar com o telemóvel')}
+      steps={[
+        tr('1. Aponte a câmara do telemóvel ao código QR.'),
+        tr('2. Escreva o utilizador e a palavra-passe no telemóvel.'),
+        tr('3. Carregue em "Enviar para a TV". A TV liga a conta sozinha.'),
+      ]}
+      busyText={tr('Dados recebidos. A ligar a conta…')}
+      server={server}
+      onData={onAccount}
+      onClose={onClose}
+    />
+  );
+}
+
+/**
+ * QR + espera pelo telemóvel, para qualquer [mode] (conta, legenda, chaves).
+ * [onData] devolve o texto de erro ou null (correu bem).
+ */
+export function PhonePanel<T>({
+  title,
+  steps,
+  busyText,
+  server,
+  mode,
+  parse,
+  onData,
+  onClose,
+}: {
+  title: string;
+  steps: string[];
+  busyText: string;
+  server?: string;
+  mode?: PhoneMode;
+  parse?: (key: Uint8Array, payload: { iv: string; ct: string }) => T | null;
+  onData(d: T): Promise<string | null>;
+  onClose(): void;
+}) {
+  const [state, setState] = useState<State<T>>({ kind: 'starting' });
   const [round, setRound] = useState(0);
   const [now, setNow] = useState(Date.now());
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'phone-panel', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
@@ -34,10 +74,10 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
   });
 
   useEffect(() => {
-    let session: PhoneLoginSession | null = null;
+    let session: PhoneLoginSession<T> | null = null;
     let alive = true;
     setState({ kind: 'starting' });
-    PhoneLoginSession.start({ server, lang: lang() })
+    PhoneLoginSession.start<T>({ server, lang: lang(), mode }, undefined, undefined, parse)
       .then(async (s) => {
         session = s;
         if (!alive) return s.stop();
@@ -47,7 +87,7 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
         if (r === 'expired') return setState({ kind: 'error', text: tr('O código expirou. Peça um novo.') });
         if (r === 'bad') return setState({ kind: 'error', text: tr('Os dados recebidos não são válidos. Peça um novo código.') });
         setState({ kind: 'connecting' });
-        const err = await onAccount(r);
+        const err = await onData(r);
         if (alive && err) setState({ kind: 'error', text: err });
       })
       .catch(() => alive && setState({ kind: 'error', text: tr('Não foi possível criar o código. Verifique a internet e tente de novo.') }));
@@ -69,7 +109,8 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
   const left = state.kind === 'waiting' ? Math.max(0, Math.round((state.s.expiresAt - now) / 1000)) : 0;
   const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 
-  return (
+  const host = document.getElementById('root');
+  const view = (
     <FocusContext.Provider value={focusKey}>
       <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.75)', zIndex: 40 }}>
         <div ref={ref} className="w-[860px] rounded-[20px] bg-surface p-8 flex" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
@@ -77,11 +118,13 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
             {state.kind === 'waiting' ? <Qr text={state.s.url} size={268} /> : state.kind === 'error' ? <div className="text-[64px] text-[#b00020]">!</div> : <Spinner />}
           </div>
           <div className="ml-8 flex-1 min-w-0 flex flex-col">
-            <div className="text-[26px] font-bold">{tr('Entrar com o telemóvel')}</div>
+            <div className="text-[26px] font-bold">{title}</div>
             <div className="mt-4 text-[16px] leading-relaxed">
-              <div>{tr('1. Aponte a câmara do telemóvel ao código QR.')}</div>
-              <div className="mt-2">{tr('2. Escreva o utilizador e a palavra-passe no telemóvel.')}</div>
-              <div className="mt-2">{tr('3. Carregue em "Enviar para a TV". A TV liga a conta sozinha.')}</div>
+              {steps.map((st, i) => (
+                <div key={i} className={i ? 'mt-2' : ''}>
+                  {st}
+                </div>
+              ))}
             </div>
             <div className="mt-5 text-[15px] min-h-[44px]">
               {state.kind === 'starting' && <span className="text-muted">{tr('A preparar o código…')}</span>}
@@ -90,7 +133,7 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
                   {tr('À espera do telemóvel…')} · {tr('expira em {0}', mmss)}
                 </span>
               )}
-              {state.kind === 'connecting' && <span className="text-accent">{tr('Dados recebidos. A ligar a conta…')}</span>}
+              {state.kind === 'connecting' && <span className="text-accent">{busyText}</span>}
               {state.kind === 'error' && <span className="text-[#ff8a80]">{state.text}</span>}
             </div>
             <div className="mt-auto text-[12px] text-muted">{tr('Os dados vão cifrados com uma chave que só esta TV conhece e são apagados do intermediário logo a seguir.')}</div>
@@ -104,4 +147,6 @@ export function PhoneLoginPanel({ server, onAccount, onClose }: { server: string
       </div>
     </FocusContext.Provider>
   );
+  // No #root (escalado) para não ficar cortado dentro de painéis com scroll.
+  return host ? createPortal(view, host) : view;
 }

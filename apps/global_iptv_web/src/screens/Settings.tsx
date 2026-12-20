@@ -14,6 +14,9 @@ import { lang, languages, setLang, tr, type Lang } from '../i18n';
 import { lastUpdateCheck, useUpdater } from '../core/appUpdate';
 import { loadSubtitleSettings, saveSubtitleSettings } from '../subtitles/online';
 import { TextField } from '../ui/TextField';
+import { loginRelay } from '../core/phoneLogin';
+import { parsePhoneKeys } from '../subtitles/phone';
+import { PhonePanel } from './PhoneLoginPanel';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -68,6 +71,7 @@ function withTime(text: string): string {
 /** Chaves grátis do OpenSubtitles e do SubDL (ficam só nesta TV). */
 function SubtitleKeys() {
   const [s, setS] = useState(loadSubtitleSettings);
+  const [phone, setPhone] = useState(false);
   const set = (patch: Partial<typeof s>) => {
     const next = { ...s, ...patch };
     setS(next);
@@ -103,6 +107,30 @@ function SubtitleKeys() {
           <TextField label={tr('Chave da IA')} value={s.aiKey} onChange={(v) => set({ aiKey: v.trim() })} focusKey="key-ai" dense />
         </div>
       </div>
+      {loginRelay && (
+        <div className="mt-3">
+          <Button focusKey="keys-phone" icon="qr_code" variant="tonal" label={tr('Escrever as chaves no telemóvel')} onPress={() => setPhone(true)} />
+        </div>
+      )}
+      {phone && (
+        <PhonePanel
+          title={tr('Chaves pelo telemóvel')}
+          steps={[
+            tr('1. Aponte a câmara do telemóvel ao código QR.'),
+            tr('2. Cole as chaves no telemóvel (só as que tiver).'),
+            tr('3. Carregue em "Enviar para a TV".'),
+          ]}
+          busyText={tr('Chaves recebidas.')}
+          mode="keys"
+          parse={parsePhoneKeys}
+          onData={async (keys) => {
+            set(keys);
+            setPhone(false);
+            return null;
+          }}
+          onClose={() => setPhone(false)}
+        />
+      )}
     </div>
   );
 }

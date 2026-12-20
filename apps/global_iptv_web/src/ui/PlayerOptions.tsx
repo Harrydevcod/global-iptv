@@ -12,6 +12,10 @@ import { decodeSubtitle, matchScore, parseSubtitles } from '../subtitles/parse';
 import { configuredProviders, describeError, loadSubtitleSettings, queryFromTitle, searchAll, type SubtitleResult } from '../subtitles/online';
 import { SubtitleTranslator, engines } from '../subtitles/translate';
 import { lang } from '../i18n';
+import { loginRelay } from '../core/phoneLogin';
+import { parsePhoneSubtitle } from '../subtitles/phone';
+import { PhonePanel } from '../screens/PhoneLoginPanel';
+import type { SubtitleDoc } from '../subtitles/online';
 
 // Painel de opções do leitor (lib/tv/player_options.dart): áudio, legendas,
 // sincronizar, proporção, favorito e estatísticas. O vídeo continua por trás.
@@ -79,6 +83,7 @@ export interface PlayerOptionsProps {
 
 export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
   const [view, setView] = useState<'main' | 'usb' | 'online' | 'translate'>('main');
+  const [phone, setPhone] = useState(false);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
   const [tracks, setTracks] = useState<Tracks>(() => video.tracks());
   const [state, setState] = useState(video.state);
@@ -162,6 +167,7 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
           <>
             <Option focusKey={fk()} icon="search" label={tr('Procurar legendas online')} sub="OpenSubtitles · SubDL" onPress={() => setView('online')} />
             <Option icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => setView('usb')} />
+            {loginRelay && <Option icon="qr_code" label={tr('Enviar do telemóvel')} sub={tr('Escolha o ficheiro no telemóvel com um QR')} onPress={() => setPhone(true)} />}
           </>
         )}
 
@@ -214,6 +220,25 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
         </>
         )}
       </div>
+      {phone && (
+        <PhonePanel<SubtitleDoc>
+          title={tr('Legenda pelo telemóvel')}
+          steps={[
+            tr('1. Aponte a câmara do telemóvel ao código QR.'),
+            tr('2. Escolha o ficheiro .srt, .vtt ou .zip no telemóvel.'),
+            tr('3. Carregue em "Enviar para a TV". A legenda aparece no filme.'),
+          ]}
+          busyText={tr('Legenda recebida.')}
+          mode="sub"
+          parse={parsePhoneSubtitle}
+          onData={async (doc) => {
+            video.setExternal(doc.cues, doc.label);
+            setPhone(false);
+            return null;
+          }}
+          onClose={() => setPhone(false)}
+        />
+      )}
     </FocusContext.Provider>
   );
 }

@@ -48,7 +48,19 @@ export function openPayload(key: Uint8Array, payload: { iv: string; ct: string }
   }
 }
 
-export class PhoneLoginSession {
+/** Decifra e lê o JSON enviado pelo telemóvel (sem validar o conteúdo). */
+export function openJson(key: Uint8Array, payload: { iv: string; ct: string }): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(gcm(key, unb64u(payload.iv)).decrypt(unb64u(payload.ct))));
+  } catch {
+    return null;
+  }
+}
+
+/** O que o telemóvel pode enviar: conta (login), legenda ou chaves das legendas/IA. */
+export type PhoneMode = 'login' | 'sub' | 'keys';
+
+export class PhoneLoginSession<T = PhoneAccount> {
   readonly url: string;
   readonly expiresAt: number;
   private stopped = false;
@@ -59,24 +71,31 @@ export class PhoneLoginSession {
     private readonly token: string,
     private readonly key: Uint8Array,
     ttl: number,
-    hints: { server?: string; lang?: string },
+    hints: { server?: string; lang?: string; mode?: PhoneMode },
     private readonly fetcher: Fetcher,
+    private readonly parse: (key: Uint8Array, payload: { iv: string; ct: string }) => T | null,
   ) {
     const parts = [`p=${id}`, `k=${b64u(key)}`];
+    if (hints.mode && hints.mode !== 'login') parts.push(`m=${hints.mode}`);
     if (hints.server) parts.push(`s=${encodeURIComponent(hints.server)}`);
     if (hints.lang) parts.push(`l=${hints.lang}`);
     this.url = `${base}/l#${parts.join('&')}`;
     this.expiresAt = Date.now() + ttl * 1000;
   }
 
-  static async start(hints: { server?: string; lang?: string } = {}, base = loginRelay, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<PhoneLoginSession> {
+  static async start<T = PhoneAccount>(
+    hints: { server?: string; lang?: string; mode?: PhoneMode } = {},
+    base = loginRelay,
+    fetcher: Fetcher = (u, i) => fetch(u, i),
+    parse: (key: Uint8Array, payload: { iv: string; ct: string }) => T | null = openPayload as unknown as (key: Uint8Array, payload: { iv: string; ct: string }) => T | null,
+  ): Promise<PhoneLoginSession<T>> {
     if (!base) throw new Error('relay');
     const res = await fetcher(`${base}/api/pair`, { method: 'POST' });
     if (!res.ok) throw new Error(String(res.status));
     const d = (await res.json()) as { id: string; token: string; ttl: number };
     const key = new Uint8Array(32);
     crypto.getRandomValues(key);
-    return new PhoneLoginSession(base, d.id, d.token, key, d.ttl || 600, hints, fetcher);
+    return new PhoneLoginSession<T>(base, d.id, d.token, key, d.ttl || 600, hints, fetcher, parse);
   }
 
   stop(): void {
@@ -88,12 +107,12 @@ export class PhoneLoginSession {
    * código acaba, 'bad' se chegaram dados que não se decifram, ou null se
    * foi parado.
    */
-  async wait(intervalMs = 2000): Promise<PhoneAccount | 'expired' | 'bad' | null> {
+  async wait(intervalMs = 2000): Promise<T | 'expired' | 'bad' | null> {
     while (!this.stopped) {
       if (Date.now() > this.expiresAt) return 'expired';
       try {
         const res = await this.fetcher(`${this.base}/api/pair/${this.id}`, { headers: { 'x-token': this.token }, cache: 'no-store' });
-        if (res.status === 200) return openPayload(this.key, await res.json()) ?? 'bad';
+        if (res.status === 200) return this.parse(this.key, await res.json()) ?? 'bad';
         if (res.status === 404) return 'expired';
       } catch {
         // sem rede por um instante: tenta de novo
