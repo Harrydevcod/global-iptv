@@ -31,6 +31,7 @@ import i28 from '@material-design-icons/svg/filled/view_list.svg?raw';
 import i29 from '@material-design-icons/svg/filled/error_outline.svg?raw';
 import i51 from '@material-design-icons/svg/outlined/visibility.svg?raw';
 import i52 from '@material-design-icons/svg/outlined/system_update.svg?raw';
+import i53 from '@material-design-icons/svg/outlined/usb.svg?raw';
 import i50 from '@material-design-icons/svg/filled/lock_open.svg?raw';
 import i30 from '@material-design-icons/svg/filled/lock.svg?raw';
 import i31 from '@material-design-icons/svg/filled/arrow_back.svg?raw';
@@ -107,6 +108,7 @@ export const icons = {
   lock_open: i50,
   visibility: i51,
   system_update: i52,
+  usb: i53,
 };
 
 export type IconName = keyof typeof icons;

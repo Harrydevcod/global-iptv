@@ -1,5 +1,6 @@
 import type { Engine } from '../core/storage';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
+import { cueAt, type Cue } from '../subtitles/parse';
 import { Html5Player } from './html5';
 import { FULL, NO_TRACKS, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 
@@ -18,6 +19,8 @@ export interface VideoState {
   /** Atraso das legendas em ms. */
   subtitleDelay: number;
   aspect: Aspect;
+  /** Legenda de ficheiro (pen/disco, telemóvel…) em uso, em vez das do vídeo. */
+  external: string | null;
 }
 
 /**
@@ -31,7 +34,9 @@ class VideoController {
   private host: HTMLElement | null = null;
   private listeners = new Set<(s: VideoState) => void>();
   private events: PlayerEvents | null = null;
-  state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '', subtitle: null, subtitleDelay: 0, aspect: 'fit' };
+  private cues: Cue[] | null = null;
+  private cueTimer: ReturnType<typeof setInterval> | undefined;
+  state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '', subtitle: null, subtitleDelay: 0, aspect: 'fit', external: null };
 
   attach(host: HTMLElement): void {
     this.host = host;
@@ -50,7 +55,9 @@ class VideoController {
       if (!this.host) throw new Error('VideoLayer ainda não montado');
       const useAv = (this.engine === 'avplay' || this.engine === 'auto') && avplayAvailable();
       this.player = useAv ? new AvPlayPlayer(this.host) : new Html5Player(this.host);
-      this.player.onSubtitle = (text) => this.update({ subtitle: text });
+      this.player.onSubtitle = (text) => {
+        if (!this.cues) this.update({ subtitle: text });
+      };
       this.player.setAspect(this.state.aspect);
     }
     return this.player;
@@ -74,6 +81,7 @@ class VideoController {
       onError: (m) => this.events?.onError(m),
       onEnded: () => this.events?.onEnded?.(),
     }, options);
+    this.clearExternal();
     this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name, subtitle: null, subtitleDelay: 0 });
     return false;
   }
@@ -113,13 +121,36 @@ class VideoController {
   }
 
   selectText(id: number): void {
+    this.clearExternal();
     this.player?.selectText(id);
     if (id < 0) this.update({ subtitle: null });
   }
 
   setSubtitleDelay(ms: number): void {
-    this.player?.setSubtitleDelay(ms);
+    if (!this.cues) this.player?.setSubtitleDelay(ms);
     this.update({ subtitleDelay: ms });
+  }
+
+  /** Usa uma legenda de ficheiro: desliga as do vídeo e desenha esta pela posição do leitor. */
+  setExternal(cues: Cue[], label: string): void {
+    this.player?.selectText(-1);
+    this.player?.setSubtitleDelay(0);
+    this.cues = cues;
+    clearInterval(this.cueTimer);
+    this.cueTimer = setInterval(() => {
+      if (!this.cues) return;
+      const t = this.time().position - this.state.subtitleDelay;
+      const text = cueAt(this.cues, t);
+      if (text !== this.state.subtitle) this.update({ subtitle: text });
+    }, 200);
+    this.update({ external: label, subtitle: null });
+  }
+
+  private clearExternal(): void {
+    if (!this.cues) return;
+    this.cues = null;
+    clearInterval(this.cueTimer);
+    this.update({ external: null, subtitle: null });
   }
 
   aspects(): Aspect[] {
@@ -137,6 +168,7 @@ class VideoController {
   }
 
   stop(): void {
+    this.clearExternal();
     this.player?.stop();
     this.events = null;
     this.update({ active: false, url: null });

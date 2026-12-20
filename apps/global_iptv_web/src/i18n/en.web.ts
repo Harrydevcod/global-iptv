@@ -158,4 +158,18 @@ export const enWeb: Record<string, string> = {
   'Ajustar': 'Fit',
   '▲▼ canal · ◀ anterior · ▶ opções (áudio, legendas, proporção)': '▲▼ channel · ◀ previous · ▶ options (audio, subtitles, aspect)',
   'Preencher': 'Fill',
+  // Legendas da pen/disco
+  'A abrir…': 'Opening…',
+  'A procurar legendas…': 'Looking for subtitles…',
+  'Abrir da pen / disco USB': 'Open from USB drive',
+  'Ficheiro de legenda': 'Subtitle file',
+  'Ficheiros .srt ou .vtt': '.srt or .vtt files',
+  'Legenda da pen / disco': 'Subtitle from USB drive',
+  'Não consegui ler esta legenda. Escolha outro ficheiro.': 'Could not read this subtitle. Choose another file.',
+  'Não há ficheiros .srt ou .vtt na pen.': 'No .srt or .vtt files on the drive.',
+  'Pasta principal': 'Top folder',
+  'Procurar de novo': 'Search again',
+  'Só funciona na TV Samsung.': 'Only works on the Samsung TV.',
+  'Esta instalação ainda não pode ler a pen. Instale a versão nova pelo PC (só uma vez).': 'This installation cannot read USB drives yet. Install the new version from the PC (only once).',
+  'Não encontrei nenhuma pen ou disco. Ligue-o à TV e tente de novo.': 'No USB drive found. Plug it into the TV and try again.',
 };

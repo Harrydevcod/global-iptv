@@ -6,6 +6,9 @@ import { tr } from '../i18n';
 import { FocusContext, setFocus, useTv } from './focus';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
+import { Spinner } from './Spinner';
+import { findSubtitleFiles, readUsbFile, UsbError, type UsbFile } from '../platform/usb';
+import { decodeSubtitle, matchScore, parseSubtitles } from '../subtitles/parse';
 
 // Painel de opções do leitor (lib/tv/player_options.dart): áudio, legendas,
 // sincronizar, proporção, favorito e estatísticas. O vídeo continua por trás.
@@ -63,13 +66,16 @@ export function formatDelay(ms: number): string {
 export interface PlayerOptionsProps {
   /** Chave para guardar a proporção (ex.: live:123 ou vod). */
   aspectKey: string;
+  /** Título do filme/episódio: liga "Abrir da pen/disco USB" e ordena as legendas por ele. */
+  title?: string;
   favorite?: { on: boolean; toggle(): void };
   statsOn: boolean;
   onStats(on: boolean): void;
   onClose(): void;
 }
 
-export function PlayerOptions({ aspectKey, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
+export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
+  const [usb, setUsb] = useState(false);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
   const [tracks, setTracks] = useState<Tracks>(() => video.tracks());
   const [state, setState] = useState(video.state);
@@ -100,7 +106,8 @@ export function PlayerOptions({ aspectKey, favorite, statsOn, onStats, onClose }
     setTimeout(() => setTracks(video.tracks()), 300);
   };
   const delay = (ms: number) => video.setSubtitleDelay(Math.round(ms / 100) * 100);
-  const textId = tracks.textId;
+  const textId = state.external ? -2 : tracks.textId;
+  const subtitlesOn = textId !== -1;
   let first = true;
   const fk = () => {
     if (!first) return undefined;
@@ -115,6 +122,10 @@ export function PlayerOptions({ aspectKey, favorite, statsOn, onStats, onClose }
         className="absolute right-0 top-0 h-full w-[380px] overflow-y-auto px-4 py-6"
         style={{ background: 'rgba(9,14,28,0.94)', borderLeft: '1px solid rgba(255,255,255,0.13)', zIndex: 30 }}
       >
+        {usb ? (
+          <UsbPicker title={title ?? ''} onDone={() => setUsb(false)} />
+        ) : (
+        <>
         <div className="flex items-center px-3">
           <Icon name="tune" size={24} />
           <span className="ml-3 text-[20px] font-bold">{tr('Opções')}</span>
@@ -128,18 +139,20 @@ export function PlayerOptions({ aspectKey, favorite, statsOn, onStats, onClose }
         )}
 
         <Header>{tr('Legendas')}</Header>
-        {tracks.text.length ? (
+        {tracks.text.length || state.external ? (
           <>
-            <Option focusKey={fk()} label={tr('Desligadas')} selected={textId < 0} onPress={() => pickText(-1)} />
+            <Option focusKey={fk()} label={tr('Desligadas')} selected={!subtitlesOn} onPress={() => pickText(-1)} />
             {tracks.text.map((t) => (
               <Option key={`t${t.id}`} label={t.label} selected={t.id === textId} onPress={() => pickText(t.id)} />
             ))}
+            {state.external && <Option label={state.external} sub={tr('Ficheiro de legenda')} selected onPress={() => undefined} />}
           </>
         ) : (
           <Note>{tr('Este vídeo não traz legendas.')}</Note>
         )}
+        {title !== undefined && <Option focusKey={fk()} icon="usb" label={tr('Abrir da pen / disco USB')} sub={tr('Ficheiros .srt ou .vtt')} onPress={() => setUsb(true)} />}
 
-        {textId >= 0 && (
+        {subtitlesOn && (
           <>
             <Header>{tr('Sincronizar legenda')}</Header>
             <Note>{formatDelay(state.subtitleDelay)}</Note>
@@ -185,8 +198,95 @@ export function PlayerOptions({ aspectKey, favorite, statsOn, onStats, onClose }
           sub={tr('Resolução, débito, reserva, imagens perdidas')}
           onPress={() => onStats(!statsOn)}
         />
+        </>
+        )}
       </div>
     </FocusContext.Provider>
+  );
+}
+
+const usbMessages: Record<UsbError['problem'], string> = {
+  'no-api': 'Só funciona na TV Samsung.',
+  'no-permission': 'Esta instalação ainda não pode ler a pen. Instale a versão nova pelo PC (só uma vez).',
+  'no-usb': 'Não encontrei nenhuma pen ou disco. Ligue-o à TV e tente de novo.',
+};
+
+/** Lista as legendas da pen/disco, as mais parecidas com o título primeiro. */
+function UsbPicker({ title, onDone }: { title: string; onDone(): void }) {
+  const [files, setFiles] = useState<UsbFile[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [round, setRound] = useState(0);
+
+  useBack(() => {
+    onDone();
+    return true;
+  });
+
+  useEffect(() => {
+    let alive = true;
+    setFiles(null);
+    setError('');
+    findSubtitleFiles()
+      .then((all) => {
+        if (!alive) return;
+        const sorted = all
+          .map((f) => ({ f, s: matchScore(f.path, title) }))
+          .sort((a, b) => b.s - a.s || a.f.path.localeCompare(b.f.path))
+          .slice(0, 80)
+          .map((x) => x.f);
+        setFiles(sorted);
+        setTimeout(() => setFocus(sorted.length ? 'usb-0' : 'usb-retry'), 0);
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setError(tr(usbMessages[e instanceof UsbError ? e.problem : 'no-usb']));
+        setFiles([]);
+        setTimeout(() => setFocus('usb-retry'), 0);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [round]);
+
+  const open = async (f: UsbFile) => {
+    setBusy(true);
+    setError('');
+    try {
+      const cues = parseSubtitles(decodeSubtitle(await readUsbFile(f)));
+      if (!cues.length) throw new Error('vazio');
+      video.setExternal(cues, f.name);
+      onDone();
+    } catch {
+      setError(tr('Não consegui ler esta legenda. Escolha outro ficheiro.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex items-center px-3">
+        <Icon name="usb" size={24} />
+        <span className="ml-3 text-[20px] font-bold">{tr('Legenda da pen / disco')}</span>
+      </div>
+      {files === null || busy ? (
+        <div className="mt-6 flex items-center px-3 text-[14px] text-muted">
+          <Spinner size={24} />
+          <span className="ml-3">{busy ? tr('A abrir…') : tr('A procurar legendas…')}</span>
+        </div>
+      ) : (
+        <>
+          {error && <div className="mt-3 px-3 text-[14px] text-[#ff8a80]">{error}</div>}
+          {!error && !files.length && <Note>{tr('Não há ficheiros .srt ou .vtt na pen.')}</Note>}
+          {files.map((f, i) => {
+            const dir = f.path.slice(0, Math.max(0, f.path.length - f.name.length - 1));
+            return <Option key={f.path} focusKey={`usb-${i}`} label={f.name} sub={dir || tr('Pasta principal')} onPress={() => void open(f)} />;
+          })}
+          <Option focusKey="usb-retry" icon="refresh" label={tr('Procurar de novo')} onPress={() => setRound((r) => r + 1)} />
+        </>
+      )}
+    </>
   );
 }
 

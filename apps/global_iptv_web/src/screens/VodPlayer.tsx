@@ -179,7 +179,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         </div>
       )}
       {stats && <StatsOverlay />}
-      {options && <PlayerOptions aspectKey="vod" statsOn={stats} onStats={setStats} onClose={() => setOptions(false)} />}
+      {options && <PlayerOptions aspectKey="vod" title={item?.name ?? ''} statsOn={stats} onStats={setStats} onClose={() => setOptions(false)} />}
       {paused && !osd && (
         <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'rgba(9,14,28,0.7)' }}>
           <Icon name="pause" size={32} />
