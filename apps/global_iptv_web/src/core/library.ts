@@ -8,6 +8,9 @@ interface Data {
   recents: ChannelRef[];
   /** "A minha lista": filmes e séries guardados, mais recentes primeiro. */
   myList: VodItem[];
+  /** Grupos de canais escondidos e fixados no topo (ids de categoria). */
+  hiddenGroups: string[];
+  pinnedGroups: string[];
 }
 
 const MAX_RECENTS = 30;
@@ -36,6 +39,8 @@ export class ChannelLibrary {
       favorites: Array.isArray(d.favorites) ? d.favorites : [],
       recents: Array.isArray(d.recents) ? d.recents : [],
       myList: Array.isArray(d.myList) ? d.myList : [],
+      hiddenGroups: Array.isArray(d.hiddenGroups) ? d.hiddenGroups : [],
+      pinnedGroups: Array.isArray(d.pinnedGroups) ? d.pinnedGroups : [],
     };
   }
 
@@ -73,6 +78,47 @@ export class ChannelLibrary {
     this.data.myList = on ? [keep, ...this.data.myList] : this.data.myList.filter((i) => !(i.id === item.id && i.kind === item.kind));
     this.save();
     return on;
+  }
+
+  get hiddenGroups(): string[] {
+    return this.data.hiddenGroups;
+  }
+
+  get pinnedGroups(): string[] {
+    return this.data.pinnedGroups;
+  }
+
+  toggleHiddenGroup(id: string): boolean {
+    const on = !this.data.hiddenGroups.includes(id);
+    this.data.hiddenGroups = on ? [...this.data.hiddenGroups, id] : this.data.hiddenGroups.filter((g) => g !== id);
+    if (on) this.data.pinnedGroups = this.data.pinnedGroups.filter((g) => g !== id);
+    this.save();
+    return on;
+  }
+
+  /** Fixar no topo (ficam pela ordem em que foram fixados). */
+  togglePinnedGroup(id: string): boolean {
+    const on = !this.data.pinnedGroups.includes(id);
+    this.data.pinnedGroups = on ? [...this.data.pinnedGroups, id] : this.data.pinnedGroups.filter((g) => g !== id);
+    if (on) this.data.hiddenGroups = this.data.hiddenGroups.filter((g) => g !== id);
+    this.save();
+    return on;
+  }
+
+  /** Sobe ou desce um grupo fixado. */
+  movePinnedGroup(id: string, by: -1 | 1): void {
+    const l = this.data.pinnedGroups.slice();
+    const i = l.indexOf(id);
+    const j = i + by;
+    if (i < 0 || j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    this.data.pinnedGroups = l;
+    this.save();
+  }
+
+  showAllGroups(): void {
+    this.data.hiddenGroups = [];
+    this.save();
   }
 
   /** Canal visto: passa para o início dos recentes. */

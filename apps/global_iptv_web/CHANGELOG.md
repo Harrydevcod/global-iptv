@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.17.0
+- Organizar grupos (na lista de canais): esconda os grupos que não vê e fixe os preferidos no topo. Guardado por perfil.
+
 ## 0.16.0
 - A minha lista: nos detalhes de um filme ou série, carregue em "A minha lista" para o guardar. Aparece no Início e no topo de Filmes e Séries.
 - Aviso no Início quando a conta termina daqui a 7 dias ou menos.

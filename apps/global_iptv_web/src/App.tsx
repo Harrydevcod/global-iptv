@@ -9,6 +9,7 @@ import { WatchProgress } from './core/progress';
 import { ParentalControl } from './core/parental';
 import { ProfileStore } from './core/profiles';
 import { categoryGenre } from './core/categories';
+import { GroupsEditor } from './screens/GroupsEditor';
 import { Profiles } from './screens/Profiles';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
 import { XtreamClient, type XtreamAccount } from './core/xtream';
@@ -202,6 +203,7 @@ export function App() {
   else if (route.name === 'settings') screen = <SettingsScreen />;
   else if (route.name === 'search' && client) screen = <Search />;
   else if (route.name === 'profiles') screen = <Profiles />;
+  else if (route.name === 'groups' && client) screen = <GroupsEditor />;
   else if (route.name === 'guide' && client) screen = <Guide key="guide" channels={route.channels} start={route.index} />;
   else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;
   else if (route.name === 'episodes' && client) screen = <Episodes key={route.series.id} series={route.series} />;

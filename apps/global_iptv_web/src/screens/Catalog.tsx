@@ -279,7 +279,7 @@ function LiveTab() {
   const app = useApp();
   const client = app.client!;
   const key = client.accountKey;
-  useLibraryVersion();
+  const libV = useLibraryVersion();
   const mem = memory.get(key);
   const [data, setData] = useState<LiveData | null>(peekLive(client) ?? null);
   const [error, setError] = useState('');
@@ -287,7 +287,7 @@ function LiveTab() {
   const [sel, setSel] = useState(mem?.sel ?? 'all');
   const [cursor, setCursor] = useState(mem?.cursor ?? 0);
   const [mode, setMode] = useState<GroupMode>(mem?.mode ?? 'countries');
-  const [open, setOpen] = useState<string[]>(mem?.open ?? []);
+  const [open, setOpen] = useState<string[]>(mem?.open ?? ['pinned']);
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<Channel | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
@@ -314,24 +314,38 @@ function LiveTab() {
   }, [sel, cursor, mode, open]);
 
   const allowed = useAllowed(data?.channels ?? [], data?.categories);
-  const lockKey = `${allowed.hidden}|${app.profile.id}`;
-  const counts = useMemo(() => countBy(allowed.items), [data, lockKey]);
-  const groups = useMemo(() => buildGroups(allowed.categories, counts, mode), [data, counts, mode, lockKey]);
+  const lockKey = `${allowed.hidden}|${app.profile.id}|${libV}`;
+  // Grupos escondidos em "Organizar grupos" saem da lista (menos de Favoritos e Recentes).
+  const shown = useMemo(() => {
+    const hidden = new Set(app.library?.hiddenGroups ?? []);
+    if (!hidden.size) return { items: allowed.items, categories: allowed.categories };
+    return { items: allowed.items.filter((c) => !hidden.has(c.categoryId)), categories: allowed.categories.filter((c) => !hidden.has(c.id)) };
+  }, [data, lockKey]);
+  const counts = useMemo(() => countBy(shown.items), [shown]);
+  const groups = useMemo(() => {
+    const list = buildGroups(shown.categories, counts, mode);
+    const byId = new Map(shown.categories.map((c) => [c.id, c]));
+    const pinned = (app.library?.pinnedGroups ?? [])
+      .map((id) => byId.get(id))
+      .filter((c): c is NonNullable<typeof c> => !!c && !!counts.get(c.id))
+      .map((cat) => ({ cat, label: cleanCategoryName(cat.name), count: counts.get(cat.id) ?? 0 }));
+    return pinned.length ? [{ id: 'pinned', label: tr('Fixados'), icon: 'star' as const, items: pinned }, ...list] : list;
+  }, [shown, counts, mode]);
 
   const items = useMemo<Channel[]>(() => {
-    const all = allowed.items;
+    const all = shown.items;
     if (query.trim()) return searchByName(all, query, 300);
     if (sel === 'fav') {
       const ids = new Set(app.library?.favorites.map((f) => f.id));
-      return all.filter((c) => ids.has(c.id));
+      return allowed.items.filter((c) => ids.has(c.id));
     }
     if (sel === 'recent') {
-      const byId = new Map(all.map((c) => [c.id, c]));
+      const byId = new Map(allowed.items.map((c) => [c.id, c]));
       return (app.library?.recents ?? []).map((r) => byId.get(r.id)).filter((c): c is Channel => !!c);
     }
     if (sel.startsWith('cat:')) return all.filter((c) => c.categoryId === sel.slice(4));
     return all;
-  }, [data, sel, query, lockKey, sel === 'fav' ? app.library?.favorites : null]);
+  }, [shown, sel, query, sel === 'fav' ? app.library?.favorites : null]);
 
   const safeCursor = Math.min(cursor, Math.max(0, items.length - 1));
 
@@ -410,6 +424,7 @@ function LiveTab() {
             <SideNavItem focusKey="side-all" icon="live_tv" label={tr('Todos os canais')} selected={sel === 'all' && !query} onPress={() => choose('all')} />
             <SideNavItem icon="star" label={tr('Favoritos')} selected={sel === 'fav' && !query} onPress={() => choose('fav')} />
             <SideNavItem icon="history" label={tr('Recentes')} selected={sel === 'recent' && !query} onPress={() => choose('recent')} />
+            <SideNavItem icon="tune" label={tr('Organizar grupos')} selected={false} onPress={() => app.push({ name: 'groups' })} />
             {allowed.hidden > 0 && app.parental.hasPin && !app.profile.kids && <SideNavItem icon="lock" label={tr('Desbloquear ({0} grupos)', allowed.hidden)} selected={false} onPress={() => setPinOpen(true)} />}
           </>
         }

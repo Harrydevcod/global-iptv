@@ -16,6 +16,7 @@ export type Route =
   | { name: 'settings' }
   | { name: 'search' }
   | { name: 'profiles' }
+  | { name: 'groups' }
   | { name: 'guide'; channels: Channel[]; index: number }
   | { name: 'details'; item: VodItem }
   | { name: 'episodes'; series: VodItem }

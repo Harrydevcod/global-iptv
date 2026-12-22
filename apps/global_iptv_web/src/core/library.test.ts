@@ -62,4 +62,18 @@ describe('guia', () => {
     expect(again.toggleMyList(film)).toBe(false);
     expect(again.myList).toHaveLength(0);
   });
+  it('grupos: esconder, fixar e ordenar', () => {
+    const s = memory();
+    const lib = new ChannelLibrary('a', s);
+    lib.togglePinnedGroup('1');
+    lib.togglePinnedGroup('2');
+    lib.movePinnedGroup('2', -1);
+    expect(lib.pinnedGroups).toEqual(['2', '1']);
+    expect(lib.toggleHiddenGroup('1')).toBe(true);
+    expect(lib.pinnedGroups).toEqual(['2']);
+    const again = new ChannelLibrary('a', s);
+    expect(again.hiddenGroups).toEqual(['1']);
+    again.showAllGroups();
+    expect(again.hiddenGroups).toEqual([]);
+  });
 });
