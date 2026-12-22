@@ -220,7 +220,7 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
 
   if (!channel) {
     return (
-      <div className="h-[245px] rounded-[14px] bg-surface flex flex-col items-center justify-center">
+      <div className="h-[290px] rounded-[14px] bg-surface flex flex-col items-center justify-center">
         <Icon name="smart_display" size={48} />
         <div className="mt-4 text-[15px]">{tr('Escolha um canal para pré-visualizar')}</div>
       </div>
@@ -228,14 +228,28 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
   }
   return (
     <div>
-      <div ref={box} className="relative h-[245px] rounded-[14px] overflow-hidden flex items-center justify-center" style={{ border: '1px solid var(--c-white-13)' }}>
-        {buffering && !error && <Spinner />}
-        {error && (
-          <div className="px-6 text-center bg-[var(--c-bg-85)] rounded-xl py-4">
-            <Icon name="error_outline" size={28} style={{ color: 'var(--c-danger)' }} />
-            <div className="mt-2 text-[14px]">{error}</div>
+      {/* O vídeo (buraco no fundo) com os botões por cima, em baixo. */}
+      <div ref={box} className="relative h-[290px] overflow-hidden" style={{ outline: '1px solid var(--c-white-13)' }}>
+        {buffering && !error && (
+          <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
+            <Spinner />
           </div>
         )}
+        {error && (
+          <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
+            <div className="mx-6 px-6 text-center bg-[var(--c-bg-85)] rounded-xl py-4">
+              <Icon name="error_outline" size={28} style={{ color: 'var(--c-danger)' }} />
+              <div className="mt-2 text-[14px]">{error}</div>
+            </div>
+          </div>
+        )}
+        <div className="absolute left-0 bottom-0 w-full px-4 pb-3 pt-10" style={{ background: 'linear-gradient(rgba(0,0,0,0), var(--c-black-75))' }}>
+          <div className="flex items-center">
+            <Button focusKey="preview-full" icon="fullscreen" label={tr('Ecrã inteiro')} onPress={onFull} />
+            <div className="w-3" />
+            <Button variant="outlined" icon="close" label={tr('Fechar')} onPress={onClose} />
+          </div>
+        </div>
       </div>
       <div className="mt-4 flex items-center">
         <ChannelLogo url={channel.logo} name={channel.name} size={36} />
@@ -247,11 +261,6 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
           <span className="text-[var(--c-dim)]">{tr('Agora')}</span><span className="ml-3 text-[var(--c-ink-2)]">{now.title}</span><span className="ml-3 tabular">{formatTime(now.start)}–{formatTime(now.end)}</span>
         </div>
       )}
-      <div className="mt-4 flex">
-        <Button focusKey="preview-full" icon="fullscreen" label={tr('Ecrã inteiro')} onPress={onFull} />
-        <div className="w-3" />
-        <Button variant="outlined" icon="close" label={tr('Fechar')} onPress={onClose} />
-      </div>
       <div className="mt-3 text-[13px] text-muted">{tr('OK de novo no mesmo canal também abre em ecrã inteiro.')}</div>
     </div>
   );

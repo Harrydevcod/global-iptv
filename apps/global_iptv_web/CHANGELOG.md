@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.22.0
+- Corrigido: a pré-visualização dos canais tinha só som, sem imagem, em algumas TVs Samsung.
+- Botões "Ecrã inteiro" e "Fechar" agora ficam dentro da imagem da pré-visualização, que ficou maior.
+
 ## 0.21.0
 - Vigia do som: se a imagem continua mas o som desaparece, a app volta a ligar o áudio sozinha e, se não chegar, religa o vídeo no mesmo sítio.
 - Canais que trocam o formato do som a meio (ex. AC3 para AAC) voltam a ter som sem mexer no comando.

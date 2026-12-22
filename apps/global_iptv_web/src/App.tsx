@@ -57,7 +57,14 @@ function Backdrop() {
   return (
     <>
       {s.active ? (
-        <div className="absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, boxShadow: '0 0 0 3000px var(--c-bg)' }} />
+        // Quatro faixas opacas à volta do retângulo do vídeo (sem sombra gigante,
+        // que algumas TVs desenham mal e tapam a imagem da pré-visualização).
+        <>
+          <div className="absolute left-0 top-0 w-full bg-bg" style={{ height: Math.max(0, r.y) }} />
+          <div className="absolute left-0 w-full bg-bg" style={{ top: r.y + r.h, bottom: 0 }} />
+          <div className="absolute left-0 bg-bg" style={{ top: r.y, height: r.h, width: Math.max(0, r.x) }} />
+          <div className="absolute right-0 bg-bg" style={{ top: r.y, height: r.h, left: r.x + r.w }} />
+        </>
       ) : (
         <div className="absolute left-0 top-0 w-full h-full bg-bg" />
       )}

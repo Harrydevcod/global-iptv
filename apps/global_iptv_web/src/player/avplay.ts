@@ -283,6 +283,7 @@ export class AvPlayPlayer implements Player {
         oncurrentplaytime: () => {
           if (live() && !first) {
             first = true;
+            this.applyRect(av);
             events.onBuffering(false);
             events.onFirstFrame();
           }
@@ -300,6 +301,9 @@ export class AvPlayPlayer implements Player {
       av.prepareAsync(
         () => {
           if (!live()) return;
+          // Algumas TVs esquecem o retângulo no prepare: o vídeo ia para o ecrã
+          // inteiro, por baixo da página, e só se ouvia o som.
+          this.applyRect(av);
           if (options.startAt && options.startAt > 0) {
             try {
               av.seekTo(options.startAt);
