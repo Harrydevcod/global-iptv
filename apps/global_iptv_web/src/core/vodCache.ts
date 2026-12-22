@@ -1,4 +1,5 @@
 // Catálogos de filmes/séries e detalhes em memória enquanto a app está aberta.
+import { FRESH_MS, readList, writeList } from './catalogStore';
 import type { Category, VodInfo, VodItem, VodKind, XtreamClient } from './xtream';
 
 export interface VodData {
@@ -15,21 +16,39 @@ export function peekVod(client: XtreamClient, kind: VodKind): VodData | undefine
   return data.get(client.accountKey + kind);
 }
 
-export function loadVod(client: XtreamClient, kind: VodKind, force = false): Promise<VodData> {
+function fetchVod(client: XtreamClient, kind: VodKind): Promise<VodData> {
   const key = client.accountKey + kind;
-  const hit = data.get(key);
-  if (hit && !force) return Promise.resolve(hit);
   const r = running.get(key);
   if (r) return r;
   const p = Promise.all([client.vodCategories(kind), client.vodItems(kind)])
     .then(([categories, items]) => {
       const d = { categories, items, at: new Date() };
+      void writeList(key, d);
       data.set(key, d);
       return d;
     })
     .finally(() => running.delete(key));
   running.set(key, p);
   return p;
+}
+
+/**
+ * Catálogo de filmes/séries: da memória, senão da cópia guardada na TV (abre
+ * já e, se tiver mais de 30 min, atualiza em segundo plano), senão do servidor.
+ */
+export async function loadVod(client: XtreamClient, kind: VodKind, force = false): Promise<VodData> {
+  const key = client.accountKey + kind;
+  const hit = data.get(key);
+  if (hit && !force) return hit;
+  if (!force) {
+    const saved = await readList<VodData>(key);
+    if (saved && Array.isArray(saved.items) && saved.items.length) {
+      data.set(key, saved);
+      if (Date.now() - new Date(saved.at).getTime() > FRESH_MS) fetchVod(client, kind).catch(() => undefined);
+      return saved;
+    }
+  }
+  return fetchVod(client, kind);
 }
 
 export function loadInfo(client: XtreamClient, item: Pick<VodItem, 'kind' | 'id'>): Promise<VodInfo> {

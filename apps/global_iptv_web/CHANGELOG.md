@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.14.0
+- Ver de novo: no Guia de TV, recue até 24 h e abra programas que já passaram (canais com arquivo, marcados com a seta).
+- A app abre logo com os canais, filmes e séries da última vez e atualiza-os sozinha em segundo plano.
+
 ## 0.13.1
 - Corrigido: listas grandes de filmes, séries e canais já não falham ao fim de 20 s.
 - Enquanto carrega, mostra quantos MB já chegaram; se a ligação cair, tenta outra vez.

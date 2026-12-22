@@ -1,3 +1,4 @@
+import { clearLists } from './core/catalogStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Accounts } from './screens/Accounts';
 import { SourceTest } from './screens/SourceTest';
@@ -169,6 +170,7 @@ export function App() {
     },
     logout: () => {
       video.stop();
+      void clearLists();
       saveAccount(null);
       setAccount(null);
       setClient(null);
