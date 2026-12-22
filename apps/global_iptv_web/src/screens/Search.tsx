@@ -1,3 +1,4 @@
+import { toChannel } from './Home';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { filterAllowed, useApp } from '../app/state';
 import { loadLive } from '../core/liveCache';
@@ -23,7 +24,7 @@ function ResultRow({ title, logo, icon, onPress, focusKey }: { title: string; lo
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
     <div ref={ref} onClick={onPress} className="flex items-center h-14 rounded-xl px-4" style={{ background: focused ? 'var(--c-primary-32)' : 'transparent' }}>
-      <ChannelLogo url={logo} size={36} fallback={icon} />
+      <ChannelLogo url={logo} size={36} fallback={icon} name={icon === 'live_tv' ? title : undefined} />
       <span className="ml-4 text-[16px] ellipsis">{title}</span>
     </div>
   );
@@ -41,6 +42,7 @@ export function Search() {
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   useInitialFocus('search-field');
+  const recents = (app.library?.recents ?? []).slice(0, 8);
 
   useEffect(() => {
     const fail = (k: Kind) => () => setFailed((f) => [...f, k]);
@@ -97,13 +99,26 @@ export function Search() {
           )}
           <div className="mt-3 flex-1 min-h-0 overflow-y-auto">
             {!searching ? (
-              <div className="pt-10 text-center text-[15px] text-muted">{tr('Escreva o nome de um canal, filme ou série. Os resultados aparecem enquanto escreve.')}</div>
+              <>
+                <div className="px-4 pt-4 text-[15px] text-muted">{tr('Escreva o nome de um canal, filme ou série. Os resultados aparecem enquanto escreve.')}</div>
+                {recents.length > 0 && (
+                  <>
+                    <div className="flex items-center px-4 pt-6 pb-1 text-[15px] font-semibold text-muted">
+                      <Icon name="history" size={18} className="mr-2" />
+                      {tr('Vistos recentemente')}
+                    </div>
+                    {recents.map((r, i) => (
+                      <ResultRow key={r.id} title={r.name} logo={r.logo} icon="live_tv" onPress={() => app.push({ name: 'player', channels: recents.map(toChannel), index: i })} />
+                    ))}
+                  </>
+                )}
+              </>
             ) : !total && !status ? (
-              <div className="pt-10 text-center text-[15px] text-muted">Nada encontrado para "{query.trim()}".</div>
+              <div className="pt-10 text-center text-[15px] text-muted">{tr('Nada encontrado para “{0}”.', query.trim())}</div>
             ) : (
               order.map((k, ki) => (
                 <div key={k}>
-                  <div className="flex items-center px-4 pt-4 pb-1 text-[15px] font-bold text-accent">
+                  <div className="flex items-center px-4 pt-4 pb-1 text-[15px] font-semibold text-muted">
                     <Icon name={icons[k]} size={18} className="mr-2" />
                     {tr(labels[k])} ({results[k].length})
                   </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import type { QualityMode } from '../core/quality';
 import type { Latency } from '../core/storage';
@@ -26,13 +26,14 @@ import { contentLanguages, loadContentSettings, saveContentSettings } from '../c
 import { loadVodCountries, saveVodCountries, VOD_COUNTRY_CHOICES } from '../core/vodCountries';
 import { countryByCode } from '../core/categories';
 import { MAX_SUB_LANGS, SUB_LANGS, subLangName, toggleSubLang } from '../subtitles/prefs';
+import { SideNavItem } from '../ui/CategorySidebar';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, icon = 'settings', children }: { title: string; icon?: IconName; children: ReactNode }) {
   return (
-    <div className="mt-6">
+    <div className="pt-6" data-section={title} data-icon={icon}>
       <div className="mb-2 text-[15px] font-semibold text-muted">{title}</div>
       <div className="rounded-[14px] bg-surface px-5 py-2" style={{ border: '1px solid var(--c-white-13)' }}>
         {children}
@@ -445,7 +446,7 @@ function ParentalSection() {
   })();
 
   return (
-    <Section title={tr('Controlo parental')}>
+    <Section icon="lock" title={tr('Controlo parental')}>
       <Row
         icon="lock"
         title={tr('PIN de 4 algarismos')}
@@ -481,6 +482,46 @@ function ParentalSection() {
   );
 }
 
+
+/**
+ * Índice das secções à esquerda: com tantas opções, ir direto a "Legendas"
+ * ou "Sobre" poupa dezenas de cliques no comando. Segue a secção à vista.
+ */
+function SettingsIndex({ scroller }: { scroller: RefObject<HTMLDivElement> }) {
+  const [sections, setSections] = useState<{ title: string; icon: IconName }[]>([]);
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const read = () => Array.prototype.slice.call(el.querySelectorAll('[data-section]')) as HTMLElement[];
+    setSections(read().map((n) => ({ title: n.dataset.section ?? '', icon: (n.dataset.icon ?? 'settings') as IconName })));
+    const onScroll = () => {
+      const top = el.scrollTop + 40;
+      let at = 0;
+      read().forEach((n, i) => {
+        if (n.offsetTop - el.offsetTop <= top) at = i;
+      });
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) at = read().length - 1;
+      setCurrent(at);
+    };
+    onScroll();
+    el.addEventListener('scroll', onScroll);
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+  const go = (i: number) => {
+    const el = scroller.current;
+    const n = el?.querySelectorAll('[data-section]')[i] as HTMLElement | undefined;
+    if (el && n) el.scrollTop = n.offsetTop - el.offsetTop - 8;
+  };
+  return (
+    <div className="w-[260px] flex-none pl-6 pr-3 pt-6 overflow-y-auto" style={{ borderRight: '1px solid var(--c-white-08)' }}>
+      {sections.map((sct, i) => (
+        <SideNavItem key={sct.title} focusKey={`set-idx-${i}`} icon={sct.icon} label={sct.title} selected={i === current} onPress={() => go(i)} />
+      ))}
+    </div>
+  );
+}
+
 export function SettingsScreen() {
   const up = useUpdater();
   const app = useApp();
@@ -497,14 +538,17 @@ export function SettingsScreen() {
   }
   const recents = app.library?.recents.length ?? 0;
   const halfway = app.progress?.entries.length ?? 0;
+  const scroller = useRef<HTMLDivElement>(null);
 
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="w-full h-full flex flex-col">
         <AppBar title={tr('Definições')} onBack={app.back} />
-        <div className="flex-1 overflow-y-auto">
-          <div className="w-[760px] mx-auto pb-10">
-            <Section title={tr('Conta')}>
+        <div className="flex-1 flex min-h-0">
+          <SettingsIndex scroller={scroller} />
+        <div ref={scroller} className="flex-1 overflow-y-auto">
+          <div className="w-[760px] ml-10 pb-10">
+            <Section icon="person" title={tr('Conta')}>
               {app.account ? (
                 <Row icon="person" title={app.account.name || app.account.username} subtitle={`${app.account.username} · ${host}`}>
                   <Button variant="outlined" icon="logout" label={tr('Terminar sessão')} onPress={app.logout} />
@@ -523,13 +567,13 @@ export function SettingsScreen() {
                 </Row>
               )}
             </Section>
-            <Section title={tr('Perfis')}>
+            <Section icon="manage_accounts" title={tr('Perfis')}>
               <Row icon="manage_accounts" title={tr('A ver: {0}', app.profile.name)} subtitle={tr('{0} perfis · favoritos, recentes e "continuar a ver" são de cada perfil.', app.profiles.profiles.length)}>
                 <Button variant="outlined" label={tr('Gerir perfis')} onPress={() => app.push({ name: 'profiles' })} />
               </Row>
             </Section>
             {!app.profile.kids && <ParentalSection />}
-            <Section title={tr('Aparência')}>
+            <Section icon="palette" title={tr('Aparência')}>
               <Row icon="grid_view" title={tr('Filmes e séries')} subtitle={tr('Como mostrar as capas ao abrir uma categoria.')}>
                 <Segmented<'grid' | 'list'>
                   className="w-[260px]"
@@ -543,13 +587,13 @@ export function SettingsScreen() {
               </Row>
               <VodCountryPrefs />
             </Section>
-            <Section title={tr('Idioma')}>
+            <Section icon="translate" title={tr('Idioma')}>
               <Row icon="public" title={tr('Idioma da app')} subtitle={tr('Menus, botões e mensagens.')}>
                 <Segmented<Lang> className="w-[300px]" focusPrefix="lang" value={lang()} onChange={setLang} options={languages} />
               </Row>
               <ContentLangPrefs />
             </Section>
-            <Section title={tr('Leitor')}>
+            <Section icon="smart_display" title={tr('Leitor')}>
               <Row icon="smart_display" title={tr('Formato do direto')} subtitle={tr('TS abre mais depressa; HLS ajuda em redes instáveis.')}>
                 <Segmented<LiveFormat>
                   className="w-[240px]"
@@ -575,7 +619,7 @@ export function SettingsScreen() {
                 />
               </Row>
             </Section>
-            <Section title={tr('Qualidade de vídeo')}>
+            <Section icon="high_quality" title={tr('Qualidade de vídeo')}>
               <Row
                 icon="high_quality"
                 title={tr('Versão dos canais')}
@@ -610,13 +654,13 @@ export function SettingsScreen() {
                 />
               </Row>
             </Section>
-            <Section title={tr('Legendas')}>
+            <Section icon="subtitles" title={tr('Legendas')}>
               <SubtitlePrefs />
             </Section>
-            <Section title={tr('Legendas online')}>
+            <Section icon="search" title={tr('Legendas online')}>
               <SubtitleKeys />
             </Section>
-            <Section title={tr('Privacidade')}>
+            <Section icon="shield" title={tr('Privacidade')}>
               <Row icon="visibility_off" title={tr('Modo anónimo')} subtitle={tr('Até fechar a app, os canais vistos não ficam no histórico.')}>
                 <Segmented<number>
                   className="w-[200px]"
@@ -652,7 +696,7 @@ export function SettingsScreen() {
               </Row>
               <Row icon="shield" title={tr('Conteúdo para adultos')} subtitle={tr('Canais e filmes de grupos para adultos ou bloqueados com PIN nunca ficam no histórico.')} />
             </Section>
-            <Section title={tr('Sobre')}>
+            <Section icon="info" title={tr('Sobre')}>
               <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
               {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
@@ -660,6 +704,7 @@ export function SettingsScreen() {
               <ErrorLogRow />
             </Section>
           </div>
+        </div>
         </div>
       </div>
     </FocusContext.Provider>

@@ -147,8 +147,8 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
             const sel = focused && r === row ? current(c) : null;
             return (
               <div key={c.id} className="absolute left-0 w-full flex" style={{ top: k * ROW, height: ROW }}>
-                <div className="flex-none flex items-center px-3" style={{ width: NAME_W, background: r === row ? 'var(--c-accent-12)' : undefined }}>
-                  <ChannelLogo url={c.logo} size={32} />
+                <div className="flex-none flex items-center px-3" style={{ width: NAME_W, background: r === row ? 'var(--c-primary-20)' : undefined }}>
+                  <ChannelLogo url={c.logo} name={c.name} size={32} />
                   <span className="ml-2 text-[13px] leading-[16px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.num || r + 1}&nbsp;&nbsp;{c.name}
                   </span>

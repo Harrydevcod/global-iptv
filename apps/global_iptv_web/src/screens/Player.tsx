@@ -1,3 +1,5 @@
+import { ChannelLogo } from '../ui/ChannelLogo';
+import { KeyHints } from '../ui/KeyHints';
 import { useEffect, useRef, useState } from 'react';
 import { lowerVersion, pickVersion } from '../core/quality';
 import { logError } from '../core/errorLog';
@@ -29,29 +31,47 @@ export function summarize(samples: number[]): { avg: number; best: number; worst
 
 function MiniGuide({ channel, number, programs, zap }: { channel: Channel; number: number; programs: EpgProgram[] | null; zap: string }) {
   const [now, next] = programs ? nowAndNext(programs, new Date()) : [null, null];
+  const left = now ? Math.max(0, Math.round((now.end.getTime() - Date.now()) / 60000)) : 0;
   return (
-    <div className="absolute left-6 top-6 max-w-[640px] rounded-[10px] px-5 py-[14px]" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-primary)' }}>
-      <div className="text-[24px] font-extrabold ellipsis">
-        {number}&nbsp;&nbsp;{channel.name}
+    <div className="absolute left-6 top-6 w-[600px] rounded-[14px] px-5 py-4" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-white-10)' }}>
+      <div className="flex items-center">
+        <ChannelLogo url={channel.logo} name={channel.name} size={44} />
+        <div className="ml-4 min-w-0 flex-1">
+          <div className="text-[13px] text-muted tabular">{number}</div>
+          <div className="text-[24px] font-extrabold leading-[1.1] ellipsis">{channel.name}</div>
+        </div>
       </div>
       {now ? (
         <>
-          <div className="mt-[6px] text-[18px] ellipsis">
-            Agora&nbsp;&nbsp;{formatTime(now.start)}–{formatTime(now.end)}&nbsp;&nbsp;{now.title}
+          <div className="mt-3 flex items-baseline text-[18px]">
+            <span className="flex-1 font-semibold ellipsis">{now.title}</span>
+            <span className="ml-4 text-[14px] text-muted tabular flex-none">{tr('faltam {0} min', left)}</span>
           </div>
-          <div className="mt-2 h-1 w-[320px] rounded-sm bg-[var(--c-white-20)]">
-            <div className="h-1 rounded-sm bg-primary" style={{ width: `${Math.round(progressOf(now, new Date()) * 100)}%` }} />
+          <div className="mt-2 flex items-center">
+            <span className="text-[13px] text-muted tabular">{formatTime(now.start)}</span>
+            <div className="mx-3 flex-1 h-1 rounded-sm bg-[var(--c-white-20)]">
+              <div className="h-1 rounded-sm bg-accent" style={{ width: `${Math.round(progressOf(now, new Date()) * 100)}%` }} />
+            </div>
+            <span className="text-[13px] text-muted tabular">{formatTime(now.end)}</span>
           </div>
           {next && (
-            <div className="mt-2 text-[17px] text-muted ellipsis">
-              A seguir&nbsp;&nbsp;{formatTime(next.start)}&nbsp;&nbsp;{next.title}
+            <div className="mt-2 text-[15px] text-muted ellipsis">
+              <span className="tabular">{formatTime(next.start)}</span>
+              <span className="ml-3">{next.title}</span>
             </div>
           )}
         </>
       ) : (
-        programs && <div className="mt-[6px] text-[17px] text-muted">{tr('Guia indisponível para este canal')}</div>
+        programs && <div className="mt-3 text-[16px] text-muted">{tr('Guia indisponível para este canal')}</div>
       )}
-      <div className="mt-2 text-[12px] text-[var(--c-dim)]">{tr('▲▼ canal · ◀ anterior · ▶ opções (áudio, legendas, proporção)')}</div>
+      <KeyHints
+        className="mt-3"
+        items={[
+          [['expand_less', 'expand_more'], tr('mudar de canal')],
+          [['chevron_left'], tr('canal anterior')],
+          [['chevron_right'], tr('áudio, legendas, imagem')],
+        ]}
+      />
       {zap && <div className="mt-1 text-[12px] text-[var(--c-dim)]">{zap}</div>}
     </div>
   );

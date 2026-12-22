@@ -93,7 +93,7 @@ export function HomeTile({
         }}
       >
         <div className="flex items-start">
-          {logoUrl ? <ChannelLogo url={logoUrl} size={40} /> : icon ? <Icon name={icon} size={28} style={{ color: accent }} /> : null}
+          {logoUrl !== undefined ? <ChannelLogo url={logoUrl} name={title} size={40} /> : icon ? <Icon name={icon} size={28} style={{ color: accent }} /> : null}
           <div className="flex-1" />
           {badge && <Icon name={badge} size={18} style={{ color: 'var(--c-accent-soft)' }} />}
         </div>

@@ -1,3 +1,4 @@
+import { KeyHints, type KeyCap } from '../ui/KeyHints';
 import { useEffect, useRef, useState } from 'react';
 import { logError } from '../core/errorLog';
 import { pause as pauseNav, resume as resumeNav } from '@noriginmedia/norigin-spatial-navigation';
@@ -207,13 +208,19 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
           <div className="mt-4 flex items-center">
             <span className="w-[72px] text-[15px] text-muted">{clock(pos)}</span>
             <div className="flex-1 h-[6px] rounded bg-[var(--c-white-25)]">
-              <div className="h-[6px] rounded bg-primary" style={{ width: `${Math.round(frac * 100)}%` }} />
+              <div className="h-[6px] rounded bg-accent" style={{ width: `${Math.round(frac * 100)}%` }} />
             </div>
             <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
           </div>
-          <div className="mt-3 text-[13px] text-[var(--c-dim)]">
-            {tr('OK pausa · ◀ ▶ 10 s · ▼ opções')}{queue.length > 1 ? ` · ${tr('CH± episódio')}${hasNext ? ` (${tr('a seguir: {0}', queue[index + 1].name)})` : ''}` : ''}
-          </div>
+          <KeyHints
+            className="mt-3"
+            items={[
+              [[{ text: 'OK' }], tr('pausa')],
+              [['chevron_left', 'chevron_right'], tr('10 s')],
+              [['expand_more'], tr('opções')],
+              ...(queue.length > 1 ? [[[{ text: 'CH±' }], hasNext ? tr('a seguir: {0}', queue[index + 1].name) : tr('episódio')] as [KeyCap[], string]] : []),
+            ]}
+          />
         </div>
       )}
     </div>

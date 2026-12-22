@@ -265,4 +265,13 @@ export const enWeb: Record<string, string> = {
   'Canais em direto, filmes e séries da sua conta.': 'Live channels, movies and series from your account.',
   'O que vai ver hoje?': 'What will you watch today?',
   '{0} de {1}': '{0} of {1}',
+  '10 s': '10 s',
+  'canal anterior': 'previous channel',
+  'episódio': 'episode',
+  'faltam {0} min': '{0} min left',
+  'mudar de canal': 'change channel',
+  'opções': 'options',
+  'pausa': 'pause',
+  'áudio, legendas, imagem': 'audio, subtitles, picture',
+  'Nada encontrado para “{0}”.': 'Nothing found for “{0}”.',
 };

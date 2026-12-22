@@ -30,6 +30,10 @@ O foco acende a laranja: contorno branco de 3 px + luz laranja por baixo
 tem o foco.
 
 ## Regras
+- Canais sem logótipo: iniciais (`monogram`) num tom escuro fixo por canal.
+- Ajuda de teclas: `ui/KeyHints.tsx` com teclas desenhadas.
+- Botões: principal azul cheio; secundário neutro (texto claro, borda discreta).
+- Listas longas de opções têm índice lateral (Definições).
 - Dados lado a lado com espaço (`ui/Meta.tsx`), nunca "a · b · c". Estrela
   desenhada (ícone), nunca o carácter ★.
 - Sem barra colorida num lado de caixas arredondadas; seleção = fundo tingido.

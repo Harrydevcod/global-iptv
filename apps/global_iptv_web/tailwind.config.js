@@ -14,6 +14,7 @@ export default {
         primary: { DEFAULT: 'var(--c-primary)', container: 'var(--c-primary-container)', dim: 'var(--c-primary-dim)' },
         accent: { DEFAULT: 'var(--c-accent)', soft: 'var(--c-accent-soft)' },
         muted: 'var(--c-muted)',
+        ink: 'var(--c-ink)',
         outline: 'var(--c-outline)',
         line: 'var(--c-white-10)',
       },

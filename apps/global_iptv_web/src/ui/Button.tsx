@@ -18,7 +18,7 @@ interface Props {
 
 const styles: Record<Variant, string> = {
   filled: 'bg-primary text-[var(--c-on-primary)]',
-  outlined: 'text-primary border border-[var(--c-field)]',
+  outlined: 'text-ink border border-[var(--c-field)]',
   text: 'text-primary',
   tonal: 'bg-primary-container text-white',
 };
@@ -73,7 +73,7 @@ export function Segmented<T extends string | number>({
   focusPrefix?: string;
 }) {
   return (
-    <div className={`flex h-10 rounded-full border border-[var(--c-outline)] ${className}`}>
+    <div className={`flex h-10 rounded-[10px] border border-[var(--c-field)] ${className}`}>
       {options.map((o, i) => (
         <Segment
           key={String(o.value)}
@@ -96,8 +96,8 @@ function Segment({ first, last, selected, label, icon, onPress, focusKey }: { fi
     <div
       ref={ref}
       onClick={onPress}
-      className={`relative flex-1 flex items-center justify-center px-3 text-[14px] font-medium whitespace-nowrap ${first ? 'rounded-l-full' : 'border-l border-[var(--c-outline)]'} ${
-        last ? 'rounded-r-full' : ''
+      className={`relative flex-1 flex items-center justify-center px-3 text-[14px] font-medium whitespace-nowrap ${first ? 'rounded-l-[9px]' : 'border-l border-[var(--c-field)]'} ${
+        last ? 'rounded-r-[9px]' : ''
       } ${selected ? 'bg-primary-container text-white' : 'text-[var(--c-ink)]'}`}
       style={focused ? { boxShadow: '0 0 0 3px var(--c-white)', background: selected ? 'var(--c-primary-dim-90)' : 'var(--c-accent-45)', zIndex: 1 } : undefined}
     >

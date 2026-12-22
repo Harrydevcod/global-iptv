@@ -74,10 +74,10 @@ function ChannelRow({ ch, top, cursor, focused, previewing, favorite, client, lo
       style={{
         top,
         height: ROW,
-        background: active ? 'var(--c-primary-32)' : previewing ? 'var(--c-accent-16)' : cursor ? 'var(--c-white-05)' : 'transparent',
+        background: active ? 'var(--c-primary-32)' : previewing ? 'var(--c-primary-20)' : cursor ? 'var(--c-white-05)' : 'transparent',
       }}
     >
-      <ChannelLogo url={ch.logo} size={40} />
+      <ChannelLogo url={ch.logo} name={ch.name} size={40} />
       <div className="ml-4 flex-1 min-w-0">
         <div className="flex items-center">
           <span className="text-[16px] ellipsis">{ch.name}</span>
@@ -237,7 +237,7 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
         )}
       </div>
       <div className="mt-4 flex items-center">
-        <ChannelLogo url={channel.logo} size={36} />
+        <ChannelLogo url={channel.logo} name={channel.name} size={36} />
         <span className="ml-3 text-[18px] font-bold ellipsis">{channel.name}</span>
         <QualityBadge title={channel.name} />
       </div>

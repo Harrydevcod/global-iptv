@@ -8,6 +8,10 @@ linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 - O botão com o foco acende a laranja, para ver logo onde está.
 - Início mais útil depois de entrar: atalhos para TV em direto e Filmes.
 - Notas, anos e durações mais limpos nos filmes e séries.
+- Canais sem logótipo mostram as iniciais com cor própria.
+- Definições com índice à esquerda: salte direto para Legendas, Sobre, etc.
+- Mini-guia do canal redesenhado: logótipo, tempo que falta e teclas desenhadas.
+- Pesquisa mostra os canais vistos recentemente.
 
 ## 0.12.0
 - Aviso de nova versão: janela com as novidades e o botão "Atualizar agora".
