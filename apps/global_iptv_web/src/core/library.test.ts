@@ -50,4 +50,16 @@ describe('guia', () => {
     expect(tierOf('RTP 4K')).toBe('4K');
     expect(tierOf('RTC')).toBe(null);
   });
+  it('A minha lista: junta, tira e guarda por conta', () => {
+    const s = memory();
+    const lib = new ChannelLibrary('a', s);
+    const film = { id: '7', name: 'Filme', kind: 'movie' as const, ext: 'mp4', categoryId: '1', cover: '', rating: '', added: 0, year: 2020, plot: 'longo' };
+    expect(lib.toggleMyList(film)).toBe(true);
+    expect(lib.inMyList({ id: '7', kind: 'series' })).toBe(false);
+    const again = new ChannelLibrary('a', s);
+    expect(again.inMyList(film)).toBe(true);
+    expect(again.myList[0].plot).toBeUndefined();
+    expect(again.toggleMyList(film)).toBe(false);
+    expect(again.myList).toHaveLength(0);
+  });
 });

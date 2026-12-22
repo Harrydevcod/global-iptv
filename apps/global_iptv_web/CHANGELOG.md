@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.16.0
+- A minha lista: nos detalhes de um filme ou série, carregue em "A minha lista" para o guardar. Aparece no Início e no topo de Filmes e Séries.
+- Aviso no Início quando a conta termina daqui a 7 dias ou menos.
+
 ## 0.15.0
 - Entrar com uma lista M3U: em Fontes, escolha "Lista M3U" e cole o endereço. Canais, filmes e séries aparecem como numa conta Xtream.
 - Se colar uma ligação get.php com utilizador e palavra-passe, a app liga-se como conta Xtream, com guia de TV e Ver de novo.

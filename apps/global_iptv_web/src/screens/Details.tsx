@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { localizeInfo } from '../core/contentLang';
-import { useApp, useProgressVersion } from '../app/state';
+import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import { loadInfo, peekVod } from '../core/vodCache';
 import { ratingOf, type VodInfo, type VodItem } from '../core/xtream';
 import { Button, IconButton } from '../ui/Button';
@@ -16,6 +16,7 @@ import { tr } from '../i18n';
 export function Details({ item }: { item: VodItem }) {
   const app = useApp();
   useProgressVersion();
+  useLibraryVersion();
   const play = usePlayItem();
   const [info, setInfo] = useState<VodInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,6 +108,20 @@ export function Details({ item }: { item: VodItem }) {
                   <>
                     <div className="w-3" />
                     <Button variant="outlined" icon="video_library" label={tr('Todos os episódios')} onPress={() => app.push({ name: 'episodes', series: item })} />
+                  </>
+                )}
+                {app.library && (
+                  <>
+                    <div className="w-3" />
+                    <Button
+                      variant="outlined"
+                      icon={app.library.inMyList(item) ? 'check' : 'add'}
+                      label={app.library.inMyList(item) ? tr('Na minha lista') : tr('A minha lista')}
+                      onPress={() => {
+                        const on = app.library!.toggleMyList(item);
+                        app.toast(on ? tr('Guardado em A minha lista.') : tr('Tirado de A minha lista.'));
+                      }}
+                    />
                   </>
                 )}
               </div>

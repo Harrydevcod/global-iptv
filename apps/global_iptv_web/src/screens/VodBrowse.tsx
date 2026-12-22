@@ -1,7 +1,7 @@
 import { ReceivedNote } from '../ui/ReceivedNote';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
-import { useAllowed, useApp, useProgressVersion } from '../app/state';
+import { useAllowed, useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import { useBack } from '../app/back';
 import { cleanCategoryName } from '../core/categories';
 import { formatTime } from '../core/epg';
@@ -267,6 +267,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
     return pickFeatured(view.featuredPool, { liked, fraction });
   }, [data, lockKey]);
 
+  const libV = useLibraryVersion();
   const rows = useMemo(() => {
     const out: { id: string; title: string; items: VodItem[]; categoryId?: string }[] = [];
     const started = app.progress
@@ -276,6 +277,8 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         ).filter((i): i is VodItem => !!i && (kind === 'series' || fraction(i) < 0.95))
       : [];
     if (started.length) out.push({ id: 'continue', title: tr('Continuar a ver'), items: started.slice(0, 20) });
+    const mine = (app.library?.myList ?? []).filter((m) => m.kind === kind).map((m) => all.find((i) => i.id === m.id)).filter((i): i is VodItem => !!i);
+    if (mine.length) out.push({ id: 'mylist', title: tr('A minha lista'), items: mine.slice(0, 20) });
     if (all.some((i) => i.added > 0)) out.push({ id: 'new', title: tr('Novidades'), items: all.slice().sort((a, b) => b.added - a.added).slice(0, 20) });
     const rated = all.filter((i) => ratingOf(i) > 0).sort((a, b) => ratingOf(b) - ratingOf(a));
     if (rated.length >= 5) out.push({ id: 'top', title: tr('Mais bem avaliados'), items: rated.slice(0, 20) });
@@ -293,7 +296,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
       if (out.length >= 24) break;
     }
     return out;
-  }, [data, lockKey, app.progress?.entries]);
+  }, [data, lockKey, app.progress?.entries, libV]);
 
   // Foco ao abrir: onde estava (ex.: ao voltar dos detalhes) ou o destaque.
   useEffect(() => {

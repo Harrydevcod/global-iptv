@@ -1,11 +1,13 @@
 // Favoritos, recentes e último canal, por conta (como lib/core/channel_library.dart).
-import type { Channel } from './xtream';
+import type { Channel, VodItem } from './xtream';
 
 export type ChannelRef = Pick<Channel, 'id' | 'name' | 'logo' | 'num' | 'categoryId' | 'epgId' | 'url'>;
 
 interface Data {
   favorites: ChannelRef[];
   recents: ChannelRef[];
+  /** "A minha lista": filmes e séries guardados, mais recentes primeiro. */
+  myList: VodItem[];
 }
 
 const MAX_RECENTS = 30;
@@ -30,7 +32,11 @@ export class ChannelLibrary {
     } catch {
       d = {};
     }
-    this.data = { favorites: Array.isArray(d.favorites) ? d.favorites : [], recents: Array.isArray(d.recents) ? d.recents : [] };
+    this.data = {
+      favorites: Array.isArray(d.favorites) ? d.favorites : [],
+      recents: Array.isArray(d.recents) ? d.recents : [],
+      myList: Array.isArray(d.myList) ? d.myList : [],
+    };
   }
 
   get favorites(): ChannelRef[] {
@@ -48,6 +54,23 @@ export class ChannelLibrary {
   toggleFavorite(c: ChannelRef): boolean {
     const on = !this.isFavorite(c.id);
     this.data.favorites = on ? [...this.data.favorites, ref(c)] : this.data.favorites.filter((f) => f.id !== c.id);
+    this.save();
+    return on;
+  }
+
+  get myList(): VodItem[] {
+    return this.data.myList;
+  }
+
+  inMyList(item: Pick<VodItem, 'id' | 'kind'>): boolean {
+    return this.data.myList.some((i) => i.id === item.id && i.kind === item.kind);
+  }
+
+  /** Junta ou tira da "A minha lista"; devolve true se ficou na lista. */
+  toggleMyList(item: VodItem): boolean {
+    const on = !this.inMyList(item);
+    const { plot: _p, episode: _e, replay: _r, ...keep } = item;
+    this.data.myList = on ? [keep, ...this.data.myList] : this.data.myList.filter((i) => !(i.id === item.id && i.kind === item.kind));
     this.save();
     return on;
   }

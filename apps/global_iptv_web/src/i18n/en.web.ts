@@ -285,4 +285,10 @@ export const enWeb: Record<string, string> = {
   'Lista M3U': 'M3U playlist',
   'Lista M3U em {0}': 'M3U playlist at {0}',
   'Não foi possível descarregar a lista. Verifique a internet e o endereço.': 'Could not download the list. Check the internet and the address.',
+  'Guardado em A minha lista.': 'Saved to My list.',
+  'Na minha lista': 'In My list',
+  'Tirado de A minha lista.': 'Removed from My list.',
+  'A sua conta termina amanhã ({0}). Fale com o seu fornecedor para renovar.': 'Your account ends tomorrow ({0}). Contact your provider to renew.',
+  'A sua conta termina daqui a {0} dias ({1}). Fale com o seu fornecedor para renovar.': 'Your account ends in {0} days ({1}). Contact your provider to renew.',
+  'A sua conta terminou a {0}. Fale com o seu fornecedor para renovar.': 'Your account ended on {0}. Contact your provider to renew.',
 };

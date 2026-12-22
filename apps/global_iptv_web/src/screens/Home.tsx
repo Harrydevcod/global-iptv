@@ -8,6 +8,11 @@ import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { ChannelLogo } from '../ui/ChannelLogo';
+import { PosterCard } from '../ui/Poster';
+import { loadVod, peekVod } from '../core/vodCache';
+import { filterAllowed } from '../app/state';
+import type { VodItem } from '../core/xtream';
+import { accountExpiry, daysLeft, shouldWarn } from '../core/expiry';
 import { tr } from '../i18n';
 
 // Ecrã inicial (porte de HomeScreen em lib/main.dart e lib/tv/home_widgets.dart).
@@ -152,6 +157,8 @@ export function Home() {
   useLibraryVersion();
   useProgressVersion();
   const recents = app.library?.recents ?? [];
+  const myList = useMyList();
+  const expiry = useExpiry();
   const watching = (app.progress?.entries ?? []).filter((e) => e.duration && e.position / e.duration < 0.95).slice(0, 12);
   const last = recents[0] ?? null;
   const [program, setProgram] = useState<EpgProgram | null>(null);
@@ -211,6 +218,15 @@ export function Home() {
             <div className="w-3" />
             <Clock />
           </div>
+          {expiry && (
+            <div
+              className="mt-[14px] mx-[6px] rounded-xl px-4 py-[10px] text-[15px] flex items-center"
+              style={{ background: 'var(--c-accent-15)', color: 'var(--c-accent-soft)' }}
+            >
+              <Icon name="timer" size={20} />
+              <span className="ml-2">{expiry}</span>
+            </div>
+          )}
           {app.privateMode && (
             <div className="mt-[14px] mx-[6px] rounded-xl px-4 py-2 text-[14px]" style={{ background: 'var(--c-accent-15)', color: 'var(--c-accent-soft)' }}>
               {tr('Modo anónimo ligado: os canais vistos não ficam guardados.')}
@@ -285,6 +301,13 @@ export function Home() {
               ))}
             </HomeRow>
           )}
+          {myList.length > 0 && (
+            <HomeRow title={tr('A minha lista')} count={myList.length}>
+              {myList.slice(0, 20).map((it) => (
+                <PosterCard key={it.kind + it.id} item={it} progress={app.progress?.fraction(it)} onPress={() => app.push({ name: 'details', item: it })} />
+              ))}
+            </HomeRow>
+          )}
           {watching.length > 0 && (
             <HomeRow title={tr('Continuar a ver')} count={watching.length}>
               {watching.map((e) => (
@@ -308,6 +331,59 @@ export function Home() {
       </div>
     </FocusContext.Provider>
   );
+}
+
+/** "A minha lista" do perfil, só com categorias permitidas (PIN e perfil Crianças). */
+function useMyList(): VodItem[] {
+  const app = useApp();
+  const [, setV] = useState(0);
+  const list = app.library?.myList ?? [];
+  const client = app.client;
+  const need = !!client && list.length > 0 && (!peekVod(client, 'movie') || !peekVod(client, 'series'));
+  useEffect(() => {
+    if (!need || !client) return;
+    let alive = true;
+    void Promise.all([loadVod(client, 'movie'), loadVod(client, 'series')])
+      .catch(() => undefined)
+      .then(() => alive && setV((x) => x + 1));
+    return () => {
+      alive = false;
+    };
+  }, [need, client]);
+  if (!client) return [];
+  // Sem as categorias carregadas não se sabe se está bloqueado: espera.
+  const out: VodItem[] = [];
+  for (const kind of ['movie', 'series'] as const) {
+    const cats = peekVod(client, kind)?.categories;
+    if (!cats) continue;
+    const mine = list.filter((i) => i.kind === kind);
+    const known = new Set(cats.map((c) => c.id));
+    out.push(...filterAllowed(app, mine.filter((i) => known.has(i.categoryId)), cats).items);
+  }
+  return list.filter((i) => out.includes(i));
+}
+
+/** Texto do aviso quando a conta termina em 7 dias ou menos (ou já terminou). */
+function useExpiry(): string | null {
+  const app = useApp();
+  const [exp, setExp] = useState<number | null>(null);
+  useEffect(() => {
+    setExp(null);
+    const client = app.client;
+    if (!client || app.account?.m3u) return;
+    let alive = true;
+    void accountExpiry(client).then((e) => alive && setExp(e));
+    return () => {
+      alive = false;
+    };
+  }, [app.client]);
+  const days = daysLeft(exp);
+  if (!shouldWarn(days)) return null;
+  const d = new Date(exp!);
+  const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  if (days! < 0) return tr('A sua conta terminou a {0}. Fale com o seu fornecedor para renovar.', date);
+  if (days === 1) return tr('A sua conta termina amanhã ({0}). Fale com o seu fornecedor para renovar.', date);
+  return tr('A sua conta termina daqui a {0} dias ({1}). Fale com o seu fornecedor para renovar.', days!, date);
 }
 
 export const toChannel = (r: ChannelRef) => ({ ...r, catchup: false });

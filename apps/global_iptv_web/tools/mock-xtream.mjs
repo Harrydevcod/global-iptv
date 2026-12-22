@@ -117,7 +117,7 @@ createServer((req, res) => {
     if (!action) {
       // Servidor numa hora "local" 1 h à frente de UTC, como muitos fornecedores.
       const t = new Date(Date.now() + 3600000).toISOString().slice(0, 19).replace('T', ' ');
-      body = { user_info: { auth: ok ? 1 : 0, status: 'Active', exp_date: '1900000000', max_connections: '1' }, server_info: { time_now: t, timestamp_now: Math.floor(Date.now() / 1000) } };
+      body = { user_info: { auth: ok ? 1 : 0, status: 'Active', exp_date: process.env.MOCK_EXP_DAYS ? String(Math.floor(Date.now() / 1000) + Number(process.env.MOCK_EXP_DAYS) * 86400) : '1900000000', max_connections: '1' }, server_info: { time_now: t, timestamp_now: Math.floor(Date.now() / 1000) } };
     }
     else if (!ok) body = [];
     else if (action === 'get_live_categories') body = cats;
