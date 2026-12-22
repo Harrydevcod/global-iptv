@@ -1,3 +1,4 @@
+import { ReceivedNote } from '../ui/ReceivedNote';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pickVersion } from '../core/quality';
 import { logError } from '../core/errorLog';
@@ -427,6 +428,7 @@ function LiveTab() {
           <div className="flex-1 flex flex-col items-center justify-center">
             <Spinner />
             <div className="mt-4 text-[15px] text-muted">{tr('A carregar canais…')}</div>
+            <ReceivedNote />
           </div>
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />

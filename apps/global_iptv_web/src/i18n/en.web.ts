@@ -274,4 +274,6 @@ export const enWeb: Record<string, string> = {
   'pausa': 'pause',
   'áudio, legendas, imagem': 'audio, subtitles, picture',
   'Nada encontrado para “{0}”.': 'Nothing found for “{0}”.',
+  'O servidor deixou de enviar o catálogo. Verifique a internet e tente de novo.': 'The server stopped sending the catalogue. Check the internet and try again.',
+  '{0} MB recebidos. Listas grandes podem demorar até um minuto.': '{0} MB received. Large lists can take up to a minute.',
 };

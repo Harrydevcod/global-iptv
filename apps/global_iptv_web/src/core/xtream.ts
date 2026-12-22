@@ -162,7 +162,13 @@ export function parseEpisodes(data: unknown): Map<string, VodItem[]> {
   return out;
 }
 
-export class XtreamError extends Error {}
+export class XtreamError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+    // Chromium 68 com classes transpiladas: garantir que instanceof funciona.
+    Object.setPrototypeOf(this, XtreamError.prototype);
+  }
+}
 
 /** Valida e normaliza o endereço do servidor (sem barra final). */
 export function parseServer(value: string): string {
@@ -201,6 +207,40 @@ export function cleanServerInput(value: string): { server: string; username?: st
   }
 }
 
+/** Sem dados do servidor durante este tempo, desiste (catálogos grandes). */
+export const IDLE_MS = 30000;
+
+/** Lê a resposta aos bocados, avisando quantos bytes já chegaram. */
+async function readText(res: Response, onBytes: (n: number) => void): Promise<string> {
+  const body = res.body;
+  if (!body || typeof TextDecoder === 'undefined') return res.text();
+  const reader = body.getReader();
+  const dec = new TextDecoder('utf-8');
+  const parts: string[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      n += value.length;
+      parts.push(dec.decode(value, { stream: true }));
+      onBytes(n);
+    }
+  }
+  parts.push(dec.decode());
+  return parts.join('');
+}
+
+// Quantos bytes do catálogo já chegaram (para o ecrã de espera). -1 = acabou.
+const receivedListeners = new Set<(n: number) => void>();
+function reportReceived(n: number): void {
+  receivedListeners.forEach((f) => f(n));
+}
+export function onReceived(f: (n: number) => void): () => void {
+  receivedListeners.add(f);
+  return () => receivedListeners.delete(f);
+}
+
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Medição de um pedido, sem endereço nem credenciais. */
@@ -230,19 +270,40 @@ export class XtreamClient {
   }
 
   private async api(action?: string, extra?: Record<string, string>): Promise<unknown> {
+    // Catálogos completos (filmes/séries/canais) podem ter dezenas de MB: numa
+    // TV por Wi-Fi demoram bem mais de 20 s. Por isso só se desiste quando o
+    // servidor fica PARADO (sem mandar dados) durante IDLE_MS, e tenta-se 2.ª vez.
+    const big = action === 'get_vod_streams' || action === 'get_series' || action === 'get_live_streams';
+    try {
+      return await this.request(action, extra, big);
+    } catch (e) {
+      if (!big || (e instanceof XtreamError && e.status)) throw e;
+      return this.request(action, extra, big);
+    }
+  }
+
+  private async request(action: string | undefined, extra: Record<string, string> | undefined, big: boolean): Promise<unknown> {
     const start = now();
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = setTimeout(() => ctrl?.abort(), 20000);
+    const limit = big ? IDLE_MS : 20000;
+    let timer = setTimeout(() => ctrl?.abort(), limit);
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => ctrl?.abort(), limit);
+    };
     let text: string;
     try {
       const res = await this.fetcher(this.wrap(this.apiUrl(action, extra)), { signal: ctrl?.signal, cache: 'no-store' });
-      if (!res.ok) throw new XtreamError(tr('O servidor respondeu com o erro {0}.', res.status));
-      text = await res.text();
+      if (!res.ok) throw new XtreamError(tr('O servidor respondeu com o erro {0}.', res.status), res.status);
+      text = big ? await readText(res, (n) => (alive(), reportReceived(n))) : await res.text();
     } catch (e) {
       if (e instanceof XtreamError) throw e;
-      throw new XtreamError(tr('Não foi possível ligar ao servidor. Verifique a internet e o endereço.'));
+      throw new XtreamError(
+        big ? tr('O servidor deixou de enviar o catálogo. Verifique a internet e tente de novo.') : tr('Não foi possível ligar ao servidor. Verifique a internet e o endereço.'),
+      );
     } finally {
       clearTimeout(timer);
+      if (big) reportReceived(-1);
     }
     this.onTiming?.({ action: action ?? 'conta', ms: Math.round(now() - start), bytes: text.length });
     try {

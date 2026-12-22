@@ -1,3 +1,4 @@
+import { ReceivedNote } from '../ui/ReceivedNote';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
 import { useAllowed, useApp, useProgressVersion } from '../app/state';
@@ -398,6 +399,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
           <div className="flex-1 flex flex-col items-center justify-center">
             <Spinner />
             <div className="mt-4 text-[15px] text-muted">{tr(w.loading)}</div>
+            <ReceivedNote />
           </div>
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />
