@@ -76,9 +76,9 @@ export function TextField({
   const floating = !!value || typing;
   const active = (focused && !eyeActive) || typing;
   return (
-    <div ref={ref} onClick={() => input.current?.focus()} className={`relative ${dense ? 'h-12' : 'h-14'} ${pill ? 'rounded-full' : 'rounded'}`} style={{ border: active ? '2px solid #fff' : '1px solid #cac4d0', boxShadow: typing ? '0 0 0 2px #a77cff' : undefined }}>
-      {icon && <Icon name={icon} size={24} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#e6e1e5]" />}
-      {!icon && floating && <span className="absolute left-3 -top-2 px-1 text-[12px] bg-bg" style={{ color: active ? '#fff' : '#cac4d0' }}>{label}</span>}
+    <div ref={ref} onClick={() => input.current?.focus()} className={`relative ${dense ? 'h-12' : 'h-14'} ${pill ? 'rounded-full' : 'rounded'}`} style={{ border: active ? '2px solid var(--c-white)' : '1px solid var(--c-field)', boxShadow: typing ? '0 0 0 2px var(--c-primary)' : undefined }}>
+      {icon && <Icon name={icon} size={24} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--c-ink)]" />}
+      {!icon && floating && <span className="absolute left-3 -top-2 px-1 text-[12px] bg-bg" style={{ color: active ? 'var(--c-white)' : 'var(--c-dim)' }}>{label}</span>}
       <input
         ref={input}
         type={reveal ? (shown ? 'text' : 'password') : type}
@@ -112,7 +112,7 @@ export function TextField({
             finish();
           }
         }}
-        className={`w-full h-full bg-transparent outline-none text-[16px] text-white placeholder-[#cac4d0] ${icon ? 'pl-12' : 'pl-4'} ${reveal ? 'pr-14' : 'pr-4'}`}
+        className={`w-full h-full bg-transparent outline-none text-[16px] text-white placeholder-[var(--c-dim)] ${icon ? 'pl-12' : 'pl-4'} ${reveal ? 'pr-14' : 'pr-4'}`}
       />
       {reveal && (
         <div
@@ -123,7 +123,7 @@ export function TextField({
             setShown((v) => !v);
           }}
           className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center"
-          style={{ color: '#e6e1e5', background: eyeActive ? 'rgba(167,124,255,0.35)' : undefined, boxShadow: eyeActive ? '0 0 0 3px #fff' : undefined }}
+          style={{ color: 'var(--c-ink)', background: eyeActive ? 'var(--c-primary-35)' : undefined, boxShadow: eyeActive ? '0 0 0 3px var(--c-white)' : undefined }}
         >
           <Icon name={shown ? 'visibility_off' : 'visibility'} size={24} />
         </div>

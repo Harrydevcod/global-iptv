@@ -112,10 +112,10 @@ export function PhonePanel<T>({
   const host = document.getElementById('root');
   const view = (
     <FocusContext.Provider value={focusKey}>
-      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.75)', zIndex: 40 }}>
-        <div ref={ref} className="w-[860px] rounded-[20px] bg-surface p-8 flex" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'var(--c-black-75)', zIndex: 40 }}>
+        <div ref={ref} className="w-[860px] rounded-[20px] bg-surface p-8 flex" style={{ border: '1px solid var(--c-white-13)' }}>
           <div className="w-[300px] h-[300px] flex-none rounded-2xl bg-white p-4 flex items-center justify-center">
-            {state.kind === 'waiting' ? <Qr text={state.s.url} size={268} /> : state.kind === 'error' ? <div className="text-[64px] text-[#b00020]">!</div> : <Spinner />}
+            {state.kind === 'waiting' ? <Qr text={state.s.url} size={268} /> : state.kind === 'error' ? <div className="text-[64px] text-[var(--c-danger-strong)]">!</div> : <Spinner />}
           </div>
           <div className="ml-8 flex-1 min-w-0 flex flex-col">
             <div className="text-[26px] font-bold">{title}</div>
@@ -134,7 +134,7 @@ export function PhonePanel<T>({
                 </span>
               )}
               {state.kind === 'connecting' && <span className="text-accent">{busyText}</span>}
-              {state.kind === 'error' && <span className="text-[#ff8a80]">{state.text}</span>}
+              {state.kind === 'error' && <span className="text-[var(--c-danger)]">{state.text}</span>}
             </div>
             <div className="mt-auto text-[12px] text-muted">{tr('Os dados vão cifrados com uma chave que só esta TV conhece e são apagados do intermediário logo a seguir.')}</div>
             <div className="mt-4 flex">

@@ -183,14 +183,14 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       {stats && <StatsOverlay />}
       {options && <PlayerOptions aspectKey="vod" title={item?.name ?? ''} statsOn={stats} onStats={setStats} onClose={() => setOptions(false)} />}
       {paused && !osd && (
-        <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'rgba(9,14,28,0.7)' }}>
+        <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'var(--c-bg-70)' }}>
           <Icon name="pause" size={32} />
         </div>
       )}
       {error && (
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
-          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
-            <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
+          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid var(--c-white-13)' }}>
+            <Icon name="error_outline" size={32} style={{ color: 'var(--c-danger)' }} />
             <div className="mt-3 text-[20px] font-bold">{tr('Este vídeo não abriu')}</div>
             <div className="mt-2 text-[15px] text-muted">{error}</div>
             <div className="mt-4 text-[14px]">{tr('OK tenta de novo · Voltar sai · em Definições pode experimentar o outro motor de vídeo')}</div>
@@ -198,20 +198,20 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         </div>
       )}
       {osd && item && (
-        <div className="absolute left-0 bottom-0 w-full px-12 pb-10 pt-24" style={{ background: 'linear-gradient(rgba(9,14,28,0), rgba(9,14,28,0.92))' }}>
-          {series && <div className="text-[15px] font-bold tracking-[1px] text-accent">{series.name.toUpperCase()}</div>}
+        <div className="absolute left-0 bottom-0 w-full px-12 pb-10 pt-24" style={{ background: 'linear-gradient(var(--c-bg-00), var(--c-bg-92))' }}>
+          {series && <div className="text-[16px] font-semibold text-muted">{series.name}</div>}
           <div className="mt-1 flex items-center">
             <Icon name={paused ? 'play_arrow' : 'pause'} size={36} />
             <span className="ml-3 text-[26px] font-bold ellipsis">{item.name}</span>
           </div>
           <div className="mt-4 flex items-center">
             <span className="w-[72px] text-[15px] text-muted">{clock(pos)}</span>
-            <div className="flex-1 h-[6px] rounded bg-[rgba(255,255,255,0.25)]">
+            <div className="flex-1 h-[6px] rounded bg-[var(--c-white-25)]">
               <div className="h-[6px] rounded bg-primary" style={{ width: `${Math.round(frac * 100)}%` }} />
             </div>
             <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
           </div>
-          <div className="mt-3 text-[13px] text-[#7f8aa3]">
+          <div className="mt-3 text-[13px] text-[var(--c-dim)]">
             {tr('OK pausa · ◀ ▶ 10 s · ▼ opções')}{queue.length > 1 ? ` · ${tr('CH± episódio')}${hasNext ? ` (${tr('a seguir: {0}', queue[index + 1].name)})` : ''}` : ''}
           </div>
         </div>

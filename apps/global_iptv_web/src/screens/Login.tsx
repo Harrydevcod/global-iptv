@@ -85,7 +85,7 @@ export function Login({ fresh }: { fresh?: boolean }) {
               <TextField focusKey="login-pass" reveal label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
             </div>
             <div className="mt-3 text-[14px]">{tr('Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.')}</div>
-            {error && <div className="mt-3 text-[14px] text-[#ff5252]">{error}</div>}
+            {error && <div className="mt-3 text-[14px] text-[var(--c-danger-strong)]">{error}</div>}
             <div className="mt-5">
               <Button full label={busy ? tr('A ligar…') : tr('Ligar')} disabled={busy} onPress={login} />
             </div>

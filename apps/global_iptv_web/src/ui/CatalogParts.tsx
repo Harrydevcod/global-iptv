@@ -37,7 +37,7 @@ export function ErrorCard({ message, onRetry }: { message: string; onRetry(): vo
   return (
     <div className="flex-1 flex items-center justify-center">
       <div className="w-[460px] rounded-[14px] bg-surface p-6">
-        <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
+        <Icon name="error_outline" size={32} style={{ color: 'var(--c-danger)' }} />
         <div className="mt-3 text-[18px] font-bold">{tr('Não foi possível carregar')}</div>
         <div className="mt-2 text-[14px] text-muted">{message}</div>
         <div className="mt-5">

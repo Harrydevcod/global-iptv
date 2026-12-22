@@ -14,26 +14,26 @@ export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress 
   const [failed, setFailed] = useState(false);
   const rating = ratingOf(item);
   return (
-    <div className="relative overflow-hidden rounded-xl" style={{ width, height, background: 'linear-gradient(135deg, #2a1f55, #0d2a3a)' }}>
+    <div className="relative overflow-hidden rounded-xl" style={{ width, height, background: 'var(--c-poster)' }}>
       {item.cover && !failed ? (
         <img src={item.cover} alt="" loading="lazy" onError={() => setFailed(true)} className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover' }} />
       ) : (
-        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center text-[34px] font-extrabold text-[rgba(255,255,255,0.6)]">
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center text-[34px] font-extrabold text-[var(--c-faint)]">
           {item.name.trim().charAt(0).toUpperCase()}
         </div>
       )}
       {rating > 0 && (
-        <div className="absolute right-[6px] top-[6px] flex items-center rounded-md px-[6px] py-[1px] text-[12px] font-extrabold" style={{ background: 'rgba(0,0,0,0.6)', color: '#ffb74d' }}>
+        <div className="absolute right-[6px] top-[6px] flex items-center rounded-md px-[6px] py-[1px] text-[12px] font-extrabold" style={{ background: 'var(--c-black-60)', color: 'var(--c-accent-soft)' }}>
           <Icon name="star" size={13} className="mr-[2px]" />
           {rating.toFixed(1)}
         </div>
       )}
-      <div className="absolute left-0 bottom-0 w-full px-2 pb-2 pt-8" style={{ background: 'linear-gradient(rgba(11,16,32,0), rgba(11,16,32,0.93))' }}>
+      <div className="absolute left-0 bottom-0 w-full px-2 pb-2 pt-8" style={{ background: 'linear-gradient(var(--c-bg-deep-00), var(--c-bg-deep-93))' }}>
         <div className="text-[13px] font-bold leading-[16px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
           {item.name}
         </div>
         {progress !== undefined && progress > 0 && (
-          <div className="mt-[6px] h-[3px] rounded-sm bg-[rgba(255,255,255,0.33)]">
+          <div className="mt-[6px] h-[3px] rounded-sm bg-[var(--c-white-33)]">
             <div className="h-[3px] rounded-sm bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
@@ -48,7 +48,7 @@ export function focusFrame(focused: boolean): React.CSSProperties {
     transform: focused ? 'scale(1.06)' : undefined,
     transition: 'transform 120ms',
     borderRadius: 14,
-    boxShadow: focused ? '0 0 0 3px #fff, 0 0 16px 1px rgba(255,152,0,0.53)' : undefined,
+    boxShadow: focused ? '0 0 0 3px var(--c-white), 0 12px 28px -8px var(--c-accent-70)' : undefined,
   };
 }
 
@@ -79,7 +79,7 @@ export function PosterRow({ title, children, onMore, id }: { title: string; chil
       <div ref={box} className="pt-3">
         <div className="flex items-center h-10 pl-2">
           {hasFocusedChild && <div className="w-1 h-5 mr-2 rounded-sm bg-accent" />}
-          <span className="text-[22px] font-extrabold text-[#dfe4ee]">{title}</span>
+          <span className="text-[22px] font-extrabold text-[var(--c-ink)]">{title}</span>
           {onMore && (
             <div className="ml-3">
               <Button variant="text" label={tr('Ver tudo ›')} onPress={onMore} />

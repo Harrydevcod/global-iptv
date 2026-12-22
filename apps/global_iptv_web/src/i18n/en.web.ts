@@ -262,4 +262,7 @@ export const enWeb: Record<string, string> = {
   "Novidades da versão {0}": "What's new in version {0}",
   "O que mudou nas últimas versões.": "What changed in recent versions.",
   "OK": "OK",
+  'Canais em direto, filmes e séries da sua conta.': 'Live channels, movies and series from your account.',
+  'O que vai ver hoje?': 'What will you watch today?',
+  '{0} de {1}': '{0} of {1}',
 };

@@ -1,22 +1,93 @@
-@import '@fontsource/roboto/latin-400.css';
-@import '@fontsource/roboto/latin-500.css';
-@import '@fontsource/roboto/latin-700.css';
-@import '@fontsource/roboto/latin-800.css';
-@import '@fontsource/roboto/latin-900.css';
+/* Global IPTV (TV) — sistema visual em DESIGN.md. Todas as cores passam por
+   estas variáveis: trocar a paleta é mudar só este bloco. */
+:root {
+  --c-accent: #ff8a1f;
+  --c-accent-12: rgba(255,138,31,0.12);
+  --c-accent-15: rgba(255,138,31,0.15);
+  --c-accent-16: rgba(255,138,31,0.16);
+  --c-accent-18: rgba(255,138,31,0.18);
+  --c-accent-45: rgba(255,138,31,0.45);
+  --c-accent-70: rgba(255,138,31,0.7);
+  --c-accent-soft: #ffae5c;
+  --c-bg: #060a12;
+  --c-bg-00: rgba(6,10,18,0);
+  --c-bg-70: rgba(6,10,18,0.7);
+  --c-bg-85: rgba(6,10,18,0.85);
+  --c-bg-87: rgba(6,10,18,0.87);
+  --c-bg-92: rgba(6,10,18,0.92);
+  --c-bg-94: rgba(6,10,18,0.94);
+  --c-bg-deep: #070b14;
+  --c-bg-deep-00: rgba(7,11,20,0);
+  --c-bg-deep-40: rgba(7,11,20,0.4);
+  --c-bg-deep-60: rgba(7,11,20,0.6);
+  --c-bg-deep-93: rgba(7,11,20,0.93);
+  --c-bg-deep-95: rgba(7,11,20,0.95);
+  --c-black: #000000;
+  --c-black-25: rgba(0,0,0,0.25);
+  --c-black-50: rgba(0,0,0,0.5);
+  --c-black-55: rgba(0,0,0,0.55);
+  --c-black-60: rgba(0,0,0,0.6);
+  --c-black-70: rgba(0,0,0,0.7);
+  --c-black-75: rgba(0,0,0,0.75);
+  --c-danger: #ff8a80;
+  --c-danger-strong: #ff5252;
+  --c-dim: #8492a8;
+  --c-faint: #3a4a63;
+  --c-field: #4a5b76;
+  --c-ink: #e8edf5;
+  --c-ink-2: #c9d3e2;
+  --c-muted: #a3b1c6;
+  --c-ok: #9be7a5;
+  --c-on-accent: #1a0c00;
+  --c-on-primary: #04101f;
+  --c-outline: #66768f;
+  --c-poster: #121b2b;
+  --c-primary: #4d9fff;
+  --c-primary-20: rgba(77,159,255,0.2);
+  --c-primary-30: rgba(77,159,255,0.3);
+  --c-primary-32: rgba(77,159,255,0.32);
+  --c-primary-35: rgba(77,159,255,0.35);
+  --c-primary-container: #12305a;
+  --c-primary-dim: #2f78d6;
+  --c-primary-dim-90: rgba(47,120,214,0.9);
+  --c-surface: #0e1522;
+  --c-surface-bar: #0b111d;
+  --c-surface-focus: #17233a;
+  --c-white: #ffffff;
+  --c-white-05: rgba(255,255,255,0.05);
+  --c-white-06: rgba(255,255,255,0.06);
+  --c-white-08: rgba(255,255,255,0.08);
+  --c-white-10: rgba(255,255,255,0.10);
+  --c-white-13: rgba(255,255,255,0.13);
+  --c-white-15: rgba(255,255,255,0.15);
+  --c-white-20: rgba(255,255,255,0.2);
+  --c-white-25: rgba(255,255,255,0.25);
+  --c-white-30: rgba(255,255,255,0.3);
+  --c-white-33: rgba(255,255,255,0.33);
+  --c-white-54: rgba(255,255,255,0.54);
+}
+/* Tipo: Archivo (grotesca de largura técnica, legível a 3 m). Os ficheiros
+   vão embutidos no app.js para chegarem às TVs pela atualização automática. */
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 400; src: url('@fontsource/archivo/files/archivo-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 500; src: url('@fontsource/archivo/files/archivo-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 600; src: url('@fontsource/archivo/files/archivo-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 700; src: url('@fontsource/archivo/files/archivo-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 800; src: url('@fontsource/archivo/files/archivo-latin-800-normal.woff2') format('woff2'); }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 html, body { width: 100%; height: 100%; overflow: hidden; margin: 0; background: transparent; }
-body { color: #e6e1e5; font-family: Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+body { color: var(--c-ink); font-family: Archivo, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }
 * { box-sizing: border-box; }
 #root { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; }
 ::-webkit-scrollbar { display: none; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .icon svg { width: 100%; height: 100%; fill: currentColor; display: block; }
 
-/* Foco de TV: contorno branco de 3 px e brilho laranja (tvFocusGlow). */
-.tv-focus { box-shadow: 0 0 0 3px #fff; }
-.tv-glow { box-shadow: 0 0 16px 1px rgba(255, 152, 0, 0.53); }
+/* Foco de TV: contorno branco de 3 px e luz laranja por baixo (assinatura da marca). */
+.tv-focus { box-shadow: 0 0 0 3px var(--c-white); }
+.tv-glow { box-shadow: 0 12px 28px -8px var(--c-accent-70); }
 .tv-ring { position: relative; }
-.tv-ring::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 3px solid #fff; border-radius: inherit; pointer-events: none; }
+.tv-ring::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 3px solid var(--c-white); border-radius: inherit; pointer-events: none; }

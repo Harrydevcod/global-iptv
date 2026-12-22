@@ -70,7 +70,8 @@ export default defineConfig({
   build: {
     target: 'chrome68',
     cssTarget: 'chrome68',
-    assetsInlineLimit: 0,
+    // Só as letras Archivo vão embutidas (o resto continua ficheiro à parte).
+    assetsInlineLimit: (file: string) => /archivo-latin-\d+-normal\.woff2$/.test(file),
     modulePreload: false,
     rollupOptions: {
       output: {

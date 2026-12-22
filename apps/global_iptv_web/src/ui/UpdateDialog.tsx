@@ -35,11 +35,11 @@ export function UpdateDialog({
   });
   return (
     <FocusContext.Provider value={focusKey}>
-      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.7)', zIndex: 45 }}>
-        <div ref={ref} className="w-[620px] rounded-[20px] bg-surface p-7" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'var(--c-black-70)', zIndex: 45 }}>
+        <div ref={ref} className="w-[620px] rounded-[20px] bg-surface p-7" style={{ border: '1px solid var(--c-white-13)' }}>
           <div className="flex items-center">
-            <div className="w-11 h-11 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,152,0,0.18)' }}>
-              <Icon name="system_update" size={26} style={{ color: '#ff9800' }} />
+            <div className="w-11 h-11 rounded-full flex items-center justify-center" style={{ background: 'var(--c-accent-18)' }}>
+              <Icon name="system_update" size={26} style={{ color: 'var(--c-accent)' }} />
             </div>
             <div className="ml-4 min-w-0">
               <div className="text-[22px] font-bold">{title}</div>

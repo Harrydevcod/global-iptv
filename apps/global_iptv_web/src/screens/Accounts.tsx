@@ -83,8 +83,8 @@ export function Accounts() {
               const c = checks[id];
               const active = id === activeId;
               return (
-                <div key={id} className="mt-3 rounded-[14px] bg-surface px-5 py-3 flex items-center" style={{ border: `1px solid ${active ? '#ff9800' : 'rgba(255,255,255,0.13)'}` }}>
-                  <Icon name="person" size={28} style={{ color: active ? '#ff9800' : '#b6bfd3' }} />
+                <div key={id} className="mt-3 rounded-[14px] bg-surface px-5 py-3 flex items-center" style={{ border: `1px solid ${active ? 'var(--c-accent)' : 'var(--c-white-13)'}` }}>
+                  <Icon name="person" size={28} style={{ color: active ? 'var(--c-accent)' : 'var(--c-muted)' }} />
                   <div className="ml-4 flex-1 min-w-0">
                     <div className="text-[17px] ellipsis">
                       {a.name || a.username}
@@ -92,7 +92,7 @@ export function Accounts() {
                     </div>
                     <div className="text-[13px] text-muted ellipsis">{`${a.username} · ${hostOf(a.server)}`}</div>
                     {c && (
-                      <div className={`text-[13px] ${c.busy ? 'text-muted' : c.ok ? 'text-[#9be7a5]' : 'text-[#ff8a80]'}`}>
+                      <div className={`text-[13px] ${c.busy ? 'text-muted' : c.ok ? 'text-[var(--c-ok)]' : 'text-[var(--c-danger)]'}`}>
                         {c.busy ? (
                           <span className="flex items-center">
                             <Spinner size={16} />

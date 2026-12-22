@@ -147,7 +147,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
             const sel = focused && r === row ? current(c) : null;
             return (
               <div key={c.id} className="absolute left-0 w-full flex" style={{ top: k * ROW, height: ROW }}>
-                <div className="flex-none flex items-center px-3" style={{ width: NAME_W, background: r === row ? 'rgba(255,152,0,0.12)' : undefined }}>
+                <div className="flex-none flex items-center px-3" style={{ width: NAME_W, background: r === row ? 'var(--c-accent-12)' : undefined }}>
                   <ChannelLogo url={c.logo} size={32} />
                   <span className="ml-2 text-[13px] leading-[16px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.num || r + 1}&nbsp;&nbsp;{c.name}
@@ -189,9 +189,9 @@ function Cell({ left, width, title, onAir, focused, dim }: { left: number; width
       <div
         className="h-full rounded-md px-2 py-[6px] text-[13px] leading-[16px] overflow-hidden"
         style={{
-          background: onAir ? '#1f2b4d' : '#141b2e',
-          border: `3px solid ${focused ? '#fff' : 'transparent'}`,
-          color: dim ? 'rgba(255,255,255,0.54)' : '#fff',
+          background: onAir ? 'var(--c-surface-focus)' : 'var(--c-surface)',
+          border: `3px solid ${focused ? 'var(--c-white)' : 'transparent'}`,
+          color: dim ? 'var(--c-white-54)' : 'var(--c-white)',
           fontWeight: onAir ? 700 : 400,
         }}
       >

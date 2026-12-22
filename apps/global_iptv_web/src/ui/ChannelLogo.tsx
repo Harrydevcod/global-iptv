@@ -8,7 +8,7 @@ export function ChannelLogo({ url, size = 40, fallback = 'live_tv' }: { url?: st
   if (!url || failed) {
     return (
       <span className="flex-none flex items-center justify-center" style={{ width: size, height: size }}>
-        <Icon name={fallback} size={size * 0.6} style={{ color: '#a77cff' }} />
+        <Icon name={fallback} size={size * 0.6} style={{ color: 'var(--c-primary)' }} />
       </span>
     );
   }

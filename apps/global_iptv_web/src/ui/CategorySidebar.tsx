@@ -27,11 +27,10 @@ export function SideNavItem({ icon, label, selected, onPress, focusKey }: { icon
       ref={ref}
       onClick={onPress}
       className="relative flex items-center h-11 rounded-xl pl-4 pr-3 my-[2px]"
-      style={{ background: focused ? '#222b45' : selected ? 'rgba(255,152,0,0.16)' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ background: focused ? 'var(--c-surface-focus)' : selected ? 'var(--c-primary-20)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
-      {selected && <div className="absolute left-[2px] top-[10px] w-1 h-6 rounded-sm bg-accent" />}
-      <Icon name={icon} size={22} style={{ color: selected ? '#ff9800' : '#b6bfd3' }} />
-      <span className={`ml-3 text-[15px] ellipsis ${selected ? 'font-bold text-white' : 'text-[#dfe4ee]'}`}>{label}</span>
+      <Icon name={icon} size={22} style={{ color: selected ? 'var(--c-accent)' : 'var(--c-muted)' }} />
+      <span className={`ml-3 text-[15px] ellipsis ${selected ? 'font-bold text-white' : 'text-[var(--c-ink)]'}`}>{label}</span>
     </div>
   );
 }
@@ -79,13 +78,13 @@ export function countBy<T extends { categoryId: string }>(list: T[]): Map<string
 function GroupHeader({ g, open, onToggle }: { g: Group; open: boolean; onToggle(): void }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey: `grp-${g.id}`, onEnterPress: onToggle });
   return (
-    <div ref={ref} onClick={onToggle} className="flex items-center h-12 rounded-xl px-2" style={{ background: focused ? '#222b45' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}>
+    <div ref={ref} onClick={onToggle} className="flex items-center h-12 rounded-xl px-2" style={{ background: focused ? 'var(--c-surface-focus)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}>
       {g.code ? (
-        <span className="flex-none w-[38px] h-6 flex items-center justify-center rounded-md text-[12px] font-extrabold" style={{ border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(255,255,255,0.06)' }}>
+        <span className="flex-none w-[38px] h-6 flex items-center justify-center rounded-md text-[12px] font-extrabold" style={{ border: '1px solid var(--c-white-25)', background: 'var(--c-white-06)' }}>
           {g.code}
         </span>
       ) : (
-        <Icon name={g.icon ?? 'public'} size={24} className="flex-none" style={{ color: '#dfe4ee' }} />
+        <Icon name={g.icon ?? 'public'} size={24} className="flex-none" style={{ color: 'var(--c-ink)' }} />
       )}
       <span className="ml-4 flex-1 text-[15px] font-medium ellipsis">
         {g.label} ({g.items.length})
@@ -102,10 +101,10 @@ function CategoryItem({ label, count, selected, onPress }: { label: string; coun
       ref={ref}
       onClick={onPress}
       className="relative flex items-center h-10 rounded-xl pl-[58px] pr-3"
-      style={{ background: focused ? '#222b45' : selected ? 'rgba(255,152,0,0.16)' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ background: focused ? 'var(--c-surface-focus)' : selected ? 'var(--c-primary-20)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       {selected && <div className="absolute left-[44px] top-[10px] w-1 h-5 rounded-sm bg-accent" />}
-      <span className={`flex-1 text-[14px] ellipsis ${selected ? 'font-bold text-white' : 'text-[#dfe4ee]'}`}>{label}</span>
+      <span className={`flex-1 text-[14px] ellipsis ${selected ? 'font-bold text-white' : 'text-[var(--c-ink)]'}`}>{label}</span>
       <span className="ml-2 text-[13px] text-muted">{count}</span>
     </div>
   );

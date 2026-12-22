@@ -30,7 +30,7 @@ export function summarize(samples: number[]): { avg: number; best: number; worst
 function MiniGuide({ channel, number, programs, zap }: { channel: Channel; number: number; programs: EpgProgram[] | null; zap: string }) {
   const [now, next] = programs ? nowAndNext(programs, new Date()) : [null, null];
   return (
-    <div className="absolute left-6 top-6 max-w-[640px] rounded-[10px] px-5 py-[14px]" style={{ background: 'rgba(9,14,28,0.87)', border: '1px solid #a77cff' }}>
+    <div className="absolute left-6 top-6 max-w-[640px] rounded-[10px] px-5 py-[14px]" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-primary)' }}>
       <div className="text-[24px] font-extrabold ellipsis">
         {number}&nbsp;&nbsp;{channel.name}
       </div>
@@ -39,7 +39,7 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
           <div className="mt-[6px] text-[18px] ellipsis">
             Agora&nbsp;&nbsp;{formatTime(now.start)}–{formatTime(now.end)}&nbsp;&nbsp;{now.title}
           </div>
-          <div className="mt-2 h-1 w-[320px] rounded-sm bg-[rgba(255,255,255,0.2)]">
+          <div className="mt-2 h-1 w-[320px] rounded-sm bg-[var(--c-white-20)]">
             <div className="h-1 rounded-sm bg-primary" style={{ width: `${Math.round(progressOf(now, new Date()) * 100)}%` }} />
           </div>
           {next && (
@@ -51,8 +51,8 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
       ) : (
         programs && <div className="mt-[6px] text-[17px] text-muted">{tr('Guia indisponível para este canal')}</div>
       )}
-      <div className="mt-2 text-[12px] text-[#7f8aa3]">{tr('▲▼ canal · ◀ anterior · ▶ opções (áudio, legendas, proporção)')}</div>
-      {zap && <div className="mt-1 text-[12px] text-[#7f8aa3]">{zap}</div>}
+      <div className="mt-2 text-[12px] text-[var(--c-dim)]">{tr('▲▼ canal · ◀ anterior · ▶ opções (áudio, legendas, proporção)')}</div>
+      {zap && <div className="mt-1 text-[12px] text-[var(--c-dim)]">{zap}</div>}
     </div>
   );
 }
@@ -217,7 +217,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         />
       )}
       {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
-      {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[rgba(9,14,28,0.87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid #a77cff' }}>{digits}</div>}
+      {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[var(--c-bg-87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid var(--c-primary)' }}>{digits}</div>}
       {buffering && !error && (
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center pointer-events-none">
           <Spinner size={56} />
@@ -225,8 +225,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       )}
       {error && (
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center">
-          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
-            <Icon name="error_outline" size={32} style={{ color: '#ff8a80' }} />
+          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid var(--c-white-13)' }}>
+            <Icon name="error_outline" size={32} style={{ color: 'var(--c-danger)' }} />
             <div className="mt-3 text-[20px] font-bold">{tr('Este canal não abriu')}</div>
             <div className="mt-2 text-[15px] text-muted">{error}</div>
             <div className="mt-4 text-[14px]">{tr('OK tenta de novo · cima/baixo muda de canal · Voltar sai · em Definições pode trocar TS/HLS')}</div>

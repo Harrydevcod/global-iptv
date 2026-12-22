@@ -53,7 +53,7 @@ function Backdrop() {
   return (
     <>
       {s.active ? (
-        <div className="absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, boxShadow: '0 0 0 3000px #090e1c' }} />
+        <div className="absolute" style={{ left: r.x, top: r.y, width: r.w, height: r.h, boxShadow: '0 0 0 3000px var(--c-bg)' }} />
       ) : (
         <div className="absolute left-0 top-0 w-full h-full bg-bg" />
       )}
@@ -65,7 +65,7 @@ function Backdrop() {
 function Toast({ text }: { text: string }) {
   return (
     <div className="absolute left-0 bottom-6 w-full flex justify-center pointer-events-none" style={{ zIndex: 50 }}>
-      <div className="max-w-[640px] rounded px-4 py-[14px] text-[14px] text-[#322f35] bg-[#e6e1e5] shadow-lg">{text}</div>
+      <div className="max-w-[640px] rounded px-4 py-[14px] text-[14px] text-[var(--c-surface-bar)] bg-[var(--c-ink)] shadow-lg">{text}</div>
     </div>
   );
 }

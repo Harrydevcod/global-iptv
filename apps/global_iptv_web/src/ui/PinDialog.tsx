@@ -14,7 +14,7 @@ function Key({ label, onPress, focusKey, wide }: { label: React.ReactNode; onPre
       ref={ref}
       onClick={onPress}
       className="flex items-center justify-center h-12 rounded-xl text-[20px] font-bold m-1"
-      style={{ width: wide ? 112 : 64, background: focused ? '#3b2f63' : '#222b45', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ width: wide ? 112 : 64, background: focused ? 'var(--c-primary-container)' : 'var(--c-surface-focus)', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       {label}
     </div>
@@ -65,17 +65,17 @@ export function PinDialog({ title, text, onSubmit, onClose }: { title: string; t
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)', zIndex: 40 }}>
-        <div ref={ref} className="w-[380px] rounded-[20px] bg-surface p-6 flex flex-col items-center" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
-          <Icon name="lock" size={32} style={{ color: '#a77cff' }} />
+      <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'var(--c-black-60)', zIndex: 40 }}>
+        <div ref={ref} className="w-[380px] rounded-[20px] bg-surface p-6 flex flex-col items-center" style={{ border: '1px solid var(--c-white-13)' }}>
+          <Icon name="lock" size={32} style={{ color: 'var(--c-primary)' }} />
           <div className="mt-2 text-[20px] font-bold">{title}</div>
           {text && <div className="mt-1 text-[14px] text-muted text-center">{text}</div>}
           <div className="mt-4 flex">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="w-4 h-4 rounded-full mx-2" style={{ background: i < pin.length ? '#ff9800' : 'rgba(255,255,255,0.2)' }} />
+              <div key={i} className="w-4 h-4 rounded-full mx-2" style={{ background: i < pin.length ? 'var(--c-accent)' : 'var(--c-white-20)' }} />
             ))}
           </div>
-          <div className="mt-2 h-5 text-[13px] text-[#ff8a80]">{error}</div>
+          <div className="mt-2 h-5 text-[13px] text-[var(--c-danger)]">{error}</div>
           <div className="mt-2 flex flex-wrap justify-center w-[216px]">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
               <Key key={d} focusKey={`pin-${d}`} label={d} onPress={() => add(d)} />

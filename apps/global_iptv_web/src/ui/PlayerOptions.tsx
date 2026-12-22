@@ -23,7 +23,7 @@ import type { SubtitleDoc } from '../subtitles/online';
 const aspectLabels: Record<Aspect, string> = { fit: 'Ajustar', fill: 'Preencher', wide: '16:9', classic: '4:3' };
 
 function Header({ children }: { children: ReactNode }) {
-  return <div className="mt-4 mb-1 px-3 text-[13px] font-bold tracking-[0.5px] text-primary">{children}</div>;
+  return <div className="mt-4 mb-1 px-3 text-[14px] font-semibold text-muted">{children}</div>;
 }
 
 function Note({ children }: { children: ReactNode }) {
@@ -37,13 +37,13 @@ function Option({ label, selected, onPress, icon, focusKey, sub, more }: { label
       ref={ref}
       onClick={onPress}
       className="flex items-center min-h-[40px] rounded-xl px-3 my-[2px]"
-      style={{ background: focused ? '#222b45' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ background: focused ? 'var(--c-surface-focus)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       <div className="w-6 flex-none">
-        {icon ? <Icon name={icon} size={20} /> : selected ? <Icon name="check" size={20} style={{ color: '#ff9800' }} /> : null}
+        {icon ? <Icon name={icon} size={20} /> : selected ? <Icon name="check" size={20} style={{ color: 'var(--c-accent)' }} /> : null}
       </div>
       <div className="ml-2 min-w-0 flex-1">
-        <div className="text-[15px] ellipsis" style={{ color: selected ? '#ff9800' : undefined, fontWeight: selected ? 700 : 400 }}>{label}</div>
+        <div className="text-[15px] ellipsis" style={{ color: selected ? 'var(--c-accent)' : undefined, fontWeight: selected ? 700 : 400 }}>{label}</div>
         {sub && <div className="text-[12px] text-muted ellipsis">{sub}</div>}
       </div>
       {more && <Icon name="chevron_right" size={22} className="flex-none text-muted" />}
@@ -58,7 +58,7 @@ function Step({ label, onPress, focusKey }: { label: string; onPress(): void; fo
       ref={ref}
       onClick={onPress}
       className="inline-flex items-center justify-center h-9 rounded-full px-3 mr-2 mb-2 text-[14px]"
-      style={{ border: '1px solid rgba(255,255,255,0.3)', background: focused ? '#3b2f63' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ border: '1px solid var(--c-white-30)', background: focused ? 'var(--c-primary-container)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       {label}
     </div>
@@ -136,7 +136,7 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
       <div
         ref={ref}
         className="absolute right-0 top-0 h-full w-[380px] overflow-y-auto px-4 py-6"
-        style={{ background: 'rgba(9,14,28,0.94)', borderLeft: '1px solid rgba(255,255,255,0.13)', zIndex: 30 }}
+        style={{ background: 'var(--c-bg-94)', borderLeft: '1px solid var(--c-white-13)', zIndex: 30 }}
       >
         {view === 'usb' ? (
           <UsbPicker title={title ?? ''} onDone={back} />
@@ -396,7 +396,7 @@ function UsbPicker({ title, onDone }: { title: string; onDone(): void }) {
         </div>
       ) : (
         <>
-          {error && <div className="mt-3 px-3 text-[14px] text-[#ff8a80]">{error}</div>}
+          {error && <div className="mt-3 px-3 text-[14px] text-[var(--c-danger)]">{error}</div>}
           {!error && !files.length && <Note>{tr('Não há ficheiros .srt ou .vtt na pen.')}</Note>}
           {files.map((f, i) => {
             const dir = f.path.slice(0, Math.max(0, f.path.length - f.name.length - 1));
@@ -469,7 +469,7 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
       ) : (
         <>
           {errors.map((e) => (
-            <div key={e} className="mt-2 px-3 text-[13px] text-[#ff8a80]">{e}</div>
+            <div key={e} className="mt-2 px-3 text-[13px] text-[var(--c-danger)]">{e}</div>
           ))}
           {!results.length && <Note>{tr('Nenhuma legenda encontrada.')}</Note>}
           {results.map((r, i) => (
@@ -522,14 +522,14 @@ function TranslateView({ onDone }: { onDone(): void }) {
       {!worker ? (
         <Note>{tr('Ponha a chave grátis do Gemini ou do Groq em Definições > Legendas online.')}</Note>
       ) : error ? (
-        <div className="mt-3 px-3 text-[14px] text-[#ff8a80]">{error}</div>
+        <div className="mt-3 px-3 text-[14px] text-[var(--c-danger)]">{error}</div>
       ) : (
         <>
           <div className="mt-4 flex items-center px-3 text-[14px] text-muted">
             <Spinner size={24} />
             <span className="ml-3">{total ? tr('A traduzir {0} de {1} falas…', done, total) : tr('A traduzir…')}</span>
           </div>
-          <div className="mx-3 mt-3 h-[6px] rounded bg-[rgba(255,255,255,0.2)]">
+          <div className="mx-3 mt-3 h-[6px] rounded bg-[var(--c-white-20)]">
             <div className="h-[6px] rounded bg-primary" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
           </div>
           <Note>{tr('Pode fechar o painel e continuar a ver: a legenda muda sozinha quando acabar.')}</Note>
@@ -556,7 +556,7 @@ export function StatsOverlay() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="absolute left-8 top-8 rounded-xl px-4 py-3 text-[13px]" style={{ background: 'rgba(9,14,28,0.85)', zIndex: 25, minWidth: 260 }}>
+    <div className="absolute left-8 top-8 rounded-xl px-4 py-3 text-[13px]" style={{ background: 'var(--c-bg-85)', zIndex: 25, minWidth: 260 }}>
       {rows.map(([k, v]) => (
         <div key={k} className="flex">
           <span className="w-[130px] text-muted">{tr(k)}</span>
@@ -576,7 +576,7 @@ export function SubtitleOverlay() {
     <div className="absolute left-0 bottom-[60px] w-full flex justify-center pointer-events-none" style={{ zIndex: 20 }}>
       <div
         className="max-w-[1000px] rounded-lg px-4 py-1 text-center text-[30px] leading-[38px]"
-        style={{ background: 'rgba(0,0,0,0.55)', textShadow: '0 0 4px #000, 0 0 2px #000', whiteSpace: 'pre-line' }}
+        style={{ background: 'var(--c-black-55)', textShadow: '0 0 4px var(--c-black), 0 0 2px var(--c-black)', whiteSpace: 'pre-line' }}
       >
         {s.subtitle}
       </div>

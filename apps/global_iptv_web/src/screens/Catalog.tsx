@@ -74,7 +74,7 @@ function ChannelRow({ ch, top, cursor, focused, previewing, favorite, client, lo
       style={{
         top,
         height: ROW,
-        background: active ? 'rgba(167,124,255,0.32)' : previewing ? 'rgba(255,152,0,0.16)' : cursor ? 'rgba(255,255,255,0.05)' : 'transparent',
+        background: active ? 'var(--c-primary-32)' : previewing ? 'var(--c-accent-16)' : cursor ? 'var(--c-white-05)' : 'transparent',
       }}
     >
       <ChannelLogo url={ch.logo} size={40} />
@@ -89,7 +89,7 @@ function ChannelRow({ ch, top, cursor, focused, previewing, favorite, client, lo
           </div>
         )}
       </div>
-      <Icon name={favorite ? 'star' : 'star_border'} size={24} className="ml-3 flex-none" style={{ color: favorite ? '#ffb74d' : '#e6e1e5' }} />
+      <Icon name={favorite ? 'star' : 'star_border'} size={24} className="ml-3 flex-none" style={{ color: favorite ? 'var(--c-accent-soft)' : 'var(--c-ink)' }} />
     </div>
   );
 }
@@ -185,7 +185,7 @@ function ChannelList({ items, cursor, setCursor, previewId, onOk, onFavorite, cl
         );
       })}
       {items.length > visible && (
-        <div className="absolute right-0 w-[3px] rounded-sm bg-[rgba(255,255,255,0.25)]" style={{ top: (top / items.length) * height, height: Math.max(24, (visible / items.length) * height) }} />
+        <div className="absolute right-0 w-[3px] rounded-sm bg-[var(--c-white-25)]" style={{ top: (top / items.length) * height, height: Math.max(24, (visible / items.length) * height) }} />
       )}
     </div>
   );
@@ -227,11 +227,11 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
   }
   return (
     <div>
-      <div ref={box} className="relative h-[245px] rounded-[14px] overflow-hidden flex items-center justify-center" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+      <div ref={box} className="relative h-[245px] rounded-[14px] overflow-hidden flex items-center justify-center" style={{ border: '1px solid var(--c-white-13)' }}>
         {buffering && !error && <Spinner />}
         {error && (
-          <div className="px-6 text-center bg-[rgba(9,14,28,0.85)] rounded-xl py-4">
-            <Icon name="error_outline" size={28} style={{ color: '#ff8a80' }} />
+          <div className="px-6 text-center bg-[var(--c-bg-85)] rounded-xl py-4">
+            <Icon name="error_outline" size={28} style={{ color: 'var(--c-danger)' }} />
             <div className="mt-2 text-[14px]">{error}</div>
           </div>
         )}
@@ -243,7 +243,7 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
       </div>
       {now && (
         <div className="mt-2 text-[14px] text-muted ellipsis">
-          {tr('Agora')}: {now.title} · {formatTime(now.start)}–{formatTime(now.end)}
+          <span className="text-[var(--c-dim)]">{tr('Agora')}</span><span className="ml-3 text-[var(--c-ink-2)]">{now.title}</span><span className="ml-3 tabular">{formatTime(now.start)}–{formatTime(now.end)}</span>
         </div>
       )}
       <div className="mt-4 flex">

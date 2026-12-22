@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.13.0
+- Novo visual: azul e laranja da marca e letra nova, mais legível ao longe.
+- O botão com o foco acende a laranja, para ver logo onde está.
+- Início mais útil depois de entrar: atalhos para TV em direto e Filmes.
+- Notas, anos e durações mais limpos nos filmes e séries.
+
 ## 0.12.0
 - Aviso de nova versão: janela com as novidades e o botão "Atualizar agora".
 - Depois de atualizar, a app mostra o que mudou.

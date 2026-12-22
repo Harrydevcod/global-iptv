@@ -33,8 +33,8 @@ import { MAX_SUB_LANGS, SUB_LANGS, subLangName, toggleSubLang } from '../subtitl
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mt-6">
-      <div className="mb-2 text-[14px] font-bold tracking-[0.5px] text-primary">{title}</div>
-      <div className="rounded-[14px] bg-surface px-5 py-2" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+      <div className="mb-2 text-[15px] font-semibold text-muted">{title}</div>
+      <div className="rounded-[14px] bg-surface px-5 py-2" style={{ border: '1px solid var(--c-white-13)' }}>
         {children}
       </div>
     </div>
@@ -208,7 +208,7 @@ function VodCountryPrefs() {
   return (
     <div className="py-2">
       <div className="flex items-center">
-        <Icon name="public" size={24} style={{ color: '#b6bfd3' }} />
+        <Icon name="public" size={24} style={{ color: 'var(--c-muted)' }} />
         <div className="ml-4 flex-1 min-w-0">
           <div className="text-[16px]">{tr('Filmes e séries: países e línguas')}</div>
           <div className="text-[13px] text-muted">
@@ -257,7 +257,7 @@ function ContentLangPrefs() {
   return (
     <div className="py-2">
       <div className="flex items-center">
-        <Icon name="translate" size={24} style={{ color: '#b6bfd3' }} />
+        <Icon name="translate" size={24} style={{ color: 'var(--c-muted)' }} />
         <div className="ml-4 flex-1 min-w-0">
           <div className="text-[16px]">{tr('Títulos e descrições')}</div>
           <div className="text-[13px] text-muted">
@@ -339,7 +339,7 @@ function ErrorLogRow() {
         />
       </Row>
       {open && (
-        <div className="mb-3 rounded-xl px-4 py-2 text-[13px]" style={{ background: 'rgba(0,0,0,0.25)' }}>
+        <div className="mb-3 rounded-xl px-4 py-2 text-[13px]" style={{ background: 'var(--c-black-25)' }}>
           {list.slice(0, 30).map((e, i) => (
             <div key={i} className="py-1 flex">
               <span className="flex-none w-[110px] text-muted">{fmt(e.t)}</span>
@@ -377,7 +377,7 @@ function UpdateRow() {
 function Row({ icon, title, subtitle, children }: { icon: IconName; title: string; subtitle?: string; children?: ReactNode }) {
   return (
     <div className="flex items-center min-h-[64px] py-2">
-      <Icon name={icon} size={24} style={{ color: '#b6bfd3' }} />
+      <Icon name={icon} size={24} style={{ color: 'var(--c-muted)' }} />
       <div className="ml-4 flex-1 min-w-0">
         <div className="text-[16px]">{title}</div>
         {subtitle && <div className="text-[13px] text-muted">{subtitle}</div>}

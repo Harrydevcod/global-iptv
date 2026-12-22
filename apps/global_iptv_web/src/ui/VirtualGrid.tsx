@@ -76,7 +76,7 @@ export function VirtualGrid<T>({
         );
       })}
       {rows > visibleRows && (
-        <div className="absolute right-0 w-[3px] rounded-sm bg-[rgba(255,255,255,0.25)]" style={{ top: (top / rows) * height, height: Math.max(24, (visibleRows / rows) * height) }} />
+        <div className="absolute right-0 w-[3px] rounded-sm bg-[var(--c-white-25)]" style={{ top: (top / rows) * height, height: Math.max(24, (visibleRows / rows) * height) }} />
       )}
     </div>
   );

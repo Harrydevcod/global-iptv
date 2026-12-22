@@ -8,6 +8,7 @@ import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import { PosterArt } from '../ui/Poster';
 import { Spinner } from '../ui/Spinner';
+import { Meta } from '../ui/Meta';
 import { tr } from '../i18n';
 
 // Temporadas e episódios de uma série (episodesView em xtream_screen.dart).
@@ -22,9 +23,9 @@ function SeasonChip({ label, selected, onPress }: { label: string; selected: boo
       onClick={onPress}
       className="inline-flex items-center h-8 rounded-lg px-3 mr-2 mb-2 text-[14px] font-medium"
       style={{
-        background: selected ? '#3b2f63' : 'transparent',
-        border: `1px solid ${selected ? '#3b2f63' : '#938f99'}`,
-        boxShadow: focused ? '0 0 0 3px #fff' : undefined,
+        background: selected ? 'var(--c-primary-container)' : 'transparent',
+        border: `1px solid ${selected ? 'var(--c-primary-container)' : 'var(--c-outline)'}`,
+        boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined,
       }}
     >
       {selected && <Icon name="check" size={18} className="mr-1" />}
@@ -36,7 +37,7 @@ function SeasonChip({ label, selected, onPress }: { label: string; selected: boo
 function EpisodeRow({ ep, number, progress, onPress, focusKey }: { ep: VodItem; number: number; progress: number; onPress(): void; focusKey: string }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
-    <div ref={ref} onClick={onPress} className="flex items-center rounded-xl px-4 py-3" style={{ background: focused ? 'rgba(167,124,255,0.32)' : 'transparent' }}>
+    <div ref={ref} onClick={onPress} className="flex items-center rounded-xl px-4 py-3" style={{ background: focused ? 'var(--c-primary-32)' : 'transparent' }}>
       <div className="flex-none relative">
         {ep.cover ? (
           <img src={ep.cover} alt="" className="rounded-md" style={{ width: 96, height: 54, objectFit: 'cover' }} />
@@ -44,7 +45,7 @@ function EpisodeRow({ ep, number, progress, onPress, focusKey }: { ep: VodItem; 
           <div className="w-10 h-10 rounded-full bg-surface-focus flex items-center justify-center text-[15px]">{number}</div>
         )}
         {progress > 0 && (
-          <div className="mt-1 h-[3px] rounded-sm bg-[rgba(255,255,255,0.25)]" style={{ width: ep.cover ? 96 : 40 }}>
+          <div className="mt-1 h-[3px] rounded-sm bg-[var(--c-white-25)]" style={{ width: ep.cover ? 96 : 40 }}>
             <div className="h-[3px] rounded-sm bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
@@ -120,7 +121,7 @@ export function Episodes({ series }: { series: VodItem }) {
             <div className="flex-none w-[220px]">
               <PosterArt item={series} width={220} height={330} />
               <div className="mt-3 text-[14px] text-muted">
-                {seasons.length} {seasons.length === 1 ? 'temporada' : 'temporadas'} · {ordered.length} episódios
+                <Meta parts={[`${seasons.length} ${seasons.length === 1 ? 'temporada' : 'temporadas'}`, `${ordered.length} episódios`]} />
               </div>
               {last && <div className="mt-2 text-[14px] text-accent-soft">Último visto: {last.item.name}</div>}
             </div>

@@ -17,25 +17,25 @@ interface Props {
 }
 
 const styles: Record<Variant, string> = {
-  filled: 'bg-primary text-black',
-  outlined: 'text-primary border border-[#cac4d0]',
+  filled: 'bg-primary text-[var(--c-on-primary)]',
+  outlined: 'text-primary border border-[var(--c-field)]',
   text: 'text-primary',
   tonal: 'bg-primary-container text-white',
 };
 
-/** Botões Material 3 (40 dp, cantos redondos) com o foco branco de 3 dp da app de TV. */
+/** Botões de 40 px, cantos de 10 px, foco branco de 3 px. O principal acende a laranja com o foco (assinatura da marca). */
 export function Button({ label, icon, variant = 'filled', onPress, focusKey, className = '', full, disabled }: Props) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: () => !disabled && onPress?.(), focusable: !disabled });
   return (
     <div
       ref={ref}
       onClick={() => !disabled && onPress?.()}
-      className={`relative inline-flex items-center justify-center h-10 rounded-full text-[14px] font-medium tracking-[0.1px] select-none whitespace-nowrap ${
+      className={`relative inline-flex items-center justify-center h-10 rounded-[10px] text-[15px] font-semibold select-none whitespace-nowrap ${
         icon ? 'pl-4 pr-6' : 'px-6'
-      } ${styles[variant]} ${focused && variant === 'text' ? 'bg-[rgba(167,124,255,0.35)]' : ''} ${full ? 'w-full' : ''} ${
+      } ${focused && variant === 'filled' ? 'bg-accent text-[var(--c-on-accent)]' : styles[variant]} ${focused && variant === 'text' ? 'bg-[var(--c-primary-35)]' : ''} ${full ? 'w-full' : ''} ${
         disabled ? 'opacity-40' : ''
       } ${className}`}
-      style={focused ? { boxShadow: '0 0 0 3px #fff', borderColor: 'transparent' } : undefined}
+      style={focused ? { boxShadow: '0 0 0 3px var(--c-white)', borderColor: 'transparent' } : undefined}
     >
       {icon && <Icon name={icon} size={18} className="mr-2" />}
       {label}
@@ -50,8 +50,8 @@ export function IconButton({ icon, onPress, focusKey, active, color, title }: { 
       ref={ref}
       title={title}
       onClick={onPress}
-      className={`w-10 h-10 rounded-full flex items-center justify-center ${focused ? 'bg-[rgba(167,124,255,0.35)]' : ''} ${active ? 'bg-[rgba(255,152,0,0.15)]' : ''}`}
-      style={{ color: color ?? '#e6e1e5', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      className={`w-10 h-10 rounded-full flex items-center justify-center ${focused ? 'bg-[var(--c-primary-35)]' : ''} ${active ? 'bg-[var(--c-accent-15)]' : ''}`}
+      style={{ color: color ?? 'var(--c-ink)', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       <Icon name={icon} size={24} />
     </div>
@@ -73,7 +73,7 @@ export function Segmented<T extends string | number>({
   focusPrefix?: string;
 }) {
   return (
-    <div className={`flex h-10 rounded-full border border-[#938f99] ${className}`}>
+    <div className={`flex h-10 rounded-full border border-[var(--c-outline)] ${className}`}>
       {options.map((o, i) => (
         <Segment
           key={String(o.value)}
@@ -96,10 +96,10 @@ function Segment({ first, last, selected, label, icon, onPress, focusKey }: { fi
     <div
       ref={ref}
       onClick={onPress}
-      className={`relative flex-1 flex items-center justify-center px-3 text-[14px] font-medium whitespace-nowrap ${first ? 'rounded-l-full' : 'border-l border-[#938f99]'} ${
+      className={`relative flex-1 flex items-center justify-center px-3 text-[14px] font-medium whitespace-nowrap ${first ? 'rounded-l-full' : 'border-l border-[var(--c-outline)]'} ${
         last ? 'rounded-r-full' : ''
-      } ${selected ? 'bg-primary-container text-white' : 'text-[#e6e1e5]'}`}
-      style={focused ? { boxShadow: '0 0 0 3px #fff', background: selected ? 'rgba(130,100,200,0.9)' : 'rgba(255,152,0,0.45)', zIndex: 1 } : undefined}
+      } ${selected ? 'bg-primary-container text-white' : 'text-[var(--c-ink)]'}`}
+      style={focused ? { boxShadow: '0 0 0 3px var(--c-white)', background: selected ? 'var(--c-primary-dim-90)' : 'var(--c-accent-45)', zIndex: 1 } : undefined}
     >
       {(icon || selected) && <Icon name={icon ?? 'check'} size={18} className="mr-2" />}
       {label}

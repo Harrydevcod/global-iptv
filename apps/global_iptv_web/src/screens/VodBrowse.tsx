@@ -14,6 +14,7 @@ import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } fr
 import { FocusContext, setFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import { focusFrame, PosterArt, PosterCard, PosterRow, POSTER_H, POSTER_W } from '../ui/Poster';
+import { Meta } from '../ui/Meta';
 import { PinDialog } from '../ui/PinDialog';
 import { Spinner } from '../ui/Spinner';
 import { VirtualGrid } from '../ui/VirtualGrid';
@@ -110,26 +111,21 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
   if (!item) return null;
   const info = infos[item.id];
   const image = info?.backdrop || info?.poster || item.cover;
-  const meta = [ratingOf(item) > 0 ? `★ ${ratingOf(item).toFixed(1)}` : '', info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '', info?.genre ?? '']
-    .filter(Boolean)
-    .join('  ·  ');
+  const metaParts = [info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '', info?.genre ?? ''];
   const step = (d: number) => setIndex((i) => (i + d + items.length) % items.length);
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="relative mt-5 h-[360px] rounded-[20px] overflow-hidden flex-none" style={{ background: '#0b1020', border: '1px solid rgba(255,255,255,0.06)' }}>
+      <div ref={ref} className="relative mt-5 h-[360px] rounded-[20px] overflow-hidden flex-none" style={{ background: 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
         {image && <img key={image} src={image} alt="" className="absolute right-0 top-0 h-full" style={{ width: '70%', objectFit: 'cover', objectPosition: 'top center' }} />}
-        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, rgba(11,16,32,0.95) 0%, rgba(11,16,32,0.6) 45%, rgba(11,16,32,0) 85%)' }} />
-        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, #0b1020 0%, rgba(11,16,32,0) 50%)' }} />
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep-95) 0%, var(--c-bg-deep-60) 45%, var(--c-bg-deep-00) 85%)' }} />
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 50%)' }} />
         <div className="absolute left-0 bottom-0 max-w-[620px]" style={{ padding: '28px 36px 32px 36px' }}>
-          <div className="text-[12px] font-extrabold tracking-[2px] text-accent">
-            {tr('EM DESTAQUE')}{items.length > 1 ? `  ·  ${index + 1} / ${items.length}` : ''}
-          </div>
-          <div className="mt-2 text-[36px] font-black leading-[1.1]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          <div className="text-[36px] font-extrabold leading-[1.1] tracking-[-0.5px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {info?.title || item.name}
           </div>
-          {meta && <div className="mt-2 text-[14px] text-[#d0d6e6]">{meta}</div>}
+          <Meta className="mt-2 text-[14px] text-[var(--c-ink-2)]" parts={metaParts} rating={ratingOf(item)} />
           {info?.plot && (
-            <div className="mt-[10px] text-[14px] leading-[1.35] text-[#d0d6e6]" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            <div className="mt-[10px] text-[14px] leading-[1.35] text-[var(--c-ink-2)]" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               {info.plot}
             </div>
           )}
@@ -143,6 +139,7 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
                 <IconButton icon="chevron_left" title={tr('Destaque anterior')} onPress={() => step(-1)} />
                 <div className="w-1" />
                 <IconButton icon="chevron_right" title={tr('Destaque seguinte')} onPress={() => step(1)} />
+                <div className="ml-2 text-[14px] text-muted tabular">{tr('{0} de {1}', index + 1, items.length)}</div>
               </>
             )}
           </div>
@@ -157,9 +154,9 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
 function YearItem({ label, selected, onPress, focusKey }: { label: string; selected: boolean; onPress(): void; focusKey?: string }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
-    <div ref={ref} onClick={onPress} className="flex items-center h-10 rounded-lg px-4 text-[15px]" style={{ background: focused ? '#222b45' : 'transparent', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}>
+    <div ref={ref} onClick={onPress} className="flex items-center h-10 rounded-lg px-4 text-[15px]" style={{ background: focused ? 'var(--c-surface-focus)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}>
       <span className="flex-1">{label}</span>
-      {selected && <Icon name="check" size={20} style={{ color: '#a77cff' }} />}
+      {selected && <Icon name="check" size={20} style={{ color: 'var(--c-primary)' }} />}
     </div>
   );
 }
@@ -176,8 +173,8 @@ function YearPicker({ years, value, onPick, onClose }: { years: number[]; value:
   });
   return (
     <FocusContext.Provider value={focusKey}>
-      <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'rgba(0,0,0,0.5)', zIndex: 20 }}>
-        <div ref={ref} className="absolute right-6 top-[120px] w-[260px] max-h-[540px] overflow-y-auto rounded-2xl bg-surface p-3" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+      <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'var(--c-black-50)', zIndex: 20 }}>
+        <div ref={ref} className="absolute right-6 top-[120px] w-[260px] max-h-[540px] overflow-y-auto rounded-2xl bg-surface p-3" style={{ border: '1px solid var(--c-white-13)' }}>
           <div className="px-4 pb-2 text-[14px] font-bold text-primary">{tr('Ano de lançamento')}</div>
           <YearItem focusKey="year-all" label={tr('Todos')} selected={value === null} onPress={() => onPick(null)} />
           {years.map((y) => (
@@ -337,11 +334,11 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
             </div>
           </div>
         ) : (
-          <div className="flex items-center h-full px-3 rounded-xl" style={{ background: active ? 'rgba(167,124,255,0.32)' : 'transparent' }}>
+          <div className="flex items-center h-full px-3 rounded-xl" style={{ background: active ? 'var(--c-primary-32)' : 'transparent' }}>
             <PosterArt item={{ ...it, name: '', rating: '' }} width={48} height={72} />
             <div className="ml-4 flex-1 min-w-0">
               <div className="text-[16px] ellipsis">{it.name}</div>
-              <div className="text-[13px] text-muted">{[it.year || '', ratingOf(it) > 0 ? `★ ${ratingOf(it).toFixed(1)}` : ''].filter(Boolean).join('  ·  ')}</div>
+              <Meta className="text-[13px] text-muted" parts={[it.year || '']} rating={ratingOf(it)} />
             </div>
             <Icon name="chevron_right" size={24} />
           </div>

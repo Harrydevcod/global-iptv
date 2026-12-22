@@ -6,6 +6,7 @@ import { ratingOf, type VodInfo, type VodItem } from '../core/xtream';
 import { Button, IconButton } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
 import { PosterArt, PosterCard, PosterRow } from '../ui/Poster';
+import { Meta } from '../ui/Meta';
 import { usePlayItem } from './VodBrowse';
 import { tr } from '../i18n';
 
@@ -47,13 +48,11 @@ export function Details({ item }: { item: VodItem }) {
   }, []);
 
   const backdrop = info?.backdrop || info?.poster || item.cover;
-  const meta = [info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '', ratingOf(item) > 0 ? `★ ${ratingOf(item).toFixed(1)}` : '']
-    .filter(Boolean)
-    .join('  ·  ');
+  const meta = <Meta parts={[info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '']} rating={ratingOf(item)} />;
   const fact = (label: string, value?: string) =>
     value ? (
       <div className="mt-[6px] text-[15px]" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-        <span className="text-[#8e97ad]">{label}: </span>
+        <span className="text-[var(--c-dim)]">{label}: </span>
         {value}
       </div>
     ) : null;
@@ -70,7 +69,7 @@ export function Details({ item }: { item: VodItem }) {
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="relative w-full h-full overflow-hidden">
         {backdrop && <img src={backdrop} alt="" className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover', opacity: 0.45 }} />}
-        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, #0b1020 0%, rgba(11,16,32,0.4) 100%)' }} />
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-40) 100%)' }} />
         <div className="absolute left-0 top-0 w-full h-full overflow-y-auto">
           <div className="h-14 flex items-center px-1">
             <IconButton icon="arrow_back" onPress={app.back} />
@@ -80,10 +79,10 @@ export function Details({ item }: { item: VodItem }) {
               <PosterArt item={{ ...item, rating: '', name: '', cover: info?.poster || item.cover }} width={220} height={330} />
             </div>
             <div className="ml-10 flex-1 min-w-0">
-              <div className="text-[36px] font-black leading-[1.1]">{info?.title || item.name}</div>
-              {meta && <div className="mt-2 text-[15px] text-[#d0d6e6]">{meta}</div>}
+              <div className="text-[36px] font-extrabold leading-[1.1] tracking-[-0.5px]">{info?.title || item.name}</div>
+              <div className="mt-2 text-[15px] text-[var(--c-ink-2)]">{meta}</div>
               {!series && started && (
-                <div className="mt-3 h-1 w-[280px] rounded-sm bg-[rgba(255,255,255,0.2)]">
+                <div className="mt-3 h-1 w-[280px] rounded-sm bg-[var(--c-white-20)]">
                   <div className="h-1 rounded-sm bg-primary" style={{ width: `${Math.round(done * 100)}%` }} />
                 </div>
               )}
@@ -113,8 +112,8 @@ export function Details({ item }: { item: VodItem }) {
               </div>
               <div className="mt-5 max-w-[760px]">
                 {loading ? (
-                  <div className="h-1 w-[240px] rounded-sm bg-[rgba(167,124,255,0.3)] overflow-hidden">
-                    <div className="h-1 w-1/3 bg-primary animate-pulse" />
+                  <div className="h-1 w-[240px] rounded-sm bg-[var(--c-primary-30)] overflow-hidden">
+                    <div className="h-1 w-1/3 bg-primary animate-pulse motion-reduce:animate-none" />
                   </div>
                 ) : (
                   info?.plot && <div className="text-[16px] leading-[1.45]">{info.plot}</div>

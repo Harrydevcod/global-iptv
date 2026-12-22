@@ -29,9 +29,9 @@ function NavButton({ label, icon, selected, onPress }: { label: string; icon: Ic
       ref={ref}
       onClick={onPress}
       className="mx-[2px] flex flex-col items-center rounded-[20px] pt-2 pb-1 px-3"
-      style={{ background: selected ? 'rgba(167,124,255,0.2)' : 'transparent', border: `2px solid ${focused ? '#fff' : 'transparent'}` }}
+      style={{ background: selected ? 'var(--c-primary-20)' : 'transparent', border: `2px solid ${focused ? 'var(--c-white)' : 'transparent'}` }}
     >
-      <div className="flex items-center" style={{ color: active ? '#fff' : '#b6bfd3' }}>
+      <div className="flex items-center" style={{ color: active ? 'var(--c-white)' : 'var(--c-muted)' }}>
         <Icon name={icon} size={20} />
         <span className={`ml-[6px] text-[14px] ${selected ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
       </div>
@@ -55,7 +55,7 @@ export function HomeTile({
   subtitle,
   icon,
   logoUrl,
-  accent = '#a77cff',
+  accent = 'var(--c-primary)',
   badge,
   progress,
   width,
@@ -86,22 +86,22 @@ export function HomeTile({
           height,
           transform: focused ? 'scale(1.06)' : undefined,
           transition: 'transform 120ms',
-          background: focused ? '#222b45' : '#151b2d',
-          border: focused ? '3px solid #fff' : '1px solid rgba(255,255,255,0.13)',
+          background: focused ? 'var(--c-surface-focus)' : 'var(--c-surface)',
+          border: focused ? '3px solid var(--c-white)' : '1px solid var(--c-white-13)',
           padding: focused ? 12 : 14,
-          boxShadow: focused ? '0 0 16px 1px rgba(255,152,0,0.53)' : undefined,
+          boxShadow: focused ? '0 12px 28px -8px var(--c-accent-70)' : undefined,
         }}
       >
         <div className="flex items-start">
           {logoUrl ? <ChannelLogo url={logoUrl} size={40} /> : icon ? <Icon name={icon} size={28} style={{ color: accent }} /> : null}
           <div className="flex-1" />
-          {badge && <Icon name={badge} size={18} style={{ color: '#ffb74d' }} />}
+          {badge && <Icon name={badge} size={18} style={{ color: 'var(--c-accent-soft)' }} />}
         </div>
         <div className="flex-1" />
         <div className="text-[17px] font-bold ellipsis">{title}</div>
         {subtitle && <div className="text-[13px] text-muted ellipsis">{subtitle}</div>}
         {progress !== undefined && (
-          <div className="mt-2 h-1 rounded-sm bg-[rgba(255,255,255,0.2)]">
+          <div className="mt-2 h-1 rounded-sm bg-[var(--c-white-20)]">
             <div className="h-1 rounded-sm bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
@@ -118,7 +118,7 @@ function HomeRow({ title, count, children, action }: { title: string; count: num
       <div className="pt-4">
         <div className="flex items-center pl-[6px] h-10">
           {hasFocusedChild && <div className="w-1 h-5 mr-2 rounded-sm bg-accent" />}
-          <span className="text-[22px] font-bold text-[#dfe4ee]">{title}</span>
+          <span className="text-[22px] font-bold">{title}</span>
           {action && <div className="ml-3">{action}</div>}
         </div>
         <div ref={ref} className="flex overflow-x-auto py-2" style={{ height: 130 + 16 }}>
@@ -140,7 +140,7 @@ function ProfileButton() {
       title={p.name}
       onClick={() => app.push({ name: 'profiles' })}
       className="w-9 h-9 rounded-lg flex items-center justify-center text-[16px] font-extrabold"
-      style={{ background: p.color, boxShadow: focused ? '0 0 0 3px #fff' : undefined }}
+      style={{ background: p.color, boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       {p.name.trim().charAt(0).toUpperCase()}
     </div>
@@ -157,7 +157,7 @@ export function Home() {
   const [program, setProgram] = useState<EpgProgram | null>(null);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
 
-  useInitialFocus(last ? 'hero-continue' : 'hero-connect', [!!last]);
+  useInitialFocus(last || app.account ? 'hero-continue' : 'hero-connect', [!!last, !!app.account]);
 
   useEffect(() => {
     setProgram(null);
@@ -186,8 +186,8 @@ export function Home() {
           {/* Cabeçalho: logótipo, menu, modo anónimo, definições, perfil, relógio */}
           <div className="flex items-center px-[6px]">
             <img src={logo} width={44} height={44} alt="" />
-            <span className="ml-[10px] text-[24px] font-extrabold tracking-[1px]">GLOBAL</span>
-            <span className="text-[24px] font-extrabold text-primary">&nbsp;IPTV</span>
+            <span className="ml-[10px] text-[23px] font-extrabold">GLOBAL</span>
+            <span className="text-[23px] font-extrabold text-accent">&nbsp;IPTV</span>
             <div className="ml-7 flex">
               {navItems.map(([id, label, icon]) => (
                 <NavButton key={id} label={tr(label)} icon={icon} selected={id === 'home'} onPress={() => onNav(id)} />
@@ -197,7 +197,7 @@ export function Home() {
             <IconButton
               icon="visibility_off"
               active={app.privateMode}
-              color={app.privateMode ? '#ff9800' : undefined}
+              color={app.privateMode ? 'var(--c-accent)' : undefined}
               title={tr('Modo anónimo')}
               onPress={() => {
                 app.setPrivateMode(!app.privateMode);
@@ -212,32 +212,41 @@ export function Home() {
             <Clock />
           </div>
           {app.privateMode && (
-            <div className="mt-[14px] mx-[6px] rounded-xl px-4 py-2 text-[14px]" style={{ background: 'rgba(255,152,0,0.15)', color: '#ffb74d' }}>
+            <div className="mt-[14px] mx-[6px] rounded-xl px-4 py-2 text-[14px]" style={{ background: 'var(--c-accent-15)', color: 'var(--c-accent-soft)' }}>
               {tr('Modo anónimo ligado: os canais vistos não ficam guardados.')}
             </div>
           )}
           <div className="h-[22px]" />
-          {/* Destaque */}
-          <div className="mx-[6px] rounded-[20px] px-8 py-[26px]" style={{ background: 'linear-gradient(135deg, #2a1f55, #10172a 55%, #0d2a3a)', border: '1px solid rgba(255,255,255,0.13)' }}>
-            <div className="text-[14px] font-bold tracking-[1.4px] text-accent">{last ? tr('CONTINUAR A VER') : tr('BEM-VINDO')}</div>
-            <div className="mt-2 text-[36px] font-bold leading-[1.1] ellipsis">{last ? last.name : 'A sua televisão, à sua maneira.'}</div>
-            {!last && <div className="mt-2 text-[17px] text-muted">{tr('Ligue a sua conta para ver canais em direto, filmes e séries.')}</div>}
+          {/* Destaque: painel liso da marca, sem rótulo por cima do título. */}
+          <div className="mx-[6px] rounded-[16px] px-8 py-[26px] bg-surface" style={{ border: '1px solid var(--c-white-08)' }}>
+            <div className="text-[36px] font-extrabold leading-[1.1] tracking-[-0.5px] ellipsis">
+              {last ? last.name : app.account ? tr('O que vai ver hoje?') : tr('A sua televisão, à sua maneira.')}
+            </div>
+            {!last && <div className="mt-2 text-[17px] text-muted">{app.account ? tr('Canais em direto, filmes e séries da sua conta.') : tr('Ligue a sua conta para ver canais em direto, filmes e séries.')}</div>}
             {last && program && (
               <>
                 <div className="mt-3 text-[16px] ellipsis">
-                  {tr('Agora')}: {program.title} · {formatTime(program.start)}–{formatTime(program.end)}
+                  <span className="text-muted">{tr('Agora')}</span>
+                  <span className="ml-3">{program.title}</span>
+                  <span className="ml-3 text-muted tabular">{formatTime(program.start)}–{formatTime(program.end)}</span>
                 </div>
-                <div className="mt-2 h-[5px] w-[360px] rounded bg-[rgba(255,255,255,0.2)]">
-                  <div className="h-[5px] rounded bg-accent" style={{ width: `${Math.round(progressOf(program, new Date()) * 100)}%` }} />
+                <div className="mt-2 h-[4px] w-[360px] rounded bg-[var(--c-white-15)]">
+                  <div className="h-[4px] rounded bg-accent" style={{ width: `${Math.round(progressOf(program, new Date()) * 100)}%` }} />
                 </div>
               </>
             )}
             <div className="mt-5 flex">
               {last ? (
                 <>
-                  <Button focusKey="hero-continue" icon="play_arrow" label={tr('Ver agora')} onPress={() => playRecent(0)} />
+                  <Button focusKey="hero-continue" icon="play_arrow" label={tr('Continuar a ver')} onPress={() => playRecent(0)} />
                   <div className="w-[14px]" />
                   <Button variant="outlined" icon="live_tv" label={tr('Todos os canais')} onPress={() => openCatalog(0)} />
+                </>
+              ) : app.account ? (
+                <>
+                  <Button focusKey="hero-continue" icon="live_tv" label={tr('TV em direto')} onPress={() => openCatalog(0)} />
+                  <div className="w-[14px]" />
+                  <Button variant="outlined" icon="movie" label={tr('Filmes')} onPress={() => openCatalog(1)} />
                 </>
               ) : (
                 <Button focusKey="hero-connect" icon="link" label={tr('Ligar Xtream')} onPress={() => app.push({ name: 'login' })} />
@@ -246,13 +255,13 @@ export function Home() {
           </div>
           {/* Explorar */}
           <div className="pt-4">
-            <div className="pl-[6px] text-[22px] font-bold text-[#dfe4ee]">{tr('Explorar')}</div>
+            <div className="pl-[6px] text-[22px] font-bold">{tr('Explorar')}</div>
             <div className="flex py-3">
-              <div className="flex-1"><HomeTile title={tr('TV em direto')} subtitle={tr('Canais e guia')} icon="live_tv" onPress={() => openCatalog(0)} /></div>
+              <div style={{ flex: 1.6 }}><HomeTile title={tr('TV em direto')} subtitle={tr('Canais e guia')} icon="live_tv" onPress={() => openCatalog(0)} /></div>
               <div className="flex-1"><HomeTile title={tr('Filmes')} subtitle={tr('Por categoria')} icon="movie" onPress={() => openCatalog(1)} /></div>
               <div className="flex-1"><HomeTile title={tr('Séries')} subtitle={tr('Temporadas e episódios')} icon="video_library" onPress={() => openCatalog(2)} /></div>
               <div className="flex-1">
-                <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="#ff9800" onPress={() => app.push({ name: 'accounts' })} />
+                <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="var(--c-accent)" onPress={() => app.push({ name: 'accounts' })} />
               </div>
             </div>
           </div>

@@ -22,12 +22,12 @@ function ProfileTile({ p, active, managing, onPress, focusKey }: { p: Profile; a
           background: p.color,
           transform: focused ? 'scale(1.06)' : undefined,
           transition: 'transform 120ms',
-          boxShadow: focused ? '0 0 0 3px #fff, 0 0 16px 1px rgba(255,152,0,0.53)' : undefined,
+          boxShadow: focused ? '0 0 0 3px var(--c-white), 0 12px 28px -8px var(--c-accent-70)' : undefined,
         }}
       >
         {p.kids ? <Icon name="sports_soccer" size={56} /> : p.name.trim().charAt(0).toUpperCase()}
         {managing && (
-          <div className="absolute left-0 top-0 w-full h-full rounded-2xl flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.55)' }}>
+          <div className="absolute left-0 top-0 w-full h-full rounded-2xl flex items-center justify-center" style={{ background: 'var(--c-black-55)' }}>
             <Icon name="close" size={48} />
           </div>
         )}
@@ -42,7 +42,7 @@ function AddTile({ onPress }: { onPress(): void }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey: 'profile-add', onEnterPress: onPress });
   return (
     <div ref={ref} onClick={onPress} className="flex flex-col items-center mx-4" style={{ width: 140 }}>
-      <div className="w-[120px] h-[120px] rounded-2xl flex items-center justify-center" style={{ border: '2px dashed #938f99', boxShadow: focused ? '0 0 0 3px #fff' : undefined }}>
+      <div className="w-[120px] h-[120px] rounded-2xl flex items-center justify-center" style={{ border: '2px dashed var(--c-outline)', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}>
         <Icon name="add" size={56} />
       </div>
       <div className={`mt-3 text-[18px] ${focused ? 'text-white font-bold' : 'text-muted'}`}>{tr('Adicionar')}</div>

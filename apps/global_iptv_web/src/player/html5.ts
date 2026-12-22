@@ -27,10 +27,10 @@ export class Html5Player implements Player {
 
   constructor(host: HTMLElement) {
     this.back = document.createElement('div');
-    this.back.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px;background:#000';
+    this.back.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px;background:var(--c-black)';
     host.appendChild(this.back);
     this.video = document.createElement('video');
-    this.video.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px;background:#000';
+    this.video.style.cssText = 'position:absolute;left:0;top:0;width:1280px;height:720px;background:var(--c-black)';
     this.video.autoplay = true;
     this.video.setAttribute('playsinline', '');
     host.appendChild(this.video);

@@ -129,15 +129,15 @@ export function SourceTest() {
               <Button focusKey="test-run" icon={running ? undefined : 'speed'} label={running ? tr('A testar…') : steps.length ? tr('Testar de novo') : tr('Começar o teste')} disabled={running} onPress={() => void run()} />
             </div>
             {steps.length > 0 && (
-              <div className="mt-4 rounded-[14px] bg-surface px-5 py-2" style={{ border: '1px solid rgba(255,255,255,0.13)' }}>
+              <div className="mt-4 rounded-[14px] bg-surface px-5 py-2" style={{ border: '1px solid var(--c-white-13)' }}>
                 {steps.map((s, i) => (
                   <div key={i} className="flex items-center min-h-[52px] py-1">
                     <div className="w-7 flex-none">
-                      {s.state === 'run' ? <Spinner size={20} /> : s.state === 'ok' ? <Icon name="check_circle" size={20} style={{ color: '#9be7a5' }} /> : s.state === 'fail' ? <Icon name="error_outline" size={20} style={{ color: '#ff8a80' }} /> : null}
+                      {s.state === 'run' ? <Spinner size={20} /> : s.state === 'ok' ? <Icon name="check_circle" size={20} style={{ color: 'var(--c-ok)' }} /> : s.state === 'fail' ? <Icon name="error_outline" size={20} style={{ color: 'var(--c-danger)' }} /> : null}
                     </div>
                     <div className="ml-3 flex-1 min-w-0">
                       <div className="text-[15px]">{s.label}</div>
-                      {s.detail && <div className={`text-[13px] ${s.state === 'fail' ? 'text-[#ff8a80]' : 'text-muted'}`}>{s.detail}</div>}
+                      {s.detail && <div className={`text-[13px] ${s.state === 'fail' ? 'text-[var(--c-danger)]' : 'text-muted'}`}>{s.detail}</div>}
                     </div>
                     <div className="ml-3 flex-none text-right text-[14px]">
                       {s.ms !== undefined && <div>{secs(s.ms)}</div>}

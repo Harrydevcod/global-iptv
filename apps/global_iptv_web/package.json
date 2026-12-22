@@ -1,6 +1,6 @@
 {
   "name": "global-iptv-tv",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "Global IPTV para Smart TV Samsung (Tizen) e LG (webOS).",
   "type": "module",
@@ -15,7 +15,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/archivo": "^5.3.1",
     "@material-design-icons/svg": "^0.14.15",
     "@noble/ciphers": "^1.3.0",
     "@noble/ed25519": "^3.3.0",

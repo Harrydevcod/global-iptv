@@ -22,7 +22,7 @@ const icons: Record<Kind, IconName> = { live: 'live_tv', movie: 'movie', series:
 function ResultRow({ title, logo, icon, onPress, focusKey }: { title: string; logo: string; icon: IconName; onPress(): void; focusKey?: string }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
-    <div ref={ref} onClick={onPress} className="flex items-center h-14 rounded-xl px-4" style={{ background: focused ? 'rgba(167,124,255,0.32)' : 'transparent' }}>
+    <div ref={ref} onClick={onPress} className="flex items-center h-14 rounded-xl px-4" style={{ background: focused ? 'var(--c-primary-32)' : 'transparent' }}>
       <ChannelLogo url={logo} size={36} fallback={icon} />
       <span className="ml-4 text-[16px] ellipsis">{title}</span>
     </div>
