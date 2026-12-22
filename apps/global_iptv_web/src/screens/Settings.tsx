@@ -550,7 +550,7 @@ export function SettingsScreen() {
           <div className="w-[760px] ml-10 pb-10">
             <Section icon="person" title={tr('Conta')}>
               {app.account ? (
-                <Row icon="person" title={app.account.name || app.account.username} subtitle={`${app.account.username} · ${host}`}>
+                <Row icon="person" title={app.account.name || app.account.username} subtitle={app.account.m3u ? tr('Lista M3U em {0}', host) : `${app.account.username}, ${host}`}>
                   <Button variant="outlined" icon="logout" label={tr('Terminar sessão')} onPress={app.logout} />
                 </Row>
               ) : (

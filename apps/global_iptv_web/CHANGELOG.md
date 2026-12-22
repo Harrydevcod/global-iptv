@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.15.0
+- Entrar com uma lista M3U: em Fontes, escolha "Lista M3U" e cole o endereço. Canais, filmes e séries aparecem como numa conta Xtream.
+- Se colar uma ligação get.php com utilizador e palavra-passe, a app liga-se como conta Xtream, com guia de TV e Ver de novo.
+
 ## 0.14.0
 - Ver de novo: no Guia de TV, recue até 24 h e abra programas que já passaram (canais com arquivo, marcados com a seta).
 - A app abre logo com os canais, filmes e séries da última vez e atualiza-os sozinha em segundo plano.

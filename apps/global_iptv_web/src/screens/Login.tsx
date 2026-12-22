@@ -4,7 +4,7 @@ import { defaultServer } from '../core/storage';
 import { cleanServerInput, XtreamClient, XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
 import { AppBar } from '../ui/AppBar';
-import { Button } from '../ui/Button';
+import { Button, Segmented } from '../ui/Button';
 import { FocusContext, setFocus, useInitialFocus, useTv } from '../ui/focus';
 import { TextField } from '../ui/TextField';
 import { loginRelay, type PhoneAccount } from '../core/phoneLogin';
@@ -23,11 +23,13 @@ export function Login({ fresh }: { fresh?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [phone, setPhone] = useState(false);
+  const [mode, setMode] = useState<'xtream' | 'm3u'>(current?.m3u ? 'm3u' : 'xtream');
+  const [listUrl, setListUrl] = useState(current?.m3u ? current.server : '');
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   useInitialFocus(server ? 'login-user' : 'login-server');
 
   /** Valida e guarda a conta; devolve a mensagem de erro (ou null se ligou). */
-  async function connect(account: { server: string; username: string; password: string; name: string }): Promise<string | null> {
+  async function connect(account: { server: string; username: string; password: string; name: string; m3u?: boolean }): Promise<string | null> {
     try {
       const client = new XtreamClient(account, undefined, wrapUrl);
       await client.login();
@@ -42,6 +44,19 @@ export function Login({ fresh }: { fresh?: boolean }) {
     if (busy) return;
     setError('');
     setBusy(true);
+    if (mode === 'm3u') {
+      // Ligação get.php com utilizador e palavra-passe: é uma conta Xtream (mais completa).
+      const c = cleanServerInput(listUrl);
+      const xtream = /\/get\.php/i.test(listUrl) && c.username && c.password;
+      const err = xtream
+        ? await connect({ server: c.server, username: c.username!, password: c.password!, name: name.trim() })
+        : await connect({ server: listUrl.trim(), username: '', password: '', name: name.trim(), m3u: true });
+      if (err) {
+        setError(err);
+        setBusy(false);
+      }
+      return;
+    }
     const clean = tidyServer();
     const err = await connect({ server: clean.server, username: (clean.username ?? username).trim(), password: clean.password ?? password, name: name.trim() });
     if (err) {
@@ -78,12 +93,33 @@ export function Login({ fresh }: { fresh?: boolean }) {
           <div className="w-[520px] p-6">
             <div className="text-[28px] font-bold">{tr('Ligue o seu provedor')}</div>
             <div className="mt-3 text-[14px]">{tr('A fonte será validada e guardada neste dispositivo.')}</div>
-            <div className="mt-6 space-y-3">
-              <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
-              <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} onSubmit={tidyServer} />
-              <TextField focusKey="login-user" label={tr('Utilizador')} value={username} onChange={setUsername} />
-              <TextField focusKey="login-pass" reveal label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
-            </div>
+            <Segmented
+              className="mt-5"
+              focusPrefix="login-mode"
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                setError('');
+              }}
+              options={[
+                { value: 'xtream', label: tr('Conta Xtream'), icon: 'person' },
+                { value: 'm3u', label: tr('Lista M3U'), icon: 'view_list' },
+              ]}
+            />
+            {mode === 'xtream' ? (
+              <div className="mt-4 space-y-3">
+                <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
+                <TextField focusKey="login-server" label={tr('Servidor')} type="url" value={server} onChange={setServer} onSubmit={tidyServer} />
+                <TextField focusKey="login-user" label={tr('Utilizador')} value={username} onChange={setUsername} />
+                <TextField focusKey="login-pass" reveal label={tr('Palavra-passe')} value={password} onChange={setPassword} onSubmit={login} />
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                <TextField label={tr('Nome da fonte (opcional)')} value={name} onChange={setName} maxLength={80} />
+                <TextField focusKey="login-m3u" label={tr('Endereço da lista M3U')} type="url" value={listUrl} onChange={setListUrl} onSubmit={login} />
+                <div className="text-[13px] text-muted">{tr('Canais, filmes e séries da lista. Sem guia de TV nem Ver de novo, que só existem nas contas Xtream.')}</div>
+              </div>
+            )}
             <div className="mt-3 text-[14px]">{tr('Use HTTPS quando disponível. Em HTTP, os dados podem ser lidos na rede.')}</div>
             {error && <div className="mt-3 text-[14px] text-[var(--c-danger-strong)]">{error}</div>}
             <div className="mt-5">

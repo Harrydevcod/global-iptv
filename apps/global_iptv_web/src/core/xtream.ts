@@ -3,6 +3,7 @@ import { archiveDaysOf, serverOffsetFrom, timeshiftMinutes, timeshiftStart } fro
 // Só o que o protótipo precisa: conta, categorias, canais e endereço do vídeo.
 
 import { parseShortEpg, type EpgProgram } from './epg';
+import { parseM3u, type M3uPlaylist } from './m3u';
 import { tr } from '../i18n';
 
 export interface XtreamAccount {
@@ -11,6 +12,8 @@ export interface XtreamAccount {
   password: string;
   /** Nome dado pelo utilizador (opcional). */
   name?: string;
+  /** Lista M3U: [server] é o endereço completo da lista (sem utilizador). */
+  m3u?: boolean;
 }
 
 export interface UserInfo {
@@ -34,6 +37,8 @@ export interface Channel {
   catchup: boolean;
   /** Dias de arquivo para "Ver de novo" (0 = sem arquivo). */
   archiveDays?: number;
+  /** Listas M3U: endereço do vídeo já pronto. */
+  url?: string;
 }
 
 export type LiveFormat = 'ts' | 'm3u8';
@@ -53,8 +58,10 @@ export interface VodItem {
   /** Segundos Unix em que entrou no catálogo (0 = não se sabe). */
   added: number;
   year: number;
-  /** "Ver de novo": endereço pronto (não conta para "Continuar a ver"). */
+  /** Endereço pronto (listas M3U e "Ver de novo"). */
   url?: string;
+  /** "Ver de novo": não conta para "Continuar a ver". */
+  replay?: boolean;
   /** Episódios: sinopse e número. */
   plot?: string;
   episode?: number;
@@ -175,6 +182,17 @@ export class XtreamError extends Error {
   }
 }
 
+/** Endereço de uma lista M3U: http(s), mantém o caminho e os parâmetros. */
+export function parsePlaylistUrl(value: string): string {
+  try {
+    const u = new URL(value.trim());
+    if (/^https?:$/.test(u.protocol) && u.hostname) return u.toString();
+  } catch {
+    // segue
+  }
+  throw new XtreamError(tr('Introduza o endereço da lista M3U (http:// ou https://).'));
+}
+
 /** Valida e normaliza o endereço do servidor (sem barra final). */
 export function parseServer(value: string): string {
   let url: URL;
@@ -264,7 +282,7 @@ export class XtreamClient {
     private readonly fetcher: Fetcher = (u, i) => fetch(u, i),
     private readonly wrap: (url: string) => string = (u) => u,
   ) {
-    this.base = parseServer(account.server);
+    this.base = account.m3u ? parsePlaylistUrl(account.server) : parseServer(account.server);
   }
 
   private apiUrl(action?: string, extra: Record<string, string> = {}): string {
@@ -320,6 +338,11 @@ export class XtreamClient {
 
   /** Entra na conta. Falha se o utilizador ou a palavra-passe estiverem errados. */
   async login(): Promise<UserInfo> {
+    if (this.account.m3u) {
+      const p = await this.playlist();
+      if (!p.live.length && !p.movies.length && !p.series.length) throw new XtreamError(tr('A lista está vazia ou não é uma lista M3U.'));
+      return { status: 'Active', expiresAt: null, maxConnections: null };
+    }
     const data = (await this.api()) as Record<string, unknown> | null;
     const info = data && typeof data === 'object' ? (data.user_info as Record<string, unknown> | undefined) : undefined;
     if (!info || String(info.auth) !== '1') {
@@ -335,6 +358,7 @@ export class XtreamClient {
   }
 
   async liveCategories(): Promise<Category[]> {
+    if (this.account.m3u) return (await this.playlist()).liveCats;
     const data = await this.api('get_live_categories');
     if (!Array.isArray(data)) return [];
     return data
@@ -345,6 +369,10 @@ export class XtreamClient {
 
   /** Canais em direto; sem categoria devolve todos. */
   async liveStreams(categoryId?: string): Promise<Channel[]> {
+    if (this.account.m3u) {
+      const all = (await this.playlist()).live;
+      return categoryId ? all.filter((c) => c.categoryId === categoryId) : all;
+    }
     const data = await this.api('get_live_streams', categoryId ? { category_id: categoryId } : {});
     if (!Array.isArray(data)) return [];
     return data
@@ -371,6 +399,7 @@ export class XtreamClient {
    * "Ver de novo"; se o servidor não o tiver, usa o guia curto.
    */
   async dayEpg(streamId: string): Promise<EpgProgram[]> {
+    if (this.account.m3u) return [];
     if (!/^\d+$/.test(streamId)) return [];
     try {
       const list = parseShortEpg(await this.api('get_simple_data_table', { stream_id: streamId }));
@@ -381,9 +410,45 @@ export class XtreamClient {
     return this.shortEpg(streamId, 12);
   }
 
+  private list: Promise<M3uPlaylist> | null = null;
+  /** Lista M3U descarregada e lida uma vez (com o mesmo limite de 30 s sem dados). */
+  private playlist(): Promise<M3uPlaylist> {
+    if (!this.list) {
+      this.list = this.fetchPlaylist().catch((e) => {
+        this.list = null;
+        throw e;
+      });
+    }
+    return this.list;
+  }
+
+  private async fetchPlaylist(): Promise<M3uPlaylist> {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = setTimeout(() => ctrl?.abort(), IDLE_MS);
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => ctrl?.abort(), IDLE_MS);
+    };
+    let text: string;
+    try {
+      const res = await this.fetcher(this.wrap(this.base), { signal: ctrl?.signal, cache: 'no-store' });
+      if (!res.ok) throw new XtreamError(tr('O servidor respondeu com o erro {0}.', res.status), res.status);
+      text = await readText(res, (n) => (alive(), reportReceived(n)));
+    } catch (e) {
+      if (e instanceof XtreamError) throw e;
+      throw new XtreamError(tr('Não foi possível descarregar a lista. Verifique a internet e o endereço.'));
+    } finally {
+      clearTimeout(timer);
+      reportReceived(-1);
+    }
+    if (!/#EXTINF/i.test(text.slice(0, 200000))) throw new XtreamError(tr('A lista está vazia ou não é uma lista M3U.'));
+    return parseM3u(text);
+  }
+
   private offset: Promise<number> | null = null;
   /** Fuso do servidor em minutos (para o timeshift), lido uma vez. */
   serverOffset(): Promise<number> {
+    if (this.account.m3u) return Promise.resolve(0);
     if (!this.offset) {
       this.offset = this.api()
         .then((d) => serverOffsetFrom((d as { server_info?: Record<string, unknown> } | null)?.server_info))
@@ -404,6 +469,7 @@ export class XtreamClient {
   }
 
   async shortEpg(streamId: string, limit = 4): Promise<EpgProgram[]> {
+    if (this.account.m3u) return [];
     if (!/^\d+$/.test(streamId)) return [];
     try {
       return parseShortEpg(await this.api('get_short_epg', { stream_id: streamId, limit: String(limit) }));
@@ -413,6 +479,10 @@ export class XtreamClient {
   }
 
   async vodCategories(kind: VodKind): Promise<Category[]> {
+    if (this.account.m3u) {
+      const p = await this.playlist();
+      return kind === 'movie' ? p.movieCats : p.seriesCats;
+    }
     const data = await this.api(kind === 'movie' ? 'get_vod_categories' : 'get_series_categories');
     if (!Array.isArray(data)) return [];
     const seen = new Set<string>();
@@ -424,6 +494,10 @@ export class XtreamClient {
 
   /** Catálogo completo de filmes ou séries. */
   async vodItems(kind: VodKind): Promise<VodItem[]> {
+    if (this.account.m3u) {
+      const p = await this.playlist();
+      return kind === 'movie' ? p.movies : p.series;
+    }
     const data = await this.api(kind === 'movie' ? 'get_vod_streams' : 'get_series');
     if (!Array.isArray(data)) throw new XtreamError(tr('O servidor enviou um catálogo inválido. Tente de novo dentro de alguns minutos.'));
     return data
@@ -447,18 +521,21 @@ export class XtreamClient {
 
   /** Sinopse, elenco, imagens de um filme ou série. */
   async vodInfo(item: Pick<VodItem, 'id' | 'kind'>): Promise<VodInfo> {
+    if (this.account.m3u) return parseVodInfo(null);
     if (!/^\d+$/.test(item.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const series = item.kind === 'series';
     return parseVodInfo(await this.api(series ? 'get_series_info' : 'get_vod_info', { [series ? 'series_id' : 'vod_id']: item.id }));
   }
 
   async episodes(seriesId: string): Promise<Map<string, VodItem[]>> {
+    if (this.account.m3u) return (await this.playlist()).episodes.get(seriesId) ?? new Map();
     if (!/^\d+$/.test(seriesId)) throw new XtreamError(tr('Série inválida.'));
     return parseEpisodes(await this.api('get_series_info', { series_id: seriesId }));
   }
 
   /** Endereço de um filme ou episódio. */
-  vodUrl(item: Pick<VodItem, 'id' | 'kind' | 'ext'>): string {
+  vodUrl(item: Pick<VodItem, 'id' | 'kind' | 'ext' | 'url'>): string {
+    if (item.url) return item.url;
     if (!/^\d+$/.test(item.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const ext = item.ext.toLowerCase();
     if (!/^[a-z0-9]{1,8}$/.test(ext)) throw new XtreamError(tr('O fornecedor não indica o formato deste vídeo. Escolha outro conteúdo.'));
@@ -473,7 +550,8 @@ export class XtreamClient {
   }
 
   /** Endereço do vídeo em direto (TS ou HLS). */
-  liveUrl(channel: Pick<Channel, 'id'>, format: LiveFormat): string {
+  liveUrl(channel: Pick<Channel, 'id' | 'url'>, format: LiveFormat): string {
+    if (channel.url) return channel.url;
     if (!/^\d+$/.test(channel.id)) throw new XtreamError(tr('Conteúdo inválido.'));
     const u = encodeURIComponent(this.account.username);
     const p = encodeURIComponent(this.account.password);

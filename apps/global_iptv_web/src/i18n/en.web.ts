@@ -277,4 +277,12 @@ export const enWeb: Record<string, string> = {
   'O servidor deixou de enviar o catálogo. Verifique a internet e tente de novo.': 'The server stopped sending the catalogue. Check the internet and try again.',
   '{0} MB recebidos. Listas grandes podem demorar até um minuto.': '{0} MB received. Large lists can take up to a minute.',
   '{0} não guarda programas que já passaram.': '{0} does not keep past programmes.',
+  'A lista está vazia ou não é uma lista M3U.': 'The list is empty or is not an M3U playlist.',
+  'Canais, filmes e séries da lista. Sem guia de TV nem Ver de novo, que só existem nas contas Xtream.': 'Channels, movies and series from the list. No TV guide or catch-up, which only Xtream accounts have.',
+  'Conta Xtream': 'Xtream account',
+  'Endereço da lista M3U': 'M3U playlist address',
+  'Introduza o endereço da lista M3U (http:// ou https://).': 'Enter the M3U playlist address (http:// or https://).',
+  'Lista M3U': 'M3U playlist',
+  'Lista M3U em {0}': 'M3U playlist at {0}',
+  'Não foi possível descarregar a lista. Verifique a internet e o endereço.': 'Could not download the list. Check the internet and the address.',
 };

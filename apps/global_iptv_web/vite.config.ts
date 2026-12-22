@@ -35,7 +35,14 @@ function devProxy(): Plugin {
           if (/\.m3u8(\?|$)/.test(new URL(upstream.url).pathname + new URL(upstream.url).search) || /mpegurl/i.test(upstream.headers.get('content-type') ?? '')) {
             const base = upstream.url;
             const wrap = (u: string) => `/__proxy?url=${encodeURIComponent(new URL(u, base).toString())}`;
-            const text = (await upstream.text())
+            const raw = await upstream.text();
+            // Listas M3U de canais (sem #EXT-X-) seguem tal como vieram.
+            if (!/#EXT-X-/.test(raw)) {
+              res.statusCode = upstream.status;
+              res.setHeader('access-control-allow-origin', '*');
+              return res.end(raw);
+            }
+            const text = raw
               .split('\n')
               .map((l) => (l && !l.startsWith('#') ? wrap(l.trim()) : l.replace(/URI="([^"]+)"/g, (_m, u: string) => `URI="${wrap(u)}"`)))
               .join('\n');

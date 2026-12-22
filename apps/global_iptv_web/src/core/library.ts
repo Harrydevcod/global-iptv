@@ -1,7 +1,7 @@
 // Favoritos, recentes e último canal, por conta (como lib/core/channel_library.dart).
 import type { Channel } from './xtream';
 
-export type ChannelRef = Pick<Channel, 'id' | 'name' | 'logo' | 'num' | 'categoryId' | 'epgId'>;
+export type ChannelRef = Pick<Channel, 'id' | 'name' | 'logo' | 'num' | 'categoryId' | 'epgId' | 'url'>;
 
 interface Data {
   favorites: ChannelRef[];
@@ -17,7 +17,7 @@ export function libraryKey(account: string): string {
   return prefix + (h >>> 0).toString(16);
 }
 
-const ref = (c: ChannelRef): ChannelRef => ({ id: c.id, name: c.name, logo: c.logo, num: c.num, categoryId: c.categoryId, epgId: c.epgId });
+const ref = (c: ChannelRef): ChannelRef => ({ id: c.id, name: c.name, logo: c.logo, num: c.num, categoryId: c.categoryId, epgId: c.epgId, ...(c.url ? { url: c.url } : {}) });
 
 export class ChannelLibrary {
   private data: Data;

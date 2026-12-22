@@ -139,6 +139,16 @@ createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     return res.end(JSON.stringify(body));
   }
+  if (url.pathname === '/lista.m3u') {
+    const host = `http://${req.headers.host}`;
+    const lines = ['#EXTM3U'];
+    streams.slice(0, 20).forEach((c) => lines.push(`#EXTINF:-1 tvg-id="" tvg-logo="" group-title="${c.category_id === '1' ? 'Cabo Verde' : 'Portugal'}",${c.name}`, `${host}/live/x/y/${c.stream_id}.ts`));
+    movies.slice(0, 10).forEach((m) => lines.push(`#EXTINF:-1 group-title="Filmes",${m.name}`, `${host}/movie/x/y/${m.stream_id}.mp4`));
+    ['S01E01', 'S01E02', 'S02E01'].forEach((e, k) => lines.push(`#EXTINF:-1 group-title="Séries",Morabeza ${e}`, `${host}/series/x/y/${700 + k}.mp4`));
+    res.setHeader('access-control-allow-origin', '*');
+    res.setHeader('content-type', 'audio/x-mpegurl');
+    return res.end(lines.join('\n'));
+  }
   if (url.pathname.startsWith('/timeshift/')) console.log('timeshift', url.pathname.split('/').slice(4).join('/'));
   if ((url.pathname.startsWith('/live/') || url.pathname.startsWith('/timeshift/')) && video && existsSync(video)) {
     res.setHeader('content-type', 'video/mp2t');

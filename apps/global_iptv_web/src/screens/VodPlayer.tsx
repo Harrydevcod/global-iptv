@@ -52,7 +52,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const save = () => {
     const t = video.time();
     const it = st.current.item;
-    if (it && !it.url && t.duration) app.progress?.record(it, t.position, t.duration, series, app.privateMode);
+    if (it && !it.replay && t.duration) app.progress?.record(it, t.position, t.duration, series, app.privateMode);
   };
 
   // Setas do leitor; o painel de opções usa a navegação normal.
@@ -90,7 +90,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       setBuffering(false);
       return;
     }
-    const startAt = item.url ? 0 : app.progress?.resumeAt(item, !!series) ?? 0;
+    const startAt = item.replay ? 0 : app.progress?.resumeAt(item, !!series) ?? 0;
     if (startAt) app.toast(tr('A continuar em {0}.', clock(startAt)));
     video.play(
       url,

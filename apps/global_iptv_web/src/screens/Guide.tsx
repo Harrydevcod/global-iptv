@@ -103,7 +103,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
           app.push({
             name: 'vod',
             index: 0,
-            queue: [{ id: c.id, name: `${p.title} (${c.name}, ${formatTime(p.start)})`, kind: 'movie', ext: 'ts', categoryId: '', cover: c.logo, rating: '', added: 0, year: 0, url: client.catchupUrl(c, p, off) }],
+            queue: [{ id: c.id, name: `${p.title} (${c.name}, ${formatTime(p.start)})`, kind: 'movie', ext: 'ts', categoryId: '', cover: c.logo, rating: '', added: 0, year: 0, url: client.catchupUrl(c, p, off), replay: true }],
           }),
         );
         return;
