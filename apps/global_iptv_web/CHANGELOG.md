@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.23.0
+- Modo noite (Definições > Aparência): cores quentes, texto creme e menos brilho, para não cansar a vista às escuras. Automático das 19h às 7h, ou sempre ligado ou desligado.
+
 ## 0.22.1
 - Pré-visualização: botões discretos integrados na imagem (só o ícone; o nome aparece ao escolher).
 

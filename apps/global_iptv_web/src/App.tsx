@@ -11,6 +11,7 @@ import { ProfileStore } from './core/profiles';
 import { categoryGenre } from './core/categories';
 import { GroupsEditor } from './screens/GroupsEditor';
 import { loadGuide } from './core/xmltvSource';
+import { applyNight, isNight } from './core/night';
 import { logError } from './core/errorLog';
 import { Profiles } from './screens/Profiles';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
@@ -85,6 +86,13 @@ export function App() {
   const [account, setAccount] = useState<XtreamAccount | null>(loadAccount);
   const [client, setClient] = useState<XtreamClient | null>(() => makeClient(loadAccount()));
   const [settings, setSettingsState] = useState<Settings>(loadSettings);
+  // Modo noite: aplica já e volta a ver a cada minuto (o automático muda às 19h e às 7h).
+  useEffect(() => {
+    const check = () => applyNight(isNight(settings.night));
+    check();
+    const t = setInterval(check, 60000);
+    return () => clearInterval(t);
+  }, [settings.night]);
   const [privateMode, setPrivateMode] = useState(false);
   const parental = useMemo(() => new ParentalControl(), []);
   const profiles = useMemo(() => new ProfileStore(), []);

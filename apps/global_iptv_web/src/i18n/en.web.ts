@@ -334,4 +334,6 @@ export const enWeb: Record<string, string> = {
   'Recuperar o som': 'Recover sound',
   'Sem som? Volta a ligar o áudio e, se for preciso, o vídeo.': 'No sound? Turns the audio back on and, if needed, reopens the video.',
   'Som recuperado.': 'Sound recovered.',
+  'Cores quentes e menos brilho, para não cansar a vista às escuras. Automático: das 19h às 7h.': 'Warm colours and less brightness, easier on the eyes in the dark. Automatic: 7 pm to 7 am.',
+  'Ligado': 'On',
 };

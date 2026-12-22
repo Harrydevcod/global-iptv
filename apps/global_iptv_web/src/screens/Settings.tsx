@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import type { QualityMode } from '../core/quality';
-import type { Latency } from '../core/storage';
+import type { Latency, NightMode } from '../core/storage';
 import { clearErrors, readErrors } from '../core/errorLog';
 import type { Engine } from '../core/storage';
 import type { LiveFormat } from '../core/xtream';
@@ -661,6 +661,19 @@ export function SettingsScreen() {
                   options={[
                     { value: 'grid', label: tr('Mosaico'), icon: 'grid_view' },
                     { value: 'list', label: tr('Lista'), icon: 'view_list' },
+                  ]}
+                />
+              </Row>
+              <Row icon="visibility" title={tr('Modo noite')} subtitle={tr('Cores quentes e menos brilho, para não cansar a vista às escuras. Automático: das 19h às 7h.')}>
+                <Segmented<NightMode>
+                  className="w-[330px]"
+                  focusPrefix="night"
+                  value={s.night}
+                  onChange={(night) => app.setSettings({ ...s, night })}
+                  options={[
+                    { value: 'auto', label: tr('Automático') },
+                    { value: 'on', label: tr('Ligado') },
+                    { value: 'off', label: tr('Desligado') },
                   ]}
                 />
               </Row>

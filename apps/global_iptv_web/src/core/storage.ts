@@ -77,7 +77,11 @@ export interface Settings {
   latency: Latency;
   /** Filmes e séries em mosaico ou lista. */
   vodLayout: 'grid' | 'list';
+  /** Modo noite: cores quentes e menos brilho (auto = das 19h às 7h). */
+  night: NightMode;
 }
+
+export type NightMode = 'auto' | 'on' | 'off';
 
 export type Latency = 'normal' | 'low';
 
@@ -92,9 +96,10 @@ export function loadSettings(): Settings {
       quality: ['chosen', 'saver'].includes(v.quality) ? v.quality : 'auto',
       latency: v.latency === 'low' ? 'low' : 'normal',
       vodLayout: v.vodLayout === 'list' ? 'list' : 'grid',
+      night: v.night === 'on' || v.night === 'off' ? v.night : 'auto',
     };
   } catch {
-    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid' };
+    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid', night: 'auto' };
   }
 }
 

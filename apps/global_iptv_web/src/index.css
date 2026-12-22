@@ -72,6 +72,47 @@
   --c-white-33: rgba(255,255,255,0.33);
   --c-white-54: rgba(255,255,255,0.54);
 }
+/* Modo noite: fundos mais escuros e quentes, texto creme em vez de branco,
+   azul menos saturado e laranja mais suave. Menos luz azul e menos encandeamento. */
+:root[data-night] {
+  --c-bg: #121111;
+  --c-bg-00: rgba(18,17,17,0);
+  --c-bg-70: rgba(18,17,17,0.7);
+  --c-bg-85: rgba(18,17,17,0.85);
+  --c-bg-87: rgba(18,17,17,0.87);
+  --c-bg-92: rgba(18,17,17,0.92);
+  --c-bg-94: rgba(18,17,17,0.94);
+  --c-bg-deep: #151312;
+  --c-bg-deep-00: rgba(21,19,18,0);
+  --c-bg-deep-40: rgba(21,19,18,0.4);
+  --c-bg-deep-60: rgba(21,19,18,0.6);
+  --c-bg-deep-93: rgba(21,19,18,0.93);
+  --c-bg-deep-95: rgba(21,19,18,0.95);
+  --c-surface: #1c1a18;
+  --c-surface-bar: #181615;
+  --c-surface-focus: #2a2622;
+  --c-poster: #221f1c;
+  --c-ink: #ddd3c4;
+  --c-ink-2: #c4b9a8;
+  --c-muted: #a69b8b;
+  --c-dim: #8c8274;
+  --c-faint: #4e463d;
+  --c-outline: #6b6155;
+  --c-field: #5a5146;
+  --c-white: #e8dcc8;
+  --c-primary: #c9a46a;
+  --c-primary-20: rgba(201,164,106,0.2);
+  --c-primary-30: rgba(201,164,106,0.3);
+  --c-primary-32: rgba(201,164,106,0.28);
+  --c-primary-35: rgba(201,164,106,0.32);
+  --c-primary-container: #3a2f22;
+  --c-primary-dim: #a7864f;
+  --c-primary-dim-90: rgba(167,134,79,0.9);
+  --c-on-primary: #1a140c;
+  --c-accent: #d9823a;
+  --c-accent-soft: #d9a070;
+  --c-accent-70: rgba(217,130,58,0.55);
+}
 /* Tipo: Archivo (grotesca de largura técnica, legível a 3 m). Os ficheiros
    vão embutidos no app.js para chegarem às TVs pela atualização automática. */
 @font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 400; src: url('@fontsource/archivo/files/archivo-latin-400-normal.woff2') format('woff2'); }
