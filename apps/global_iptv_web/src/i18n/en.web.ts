@@ -330,4 +330,8 @@ export const enWeb: Record<string, string> = {
   'A seguir ao último que viu': 'Next after the last one you watched',
   'T{0} E{1}': 'S{0} E{1}',
   'Ver {0}': 'Watch {0}',
+  'O som falhou. A religar…': 'Sound failed. Reconnecting…',
+  'Recuperar o som': 'Recover sound',
+  'Sem som? Volta a ligar o áudio e, se for preciso, o vídeo.': 'No sound? Turns the audio back on and, if needed, reopens the video.',
+  'Som recuperado.': 'Sound recovered.',
 };

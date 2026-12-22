@@ -5,7 +5,12 @@ export interface PlayerEvents {
   onError(message: string): void;
   /** Filme/episódio chegou ao fim. */
   onEnded?(): void;
+  /** Aviso curto para o ecrã (ex.: o som foi recuperado). */
+  onNotice?(message: string): void;
 }
+
+/** Estado do som: ok, perdido (imagem anda mas o áudio parou) ou não se sabe. */
+export type AudioState = 'ok' | 'lost' | 'unknown';
 
 /** Faixa de áudio ou de legendas do vídeo. id = índice do próprio motor. */
 export interface Track {
@@ -79,6 +84,10 @@ export interface Player {
   stats(): [string, string][];
   /** Texto da legenda a mostrar agora (a app desenha-o por cima do vídeo). */
   onSubtitle: ((text: string | null) => void) | null;
+  /** Vigia do som (ver player/index.ts). */
+  audioState?(): AudioState;
+  /** Tentativa leve de recuperar o som sem reabrir (volta a escolher a faixa). */
+  fixAudio?(): void;
   stop(): void;
   destroy(): void;
 }

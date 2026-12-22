@@ -1,6 +1,6 @@
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
-import { NO_TRACKS, aspectRect, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
+import { NO_TRACKS, aspectRect, type AudioState, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 import { trackLabel } from './trackNames';
 import { plainSubtitle } from './avplay';
 import { tr } from '../i18n';
@@ -247,8 +247,42 @@ export class Html5Player implements Player {
     return { position: (this.video.currentTime || 0) * 1000, duration: Number.isFinite(d) ? d * 1000 : 0 };
   }
 
+  private audioSeen = false;
+  private lastBytes = { a: 0, v: 0 };
+
+  /**
+   * O Chromium conta os bytes de áudio e de vídeo descodificados. Se a imagem
+   * continua a andar e o áudio, que já tinha tocado, parou, o som perdeu-se.
+   */
+  audioState(): AudioState {
+    const v = this.video as HTMLVideoElement & { webkitAudioDecodedByteCount?: number; webkitVideoDecodedByteCount?: number };
+    if (v.webkitAudioDecodedByteCount === undefined || v.webkitVideoDecodedByteCount === undefined) return 'unknown';
+    const a = v.webkitAudioDecodedByteCount;
+    const vb = v.webkitVideoDecodedByteCount;
+    const prev = this.lastBytes;
+    this.lastBytes = { a, v: vb };
+    if (v.paused || v.readyState < 3 || v.playbackRate === 0) return 'unknown';
+    if (a > prev.a) {
+      this.audioSeen = true;
+      return v.muted || v.volume === 0 ? 'lost' : 'ok';
+    }
+    return this.audioSeen && vb > prev.v ? 'lost' : 'unknown';
+  }
+
+  fixAudio(): void {
+    const v = this.video;
+    v.muted = false;
+    v.volume = 1;
+    if (this.hls && this.hls.audioTracks.length) {
+      const cur = this.hls.audioTrack;
+      this.hls.audioTrack = cur >= 0 ? cur : 0;
+    }
+  }
+
   private teardown(): void {
     this.session++;
+    this.audioSeen = false;
+    this.lastBytes = { a: 0, v: 0 };
     clearInterval(this.subPoll);
     this.textId = -1;
     this.emit(null);

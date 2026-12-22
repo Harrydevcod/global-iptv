@@ -121,6 +121,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       {
         onFirstFrame: () => setBuffering(false),
         onBuffering: setBuffering,
+        onNotice: (m) => app.toast(m),
         onError: (m) => {
           logError(`vídeo ${item.name}`, m);
           // 1.ª falha: tenta outra vez sozinho a partir de onde estava.

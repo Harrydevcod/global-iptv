@@ -1,4 +1,4 @@
-import { NO_TRACKS, aspectRect, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
+import { NO_TRACKS, aspectRect, type AudioState, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 import { channelsLabel, trackLabel } from './trackNames';
 import { tr } from '../i18n';
 
@@ -27,6 +27,8 @@ interface AVPlay {
   setSilentSubtitle?(silent: boolean): void;
   setSubtitlePosition?(ms: number): void;
   getStreamingProperty?(name: string): string;
+  suspend?(): void;
+  restore?(): void;
 }
 
 interface StreamInfo {
@@ -80,6 +82,56 @@ export class AvPlayPlayer implements Player {
     this.obj.type = 'application/avplayer';
     this.obj.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px';
     host.appendChild(this.obj);
+    // Ao sair para o menu da TV e voltar, o AVPlay perde muitas vezes o som
+    // (ou a imagem) se não for suspenso e reposto (guia da Samsung).
+    document.addEventListener('visibilitychange', () => {
+      const av = api();
+      if (!av || av.getState() === 'NONE') return;
+      try {
+        if (document.hidden) av.suspend?.();
+        else av.restore?.();
+      } catch {
+        // segue
+      }
+    });
+  }
+
+  private audioSig = '';
+  private audioLang = '';
+  private changed = false;
+
+  /**
+   * Som perdido no AVPlay: a lista de faixas de áudio mudou a meio (o canal
+   * trocou de codec, ex. AC3 → AAC) ou deixou de haver faixa de áudio ativa.
+   */
+  audioState(): AudioState {
+    const av = api();
+    if (!av?.getTotalTrackInfo || av.getState() !== 'PLAYING') return 'unknown';
+    try {
+      const all = av.getTotalTrackInfo().filter((t) => t.type === 'AUDIO');
+      if (!all.length) return 'unknown';
+      const cur = (av.getCurrentStreamInfo?.() ?? []).find((t) => t.type === 'AUDIO');
+      const sig = all.map((t) => `${t.index}:${t.extra_info}`).join('|');
+      if (cur) this.audioLang = extra(cur).language || this.audioLang;
+      if (this.audioSig !== '' && sig !== this.audioSig) this.changed = true;
+      this.audioSig = sig;
+      return !cur || this.changed ? 'lost' : 'ok';
+    } catch {
+      return 'unknown';
+    }
+  }
+
+  fixAudio(): void {
+    const av = api();
+    if (!av?.getTotalTrackInfo) return;
+    try {
+      const all = av.getTotalTrackInfo().filter((t) => t.type === 'AUDIO');
+      const pick = all.find((t) => this.audioLang && extra(t).language === this.audioLang) ?? all[0];
+      if (pick) av.setSelectTrack?.('AUDIO', pick.index);
+      this.changed = false;
+    } catch {
+      // segue
+    }
   }
 
   private applyRect(av: AVPlay): void {
@@ -208,6 +260,8 @@ export class AvPlayPlayer implements Player {
     const id = ++this.session;
     const live = () => id === this.session;
     let first = false;
+    this.audioSig = '';
+    this.changed = false;
     try {
       av.open(url);
       this.applyRect(av);

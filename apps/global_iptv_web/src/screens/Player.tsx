@@ -139,6 +139,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         setSamples((s) => [...s.slice(-49), ms]);
       },
       onBuffering: setBuffering,
+      onNotice: (m) => app.toast(m),
       onError: (m) => {
         zapStart.current = 0;
         logError(`canal ${channel.name}`, m);

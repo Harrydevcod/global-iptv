@@ -222,6 +222,17 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
           </>
         )}
 
+        <Header>{tr('Som')}</Header>
+        <Option
+          icon="refresh"
+          label={tr('Recuperar o som')}
+          sub={tr('Sem som? Volta a ligar o áudio e, se for preciso, o vídeo.')}
+          onPress={() => {
+            video.recoverAudio();
+            onClose();
+          }}
+        />
+
         <Header>{tr('Informação')}</Header>
         <Option
           icon="speed"

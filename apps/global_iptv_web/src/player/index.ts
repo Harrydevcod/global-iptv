@@ -4,6 +4,7 @@ import { preferredTextTrack } from '../subtitles/prefs';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
 import { cueAt, type Cue } from '../subtitles/parse';
 import { Html5Player } from './html5';
+import { tr } from '../i18n';
 import { FULL, NO_TRACKS, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 
 export type { Player, PlayerEvents, Rect, Aspect, Tracks, Track } from './types';
@@ -39,6 +40,9 @@ class VideoController {
   private cues: Cue[] | null = null;
   private cueTimer: ReturnType<typeof setInterval> | undefined;
   private autoTimer: ReturnType<typeof setInterval> | undefined;
+  private audioTimer: ReturnType<typeof setInterval> | undefined;
+  private lastOpen: { url: string; options?: OpenOptions } | null = null;
+  private fixes: number[] = [];
   state: VideoState = { active: false, rect: FULL, underlay: false, url: null, engine: '', subtitle: null, subtitleDelay: 0, aspect: 'fit', external: null };
 
   attach(host: HTMLElement): void {
@@ -86,6 +90,8 @@ class VideoController {
     }, options);
     this.clearExternal();
     this.autoSubtitles();
+    this.lastOpen = { url, options };
+    this.watchAudio();
     this.update({ active: true, rect, url, underlay: p.underlay, engine: p.name, subtitle: null, subtitleDelay: 0 });
     return false;
   }
@@ -172,6 +178,69 @@ class VideoController {
     }, 500);
   }
 
+  /**
+   * Vigia do som (a cada 3 s). Som perdido 2 vezes seguidas: primeiro volta a
+   * escolher a faixa de áudio; se 2 verificações depois continuar sem som,
+   * reabre o vídeo (filmes no mesmo sítio). No máximo 3 reaberturas em 2 min,
+   * para não ficar em ciclo num canal que não tem mesmo som.
+   */
+  private watchAudio(): void {
+    clearInterval(this.audioTimer);
+    let lost = 0;
+    let fixed = false;
+    this.audioTimer = setInterval(() => {
+      const p = this.player;
+      if (!p?.audioState || !this.state.active) return;
+      const s = p.audioState();
+      if (s !== 'lost') {
+        if (s === 'ok') {
+          if (fixed) this.events?.onNotice?.(tr('Som recuperado.'));
+          lost = 0;
+          fixed = false;
+        }
+        return;
+      }
+      lost++;
+      if (lost === 2) {
+        p.fixAudio?.();
+        fixed = true;
+      } else if (lost >= 4) {
+        lost = 0;
+        fixed = false;
+        this.reopen(tr('O som falhou. A religar…'));
+      }
+    }, 3000);
+  }
+
+  /** Volta a abrir o que está a tocar (botão "Recuperar o som" ou vigia). */
+  reopen(notice?: string): boolean {
+    const now = Date.now();
+    this.fixes = this.fixes.filter((t) => now - t < 120000);
+    if (!this.lastOpen || !this.player || this.fixes.length >= 3) return false;
+    this.fixes.push(now);
+    const t = this.player.time();
+    const { url, options } = this.lastOpen;
+    const events = this.events;
+    if (notice) events?.onNotice?.(notice);
+    this.state = { ...this.state, url: null };
+    this.player.open(url, {
+      onFirstFrame: () => this.events?.onFirstFrame(),
+      onBuffering: (b) => this.events?.onBuffering(b),
+      onError: (m) => this.events?.onError(m),
+      onEnded: () => this.events?.onEnded?.(),
+      onNotice: (m) => this.events?.onNotice?.(m),
+    }, t.duration > 0 ? { ...options, startAt: t.position } : options);
+    this.update({ url });
+    return true;
+  }
+
+  /** Recuperar o som à mão: escolher a faixa de novo e, se não chegar, reabrir. */
+  recoverAudio(): void {
+    this.player?.fixAudio?.();
+    this.fixes = [];
+    this.reopen();
+  }
+
   /** Falas da legenda de ficheiro em uso (para traduzir). */
   externalCues(): Cue[] | null {
     return this.cues;
@@ -200,6 +269,8 @@ class VideoController {
 
   stop(): void {
     clearInterval(this.autoTimer);
+    clearInterval(this.audioTimer);
+    this.lastOpen = null;
     this.clearExternal();
     this.player?.stop();
     this.events = null;
