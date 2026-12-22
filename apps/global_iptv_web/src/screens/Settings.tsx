@@ -20,6 +20,8 @@ import { TextField } from '../ui/TextField';
 import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneKeys } from '../subtitles/phone';
 import { PhonePanel } from './PhoneLoginPanel';
+import { releases } from '../core/changelog';
+import { UpdateDialog } from '../ui/UpdateDialog';
 import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
 import { loadVodCountries, saveVodCountries, VOD_COUNTRY_CHOICES } from '../core/vodCountries';
 import { countryByCode } from '../core/categories';
@@ -284,6 +286,30 @@ function ContentLangPrefs() {
         <div className="mt-1 text-[12px] text-muted">{tr('Grátis em themoviedb.org > Definições > API.')}</div>
       </div>
     </div>
+  );
+}
+
+/** Novidades das últimas versões (CHANGELOG.md). */
+function NewsRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Row icon="system_update" title={tr('Novidades')} subtitle={tr('O que mudou nas últimas versões.')}>
+        <Button focusKey="news-open" variant="outlined" label={tr('Ver')} onPress={() => setOpen(true)} />
+      </Row>
+      {open && (
+        <UpdateDialog
+          title={tr('Novidades')}
+          text={tr('Versão {0}', __APP_VERSION__)}
+          releases={releases.slice(0, 5)}
+          primary={{ label: tr('Fechar'), onPress: () => setOpen(false) }}
+          onClose={() => {
+            setOpen(false);
+            setTimeout(() => setFocus('news-open'), 0);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -630,6 +656,7 @@ export function SettingsScreen() {
               <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
               {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
+              <NewsRow />
               <ErrorLogRow />
             </Section>
           </div>

@@ -24,7 +24,9 @@ import { VodPlayer } from './screens/VodPlayer';
 import { Search } from './screens/Search';
 import { Guide } from './screens/Guide';
 import { lang, onLangChange, tr } from './i18n';
-import { markBooted, updater } from './core/appUpdate';
+import { markBooted, pendingNotes, postpone, postponed, takeSeenVersion, updater } from './core/appUpdate';
+import { newer, releasesSince, type Release } from './core/changelog';
+import { UpdateDialog } from './ui/UpdateDialog';
 import { SubtitleOverlay } from './ui/PlayerOptions';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
@@ -91,6 +93,9 @@ export function App() {
   const profile = profiles.active;
   const [stack, setStack] = useState<Route[]>(() => (profiles.shouldAsk ? [{ name: 'home' }, { name: 'profiles' }] : [{ name: 'home' }]));
   const [toastText, setToastText] = useState('');
+  const [dialog, setDialog] = useState<
+    { kind: 'ready'; build: number; version: string; releases: Release[] } | { kind: 'news'; releases: Release[] } | null
+  >(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
   const library = useMemo(() => (client ? new ChannelLibrary(profiles.scoped(client.accountKey)) : null), [client, profile.id]);
   const progress = useMemo(() => (client ? new WatchProgress(profiles.scoped(client.accountKey)) : null), [client, profile.id]);
@@ -111,11 +116,21 @@ export function App() {
     if (!u) return;
     let told = false;
     return u.onChange(() => {
-      if (u.status === 'ready' && u.pending && !told) {
+      const p = u.pending;
+      if (u.status === 'ready' && p && !told) {
         told = true;
-        toast(tr('Versão {0} descarregada. Entra na próxima vez que abrir a app.', `${u.pending.version} (${u.pending.commit})`));
+        if (postponed(p.build)) return;
+        void pendingNotes(p.build).then((notes) => setDialog({ kind: 'ready', build: p.build, version: p.version, releases: [{ version: p.version, notes }] }));
       }
     });
+  }, []);
+
+  // Depois de atualizar: mostra as novidades (uma vez por versão).
+  useEffect(() => {
+    const seen = takeSeenVersion(__APP_VERSION__);
+    if (!seen || !newer(__APP_VERSION__, seen)) return;
+    const list = releasesSince(seen, __APP_VERSION__).slice(0, 3);
+    if (list.length) setDialog({ kind: 'news', releases: list });
   }, []);
 
   const back = useCallback(() => {
@@ -196,6 +211,34 @@ export function App() {
       <Backdrop />
       <div className="absolute left-0 top-0 w-full h-full">{screen}</div>
       <SubtitleOverlay />
+      {/* Nunca por cima do vídeo em ecrã inteiro: espera que saia do leitor. */}
+      {dialog && route.name !== 'player' && route.name !== 'vod' && (
+        dialog.kind === 'ready' ? (
+          <UpdateDialog
+            title={tr('Nova versão {0}', dialog.version)}
+            text={tr('Já está descarregada e verificada. Atualizar fecha e abre a app (2 segundos).')}
+            releases={dialog.releases}
+            primary={{ label: tr('Atualizar agora'), onPress: () => updater()?.restart() }}
+            secondary={{
+              label: tr('Depois'),
+              onPress: () => {
+                postpone(dialog.build);
+                setDialog(null);
+                toast(tr('A versão nova entra na próxima vez que abrir a app.'));
+              },
+            }}
+            onClose={() => setDialog(null)}
+          />
+        ) : (
+          <UpdateDialog
+            title={tr('Novidades da versão {0}', __APP_VERSION__)}
+            text={tr('A app foi atualizada.')}
+            releases={dialog.releases}
+            primary={{ label: tr('OK'), onPress: () => setDialog(null) }}
+            onClose={() => setDialog(null)}
+          />
+        )
+      )}
       {toastText && <Toast text={toastText} />}
     </AppContext.Provider>
   );

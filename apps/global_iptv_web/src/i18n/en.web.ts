@@ -254,4 +254,12 @@ export const enWeb: Record<string, string> = {
   "Grátis em themoviedb.org > Definições > API.": "Free at themoviedb.org > Settings > API.",
   "Precisa da chave TMDB (abaixo) ou de uma chave de IA (em Legendas online).": "Needs the TMDB key (below) or an AI key (in Online subtitles).",
   "Só destaques": "Highlights only",
+  "A app foi atualizada.": "The app was updated.",
+  "A versão nova entra na próxima vez que abrir a app.": "The new version starts the next time you open the app.",
+  "Depois": "Later",
+  "Já está descarregada e verificada. Atualizar fecha e abre a app (2 segundos).": "Already downloaded and verified. Updating closes and reopens the app (2 seconds).",
+  "Melhorias e correções.": "Improvements and fixes.",
+  "Novidades da versão {0}": "What's new in version {0}",
+  "O que mudou nas últimas versões.": "What changed in recent versions.",
+  "OK": "OK",
 };

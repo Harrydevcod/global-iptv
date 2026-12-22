@@ -28,6 +28,11 @@ const file = `app-${build}.js`;
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, file), code);
 // shell = SHELL_VERSION de src/updater/shared.ts (mudar os dois juntos).
-const manifest = { build, version, commit, file, size: code.length, sig, shell: 1 };
+// Novidades desta versão (CHANGELOG.md), para a janela "Nova versão" da app.
+// Fora da assinatura: só texto a mostrar, o código continua verificado.
+const log = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
+const section = log.split(/^## /m).find((s) => s.startsWith(`${version}\n`) || s.startsWith(`${version}\r\n`)) ?? '';
+const notes = section.split(/\r?\n/).filter((l) => /^\s*-\s+/.test(l)).map((l) => l.replace(/^\s*-\s+/, '').trim()).slice(0, 12);
+const manifest = { build, version, commit, file, size: code.length, sig, shell: 1, notes };
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(`Publicar ${version} n.º ${build} (${commit}): ${file}, ${code.length} bytes`);
