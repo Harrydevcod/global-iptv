@@ -18,7 +18,7 @@ e uma assinatura.
 ## Cor
 Todas as cores são variáveis `--c-*` no topo de `src/index.css`; o Tailwind
 (`tailwind.config.js`) e os estilos inline usam só `var(--c-…)`.
-- Fundo `--c-bg` #060a12, superfícies `--c-surface` #0e1522 / foco #17233a.
+- Fundo `--c-bg` #141d2e (azul-ardósia, mais claro desde a 0.19.0), superfícies `--c-surface` #1e2a42 / foco #2a3a58.
 - Azul `--c-primary` #4d9fff: seleção, ligações, botões secundários.
 - Laranja `--c-accent` #ff8a1f: só ação com foco, progresso, notas, IPTV.
 - Texto `--c-ink` #e8edf5, `--c-muted` #a3b1c6, `--c-dim` #8492a8.
