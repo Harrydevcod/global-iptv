@@ -11,13 +11,14 @@ import { Spinner } from '../ui/Spinner';
 // Painel "Entrar com o telemóvel" (como lib/tv/phone_login na app Android, mas
 // através do intermediário na internet, porque a app da TV não abre servidor).
 
-function Qr({ text, size }: { text: string; size: number }) {
+export function Qr({ text, size, level = 'M' }: { text: string; size: number; level?: 'L' | 'M' }) {
   const svg = useMemo(() => {
-    const qr = qrcode(0, 'M');
-    qr.addData(text);
+    const qr = qrcode(0, level);
+    // A biblioteca só aceita bytes: passa o texto já em UTF-8 (acentos do diagnóstico).
+    qr.addData(unescape(encodeURIComponent(text)));
     qr.make();
     return qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace('<svg ', '<svg width="100%" height="100%" ');
-  }, [text]);
+  }, [text, level]);
   return <div style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 

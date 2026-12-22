@@ -336,4 +336,13 @@ export const enWeb: Record<string, string> = {
   'Som recuperado.': 'Sound recovered.',
   'Cores quentes e menos brilho, para não cansar a vista às escuras. Automático: das 19h às 7h.': 'Warm colours and less brightness, easier on the eyes in the dark. Automatic: 7 pm to 7 am.',
   'Ligado': 'On',
+  'Canal religado.': 'Channel reconnected.',
+  'Ligação perdida. A religar em {0} s ({1} de 4) · OK religa já': 'Connection lost. Reconnecting in {0} s ({1} of 4) · OK reconnects now',
+  'O canal parou de responder.': 'The channel stopped responding.',
+  'Esconder QR': 'Hide QR',
+  'Enviar ao suporte': 'Send to support',
+  'Diagnóstico para o suporte': 'Diagnostics for support',
+  '1. Aponte a câmara do telemóvel ao código.': '1. Point your phone camera at the code.',
+  '2. Copie o texto que aparece e envie ao suporte (WhatsApp ou e-mail).': '2. Copy the text that appears and send it to support (WhatsApp or e-mail).',
+  'Leva a versão da app, o modelo da TV e os últimos erros. Não leva o servidor, o utilizador nem a palavra-passe.': 'It includes the app version, TV model and latest errors. It never includes the server, username or password.',
 };

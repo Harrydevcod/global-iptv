@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.24.0
+- Direto religa sozinho quando a ligação cai ou o canal deixa de responder: 4 tentativas (2, 5, 10 e 20 s), com aviso no ecrã. OK religa já.
+- Corrigido: ao passar da pré-visualização ao ecrã inteiro, um canal que tinha falhado ficava preto sem aviso.
+- Qualidade automática escolhe até FHD; as versões 4K só abrem se as escolher.
+- Definições > Sobre > Registo de erros > Enviar ao suporte: código QR com a versão, a TV e os últimos erros, para enviar pelo telemóvel.
+
 ## 0.23.0
 - Modo noite (Definições > Aparência): cores quentes, texto creme e menos brilho, para não cansar a vista às escuras. Automático das 19h às 7h, ou sempre ligado ou desligado.
 

@@ -10,7 +10,8 @@ describe('versões dos canais', () => {
     expect(channelBaseName('PT| SPORT TV 1 HD')).not.toBe(channelBaseName('PT| SPORT TV 2 HD'));
   });
   it('automática, como escolhido e poupar dados', () => {
-    expect(pickVersion(all[0], all, 'auto').id).toBe('5');
+    expect(pickVersion(all[0], all, 'auto').id).toBe('2'); // até FHD
+    expect(pickVersion(all[4], all, 'auto').id).toBe('5'); // 4K só se escolhido
     expect(pickVersion(all[0], all, 'chosen').id).toBe('1');
     expect(pickVersion(all[1], all, 'saver').id).toBe('1');
     expect(pickVersion(all[3], all, 'auto').id).toBe('4');

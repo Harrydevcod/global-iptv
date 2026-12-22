@@ -7,6 +7,7 @@ import type { Engine } from '../core/storage';
 import type { LiveFormat } from '../core/xtream';
 import { avplayAvailable } from '../player/avplay';
 import { deviceLabel } from '../platform/platform';
+import { video } from '../player';
 import { AppBar } from '../ui/AppBar';
 import { Button, Segmented } from '../ui/Button';
 import { FocusContext, setFocus, useInitialFocus, useTv } from '../ui/focus';
@@ -19,7 +20,8 @@ import { loadSubtitleSettings, saveSubtitleSettings } from '../subtitles/online'
 import { TextField } from '../ui/TextField';
 import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneKeys } from '../subtitles/phone';
-import { PhonePanel } from './PhoneLoginPanel';
+import { PhonePanel, Qr } from './PhoneLoginPanel';
+import { buildDiagnostic } from '../core/diagnostic';
 import { releases } from '../core/changelog';
 import { UpdateDialog } from '../ui/UpdateDialog';
 import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
@@ -318,7 +320,10 @@ function NewsRow() {
 
 /** Registo de erros (só nesta TV), para mostrar ao suporte. */
 function ErrorLogRow() {
+  const app = useApp();
   const [open, setOpen] = useState(false);
+  const [qr, setQr] = useState(false);
+  const up = useUpdater();
   const [list, setList] = useState(readErrors);
   const fmt = (t: number) => {
     const d = new Date(t);
@@ -329,6 +334,8 @@ function ErrorLogRow() {
     <>
       <Row icon="bug_report" title={tr('Registo de erros')} subtitle={list.length ? tr('{0} erros guardados nesta TV. Sem endereços nem palavras-passe.', list.length) : tr('Sem erros registados.')}>
         <Button variant="outlined" label={open ? tr('Esconder') : tr('Ver')} disabled={!list.length} onPress={() => setOpen(!open)} />
+        <div className="w-2" />
+        <Button variant="outlined" label={qr ? tr('Esconder QR') : tr('Enviar ao suporte')} onPress={() => setQr(!qr)} />
         <div className="w-2" />
         <Button
           variant="outlined"
@@ -341,6 +348,33 @@ function ErrorLogRow() {
           }}
         />
       </Row>
+      {qr && (
+        <div className="mb-3 flex items-center rounded-xl p-4" style={{ background: 'var(--c-black-25)' }}>
+          <div className="flex-none rounded-lg p-3" style={{ background: '#ffffff' }}>
+            <Qr
+              level="L"
+              size={260}
+              text={buildDiagnostic({
+                version: __APP_VERSION__,
+                commit: up ? `${up.running.commit}${up.running.source === 'update' ? ' net' : ''}` : 'dev',
+                device: deviceLabel(),
+                engine: video.state.engine || app.settings.engine,
+                format: app.settings.format,
+                quality: app.settings.quality,
+                latency: app.settings.latency,
+                lang: lang(),
+                errors: list,
+              })}
+            />
+          </div>
+          <div className="ml-6 text-[15px] leading-relaxed">
+            <div className="text-[18px] font-bold">{tr('Diagnóstico para o suporte')}</div>
+            <div className="mt-2 text-muted">{tr('1. Aponte a câmara do telemóvel ao código.')}</div>
+            <div className="text-muted">{tr('2. Copie o texto que aparece e envie ao suporte (WhatsApp ou e-mail).')}</div>
+            <div className="mt-2 text-faint">{tr('Leva a versão da app, o modelo da TV e os últimos erros. Não leva o servidor, o utilizador nem a palavra-passe.')}</div>
+          </div>
+        </div>
+      )}
       {open && (
         <div className="mb-3 rounded-xl px-4 py-2 text-[13px]" style={{ background: 'var(--c-black-25)' }}>
           {list.slice(0, 30).map((e, i) => (

@@ -96,6 +96,10 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   // Versão mais leve deste canal, depois de a escolhida falhar (rede fraca).
   const [lower, setLower] = useState<Channel | null>(null);
   const zapStart = useRef(0);
+  // Religar sozinho: esperas de 2, 5, 10 e 20 s; a contagem recomeça quando a imagem volta.
+  const attempts = useRef(0);
+  const [reconnectIn, setReconnectIn] = useState<number | null>(null);
+  const stallTimer = useRef<ReturnType<typeof setTimeout>>();
   const guideTimer = useRef<ReturnType<typeof setTimeout>>();
   const digitTimer = useRef<ReturnType<typeof setTimeout>>();
   const channel = channels[current];
@@ -132,15 +136,24 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     const reused = video.play(wrapUrl(client.liveUrl(target, app.settings.format)), FULL, {
       onFirstFrame: () => {
         setBuffering(false);
+        clearTimeout(stallTimer.current);
+        if (attempts.current) app.toast(tr('Canal religado.'));
+        attempts.current = 0;
         if (!started) return;
         const ms = Math.round(performance.now() - started);
         zapStart.current = 0;
         setLastZap(ms);
         setSamples((s) => [...s.slice(-49), ms]);
       },
-      onBuffering: setBuffering,
+      onBuffering: (b) => {
+        setBuffering(b);
+        // Imagem parada há 15 s a carregar: trata como queda e religa.
+        clearTimeout(stallTimer.current);
+        if (b) stallTimer.current = setTimeout(() => scheduleReconnect(tr('O canal parou de responder.')), 15000);
+      },
       onNotice: (m) => app.toast(m),
       onError: (m) => {
+        clearTimeout(stallTimer.current);
         zapStart.current = 0;
         logError(`canal ${channel.name}`, m);
         const next = app.settings.quality === 'auto' ? lowerVersion(target, channel, channels) : null;
@@ -149,6 +162,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
           setLower(next);
           return;
         }
+        if (scheduleReconnect(m)) return;
         setError(m);
         setBuffering(false);
         setGuide(true);
@@ -156,17 +170,47 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     }, { latency: app.settings.latency });
     video.setAspect(loadAspect(`live:${channel.id}`));
     if (reused) setBuffering(false);
+    // Sem imagem 20 s depois de abrir (servidor calado, sem erro): religa.
+    else stallTimer.current = setTimeout(() => scheduleReconnect(tr('O canal parou de responder.')), 20000);
     setPrograms(null);
     let alive = true;
     void cachedEpg(channel.id, () => client.shortEpg(channel)).then((p) => alive && setPrograms(p));
     return () => {
       alive = false;
+      clearTimeout(stallTimer.current);
     };
   }, [current, retry, lower]);
+
+  // Contagem até à próxima tentativa.
+  useEffect(() => {
+    if (reconnectIn === null) return;
+    if (reconnectIn <= 0) {
+      setReconnectIn(null);
+      video.stop();
+      setRetry((r) => r + 1);
+      return;
+    }
+    const t = setTimeout(() => setReconnectIn((n) => (n === null ? null : n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [reconnectIn]);
+
+  /** Marca uma nova tentativa; false quando já se tentou 4 vezes (mostra o erro). */
+  function scheduleReconnect(message: string): boolean {
+    const waits = [2, 5, 10, 20];
+    const n = attempts.current;
+    if (n >= waits.length) return false;
+    attempts.current = n + 1;
+    logError(`canal ${channels[current]?.name ?? ''}`, `${message} (religar ${n + 1}/${waits.length})`);
+    setBuffering(true);
+    setReconnectIn(waits[n]);
+    return true;
+  }
 
   const goTo = (i: number) => {
     if (i === current || i < 0 || i >= channels.length) return;
     zapStart.current = performance.now();
+    attempts.current = 0;
+    setReconnectIn(null);
     setLower(null);
     setPrevious(current);
     setCurrent(i);
@@ -180,8 +224,11 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     if (key === 'chDown' || key === 'down') return zap(1);
     if (key === 'left') return previous !== null ? goTo(previous) : showGuide();
     if (key === 'ok' || key === 'playPause') {
-      if (error) {
+      if (error || reconnectIn !== null) {
         zapStart.current = performance.now();
+        attempts.current = 0;
+        setReconnectIn(null);
+        setError('');
         video.stop();
         return setRetry((r) => r + 1);
       }
@@ -240,8 +287,13 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
       {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[var(--c-bg-87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid var(--c-primary)' }}>{digits}</div>}
       {buffering && !error && (
-        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center pointer-events-none">
+        <div className="absolute left-0 top-0 w-full h-full flex flex-col items-center justify-center pointer-events-none">
           <Spinner size={56} />
+          {reconnectIn !== null && (
+            <div className="mt-4 rounded-xl px-4 py-2 text-[15px]" style={{ background: 'var(--c-bg-85)' }}>
+              {tr('Ligação perdida. A religar em {0} s ({1} de 4) · OK religa já', reconnectIn, attempts.current)}
+            </div>
+          )}
         </div>
       )}
       {error && (

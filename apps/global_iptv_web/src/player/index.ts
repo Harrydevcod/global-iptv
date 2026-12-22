@@ -57,6 +57,9 @@ class VideoController {
     this.update({ active: false, url: null });
   }
 
+  private failed = false;
+  private shown = false;
+
   private ensure(): Player {
     if (!this.player) {
       if (!this.host) throw new Error('VideoLayer ainda não montado');
@@ -78,14 +81,24 @@ class VideoController {
     const p = this.ensure();
     p.setRect(rect);
     this.events = events;
-    if (this.state.url === url && this.state.active) {
+    // Só aproveita o que já está aberto se não falhou (a pré-visualização pode
+    // ter dado erro e o ecrã inteiro ficaria preto sem aviso).
+    if (this.state.url === url && this.state.active && !this.failed) {
       this.update({ rect });
-      return true;
+      return this.shown;
     }
+    this.failed = false;
+    this.shown = false;
     p.open(url, {
-      onFirstFrame: () => this.events?.onFirstFrame(),
+      onFirstFrame: () => {
+        this.shown = true;
+        this.events?.onFirstFrame();
+      },
       onBuffering: (b) => this.events?.onBuffering(b),
-      onError: (m) => this.events?.onError(m),
+      onError: (m) => {
+        this.failed = true;
+        this.events?.onError(m);
+      },
       onEnded: () => this.events?.onEnded?.(),
     }, options);
     this.clearExternal();

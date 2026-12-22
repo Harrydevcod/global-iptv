@@ -62,7 +62,9 @@ export function pickVersion<T extends { id: string; name: string }>(ch: T, all: 
   if (mode === 'chosen') return ch;
   const v = versionsOf(ch, all);
   if (v.length < 2) return ch;
-  if (mode === 'auto') return v[0];
+  // Automático: a melhor até FHD. As versões 4K são muitas vezes emissões de
+  // eventos (paradas fora de horas) e pesadas para a rede; só se escolhidas à mão.
+  if (mode === 'auto') return rankOf(ch.name) >= rank['4K'] ? ch : v.find((x) => rankOf(x.name) <= rank.FHD) ?? ch;
   return v.find((x) => rankOf(x.name) <= rank.HD) ?? v[v.length - 1];
 }
 
