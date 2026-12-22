@@ -1,3 +1,4 @@
+import { archiveDaysOf, serverOffsetFrom, timeshiftMinutes, timeshiftStart } from './catchup';
 // Cliente Xtream Codes mínimo (porte de apps/global_iptv/lib/core/xtream.dart).
 // Só o que o protótipo precisa: conta, categorias, canais e endereço do vídeo.
 
@@ -31,6 +32,8 @@ export interface Channel {
   categoryId: string;
   epgId: string;
   catchup: boolean;
+  /** Dias de arquivo para "Ver de novo" (0 = sem arquivo). */
+  archiveDays?: number;
 }
 
 export type LiveFormat = 'ts' | 'm3u8';
@@ -50,6 +53,8 @@ export interface VodItem {
   /** Segundos Unix em que entrou no catálogo (0 = não se sabe). */
   added: number;
   year: number;
+  /** "Ver de novo": endereço pronto (não conta para "Continuar a ver"). */
+  url?: string;
   /** Episódios: sinopse e número. */
   plot?: string;
   episode?: number;
@@ -354,12 +359,50 @@ export class XtreamClient {
           categoryId: String(r.category_id ?? ''),
           epgId: String(r.epg_channel_id ?? ''),
           catchup: String(r.tv_archive) === '1',
+          archiveDays: archiveDaysOf(r),
         };
       })
       .filter((c) => /^\d+$/.test(c.id) && c.name);
   }
 
   /** Guia curto de um canal (agora, a seguir…). */
+  /**
+   * Guia do dia inteiro, com o que já passou (get_simple_data_table). Serve o
+   * "Ver de novo"; se o servidor não o tiver, usa o guia curto.
+   */
+  async dayEpg(streamId: string): Promise<EpgProgram[]> {
+    if (!/^\d+$/.test(streamId)) return [];
+    try {
+      const list = parseShortEpg(await this.api('get_simple_data_table', { stream_id: streamId }));
+      if (list.length) return list;
+    } catch {
+      // segue para o guia curto
+    }
+    return this.shortEpg(streamId, 12);
+  }
+
+  private offset: Promise<number> | null = null;
+  /** Fuso do servidor em minutos (para o timeshift), lido uma vez. */
+  serverOffset(): Promise<number> {
+    if (!this.offset) {
+      this.offset = this.api()
+        .then((d) => serverOffsetFrom((d as { server_info?: Record<string, unknown> } | null)?.server_info))
+        .catch(() => {
+          this.offset = null;
+          return 0;
+        });
+    }
+    return this.offset;
+  }
+
+  /** Endereço do "Ver de novo" de [program] em [channel]. */
+  catchupUrl(channel: Pick<Channel, 'id'>, program: EpgProgram, offsetMin: number): string {
+    if (!/^\d+$/.test(channel.id)) throw new XtreamError(tr('Conteúdo inválido.'));
+    const u = encodeURIComponent(this.account.username);
+    const p = encodeURIComponent(this.account.password);
+    return `${this.base}/timeshift/${u}/${p}/${timeshiftMinutes(program)}/${timeshiftStart(program.start, offsetMin)}/${channel.id}.ts`;
+  }
+
   async shortEpg(streamId: string, limit = 4): Promise<EpgProgram[]> {
     if (!/^\d+$/.test(streamId)) return [];
     try {

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/state';
 import { cachedEpg, formatTime, peekEpg, type EpgProgram } from '../core/epg';
+import { canCatchUp } from '../core/catchup';
+import { Icon } from '../ui/Icon';
 import type { Channel } from '../core/xtream';
 import { AppBar } from '../ui/AppBar';
 import { IconButton } from '../ui/Button';
@@ -38,6 +40,9 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   const app = useApp();
   const client = app.client!;
   const nowMin = floorHalfHour(Date.now());
+  // Com canais de arquivo, o guia recua até 24 h para o "Ver de novo".
+  const archive = channels.some((c) => (c.archiveDays ?? 0) > 0);
+  const earliest = archive ? floorHalfHour(Date.now() - 24 * 3600000) : nowMin;
   const [winStart, setWinStart] = useState(nowMin);
   const [row, setRow] = useState(Math.max(0, Math.min(start, channels.length - 1)));
   const [time, setTime] = useState(Date.now());
@@ -46,7 +51,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   const [top, setTop] = useState(Math.max(0, row - 2));
   const { ref: screenRef, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   const visible = Math.max(1, Math.floor(height / ROW));
-  const programsOf = useRowsEpg(channels, top, visible + 1, (c) => client.shortEpg(c.id, 12));
+  const programsOf = useRowsEpg(channels, top, visible + 1, (c) => ((c.archiveDays ?? 0) > 0 ? client.dayEpg(c.id) : client.shortEpg(c.id, 12)));
   const winEnd = winStart + WINDOW;
 
   const cellsOf = (c: Channel) => (programsOf(c) ?? []).filter((p) => p.end.getTime() > winStart && p.start.getTime() < winEnd);
@@ -77,10 +82,10 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
     }
     // esquerda
     const prev = i > 0 ? list[i - 1] : null;
-    const target = prev ? Math.max(prev.start.getTime(), nowMin) : t - STEP;
-    if (target < nowMin && ws <= nowMin) return true; // já no início: vai para fora (nada à esquerda)
-    if (target < ws) setWinStart(Math.max(nowMin, floorHalfHour(target)));
-    setTime(Math.max(target, nowMin));
+    const target = prev ? Math.max(prev.start.getTime(), earliest) : t - STEP;
+    if (target < earliest && ws <= earliest) return true; // já no início: vai para fora (nada à esquerda)
+    if (target < ws) setWinStart(Math.max(earliest, floorHalfHour(target)));
+    setTime(Math.max(target, earliest));
     return false;
   };
 
@@ -91,7 +96,19 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
     onEnterPress: () => {
       const c = channels[st.current.row];
       const p = current(c);
-      if (!p || p.start.getTime() <= Date.now()) return app.push({ name: 'player', channels, index: st.current.row });
+      const t = Date.now();
+      if (p && p.end.getTime() <= t) {
+        if (!canCatchUp(p, new Date(t), c.archiveDays ?? 0)) return app.toast(tr('{0} não guarda programas que já passaram.', c.name));
+        void client.serverOffset().then((off) =>
+          app.push({
+            name: 'vod',
+            index: 0,
+            queue: [{ id: c.id, name: `${p.title} (${c.name}, ${formatTime(p.start)})`, kind: 'movie', ext: 'ts', categoryId: '', cover: c.logo, rating: '', added: 0, year: 0, url: client.catchupUrl(c, p, off) }],
+          }),
+        );
+        return;
+      }
+      if (!p || p.start.getTime() <= t) return app.push({ name: 'player', channels, index: st.current.row });
       app.toast(tr('{0} começa às {1} em {2}.', p.title, formatTime(p.start), c.name));
     },
   });
@@ -109,7 +126,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   }, [row, visible]);
 
   const shift = (d: number) => {
-    const ws = Math.max(nowMin, winStart + d * STEP);
+    const ws = Math.max(earliest, winStart + d * STEP);
     setWinStart(ws);
     setTime(Math.max(ws, Math.min(time, ws + WINDOW - 1)));
   };
@@ -167,6 +184,8 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
                           width={px(a, b)}
                           title={p.title}
                           onAir={p.start.getTime() <= now && p.end.getTime() > now}
+                          past={p.end.getTime() <= now}
+                          replay={canCatchUp(p, new Date(now), c.archiveDays ?? 0)}
                           focused={sel === p}
                         />
                       );
@@ -183,7 +202,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   );
 }
 
-function Cell({ left, width, title, onAir, focused, dim }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean }) {
+function Cell({ left, width, title, onAir, focused, dim, past, replay }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean; past?: boolean; replay?: boolean }) {
   return (
     <div className="absolute top-0 h-full p-[2px]" style={{ left, width }}>
       <div
@@ -191,11 +210,14 @@ function Cell({ left, width, title, onAir, focused, dim }: { left: number; width
         style={{
           background: onAir ? 'var(--c-surface-focus)' : 'var(--c-surface)',
           border: `3px solid ${focused ? 'var(--c-white)' : 'transparent'}`,
-          color: dim ? 'var(--c-white-54)' : 'var(--c-white)',
+          color: dim || (past && !replay) ? 'var(--c-white-54)' : 'var(--c-white)',
           fontWeight: onAir ? 700 : 400,
         }}
       >
-        <div style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</div>
+        <div className="flex items-start">
+          {replay && <Icon name="replay" size={15} className="mr-1 flex-none text-accent" />}
+          <div style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</div>
+        </div>
       </div>
     </div>
   );

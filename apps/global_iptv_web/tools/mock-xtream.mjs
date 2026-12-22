@@ -28,6 +28,7 @@ const streams = Array.from({ length: 300 }, (_, i) => ({
   category_id: i < named.length ? named[i][1] : String((i % 6) + 1),
   epg_channel_id: '',
   tv_archive: i % 4 === 0 ? 1 : 0,
+  tv_archive_duration: i % 4 === 0 ? '3' : '0',
 }));
 const titles = ['Fogo Lento', 'O Último Voo', 'Mar Alto', 'Cidade Velha', 'Morabeza', 'Sodade', 'Ilha do Fogo', 'Noite de Lua', 'Caminho de Pedra', 'Vento Leste'];
 const vodCats = [
@@ -92,19 +93,39 @@ function shortEpg(id) {
   };
 }
 
+// Dia inteiro (12 h para trás, 6 h para a frente), para o "Ver de novo".
+function dayEpg(id) {
+  const now = Math.floor(Date.now() / 1000);
+  const start = now - (now % 3600) - 12 * 3600;
+  return {
+    epg_listings: Array.from({ length: 18 }, (_, k) => ({
+      title: b64(shows[(Number(id) + k) % shows.length]),
+      description: b64(''),
+      start_timestamp: String(start + k * 3600),
+      stop_timestamp: String(start + (k + 1) * 3600),
+      has_archive: Number(id) % 4 === 0 ? 1 : 0,
+    })),
+  };
+}
+
 createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.endsWith('/player_api.php')) {
     const ok = url.searchParams.get('username') === 'teste' && url.searchParams.get('password') === 'teste';
     const action = url.searchParams.get('action');
     let body;
-    if (!action) body = { user_info: { auth: ok ? 1 : 0, status: 'Active', exp_date: '1900000000', max_connections: '1' } };
+    if (!action) {
+      // Servidor numa hora "local" 1 h à frente de UTC, como muitos fornecedores.
+      const t = new Date(Date.now() + 3600000).toISOString().slice(0, 19).replace('T', ' ');
+      body = { user_info: { auth: ok ? 1 : 0, status: 'Active', exp_date: '1900000000', max_connections: '1' }, server_info: { time_now: t, timestamp_now: Math.floor(Date.now() / 1000) } };
+    }
     else if (!ok) body = [];
     else if (action === 'get_live_categories') body = cats;
     else if (action === 'get_live_streams') {
       const c = url.searchParams.get('category_id');
       body = c ? streams.filter((s) => s.category_id === c) : streams;
     } else if (action === 'get_short_epg') body = shortEpg(url.searchParams.get('stream_id'));
+    else if (action === 'get_simple_data_table') body = dayEpg(url.searchParams.get('stream_id'));
     else if (action === 'get_vod_categories') body = vodCats;
     else if (action === 'get_vod_streams') body = movies;
     else if (action === 'get_series_categories') body = seriesCats;
@@ -118,7 +139,8 @@ createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     return res.end(JSON.stringify(body));
   }
-  if (url.pathname.startsWith('/live/') && video && existsSync(video)) {
+  if (url.pathname.startsWith('/timeshift/')) console.log('timeshift', url.pathname.split('/').slice(4).join('/'));
+  if ((url.pathname.startsWith('/live/') || url.pathname.startsWith('/timeshift/')) && video && existsSync(video)) {
     res.setHeader('content-type', 'video/mp2t');
     res.setHeader('access-control-allow-origin', '*');
     return createReadStream(video).pipe(res);
