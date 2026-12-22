@@ -12,6 +12,8 @@ export interface M3uPlaylist {
   series: VodItem[];
   /** Episódios de cada série (id da série → temporada → episódios). */
   episodes: Map<string, Map<string, VodItem[]>>;
+  /** Guia indicado no cabeçalho (#EXTM3U url-tvg="…"). */
+  tvgUrl?: string;
 }
 
 function attr(line: string, name: string): string {
@@ -44,6 +46,11 @@ export function parseM3u(text: string): M3uPlaylist {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
+    if (/^#EXTM3U/i.test(line)) {
+      const g = attr(line, 'url-tvg') || attr(line, 'x-tvg-url');
+      if (g) out.tvgUrl = g.split(',')[0].trim();
+      continue;
+    }
     if (line.startsWith('#EXTINF')) {
       info = line;
       continue;

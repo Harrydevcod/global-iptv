@@ -13,6 +13,9 @@ import type { IconName } from '../ui/icons';
 import { Spinner } from '../ui/Spinner';
 import { TextField } from '../ui/TextField';
 import { tr } from '../i18n';
+import { formatTime } from '../core/epg';
+import { currentGuide, onGuideChange } from '../core/xmltvSource';
+import type { ProgramHit } from '../core/xmltv';
 
 // Pesquisa única: canais, filmes e séries de uma vez (lib/tv/search_screen.dart).
 
@@ -20,15 +23,20 @@ type Kind = 'live' | 'movie' | 'series';
 const labels: Record<Kind, string> = { live: 'Canais', movie: 'Filmes', series: 'Séries' };
 const icons: Record<Kind, IconName> = { live: 'live_tv', movie: 'movie', series: 'video_library' };
 
-function ResultRow({ title, logo, icon, onPress, focusKey }: { title: string; logo: string; icon: IconName; onPress(): void; focusKey?: string }) {
+function ResultRow({ title, subtitle, logo, logoName, icon, onPress, focusKey }: { title: string; subtitle?: string; logo: string; logoName?: string; icon: IconName; onPress(): void; focusKey?: string }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
     <div ref={ref} onClick={onPress} className="flex items-center h-14 rounded-xl px-4" style={{ background: focused ? 'var(--c-primary-32)' : 'transparent' }}>
-      <ChannelLogo url={logo} size={36} fallback={icon} name={icon === 'live_tv' ? title : undefined} />
-      <span className="ml-4 text-[16px] ellipsis">{title}</span>
+      <ChannelLogo url={logo} size={36} fallback={icon} name={icon === 'live_tv' ? logoName ?? title : undefined} />
+      <div className="ml-4 flex-1 min-w-0">
+        <div className="text-[16px] ellipsis">{title}</div>
+        {subtitle && <div className="text-[13px] text-muted ellipsis">{subtitle}</div>}
+      </div>
     </div>
   );
 }
+
+const sameDay = (d: Date) => new Date().toDateString() === d.toDateString();
 
 export function Search() {
   const app = useApp();
@@ -43,6 +51,19 @@ export function Search() {
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   useInitialFocus('search-field');
   const recents = (app.library?.recents ?? []).slice(0, 8);
+  const [guideV, setGuideV] = useState(0);
+  useEffect(() => onGuideChange(() => setGuideV((x) => x + 1)), []);
+  const guide = currentGuide(client);
+  // Canal de cada id do guia (para abrir o canal de um programa encontrado).
+  const byGuideId = useMemo(() => {
+    const m = new Map<string, Channel>();
+    if (!guide || !channels) return m;
+    for (const c of channels) {
+      const id = guide.idFor(c);
+      if (id && !m.has(id)) m.set(id, c);
+    }
+    return m;
+  }, [guide, channels, guideV]);
 
   useEffect(() => {
     const fail = (k: Kind) => () => setFailed((f) => [...f, k]);
@@ -64,15 +85,19 @@ export function Search() {
       live: searching && channels ? searchByName(channels, query, 60) : [],
       movie: searching && movies ? searchByName(movies, query, 60) : [],
       series: searching && series ? searchByName(series, query, 60) : [],
+      program: searching && guide ? guide.search(query).filter((h) => byGuideId.has(h.xmltvId)).slice(0, 40) : ([] as ProgramHit[]),
     }),
-    [query, channels, movies, series],
+    [query, channels, movies, series, byGuideId],
   );
   const loaded: Record<Kind, boolean> = { live: !!channels, movie: !!movies, series: !!series };
   const status = (['live', 'movie', 'series'] as Kind[]).every((k) => loaded[k] || failed.includes(k))
     ? ''
     : (['live', 'movie', 'series'] as Kind[]).map((k) => (loaded[k] ? `${tr(labels[k])} ✓` : failed.includes(k) ? tr('{0} indisponível', tr(labels[k])) : tr('{0} a carregar…', tr(labels[k])))).join(' · ');
   const order = (['live', 'movie', 'series'] as Kind[]).filter((k) => results[k].length);
-  const total = order.reduce((n, k) => n + results[k].length, 0);
+  const total = order.reduce((n, k) => n + results[k].length, 0) + results.program.length;
+  const now = Date.now();
+  const when = (h: ProgramHit) =>
+    h.program.start.getTime() <= now ? tr('Agora') : `${sameDay(h.program.start) ? '' : tr('Amanhã') + ' '}${formatTime(h.program.start)}`;
 
   return (
     <FocusContext.Provider value={focusKey}>
@@ -82,7 +107,7 @@ export function Search() {
           <TextField
             focusKey="search-field"
             icon="search"
-            label={tr('Canal, filme ou série')}
+            label={guide ? tr('Canal, filme, série ou programa') : tr('Canal, filme ou série')}
             value={text}
             onChange={onText}
             onSubmit={() => {
@@ -145,6 +170,29 @@ export function Search() {
                       ))}
                 </div>
               ))
+            )}
+            {searching && results.program.length > 0 && (
+              <div>
+                <div className="flex items-center px-4 pt-4 pb-1 text-[15px] font-semibold text-muted">
+                  <Icon name="calendar_today" size={18} className="mr-2" />
+                  {tr('Programas')} ({results.program.length})
+                </div>
+                {results.program.map((h, i) => {
+                  const ch = byGuideId.get(h.xmltvId)!;
+                  return (
+                    <ResultRow
+                      key={h.xmltvId + h.program.start.getTime()}
+                      focusKey={!order.length && i === 0 ? 'search-first' : undefined}
+                      title={h.program.title}
+                      subtitle={`${when(h)} · ${ch.name}`}
+                      logo={ch.logo}
+                      logoName={ch.name}
+                      icon="live_tv"
+                      onPress={() => app.push({ name: 'player', channels: [ch], index: 0 })}
+                    />
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>

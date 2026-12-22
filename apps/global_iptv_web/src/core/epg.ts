@@ -89,3 +89,8 @@ export async function cachedEpg(key: string, load: () => Promise<EpgProgram[]>):
   inflight.set(key, p);
   return p;
 }
+
+/** Esquece os guias guardados (ex.: chegou um guia XMLTV novo). */
+export function clearEpgCache(): void {
+  cache.clear();
+}

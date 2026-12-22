@@ -171,7 +171,7 @@ export function Home() {
     const client = app.client;
     if (!last || !client) return;
     let alive = true;
-    void cachedEpg(last.id, () => client.shortEpg(last.id)).then((p) => alive && setProgram(nowAndNext(p, new Date())[0]));
+    void cachedEpg(last.id, () => client.shortEpg(last)).then((p) => alive && setProgram(nowAndNext(p, new Date())[0]));
     return () => {
       alive = false;
     };

@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.18.0
+- Guia de TV externo (XMLTV): em Definições > Guia de TV, cole o endereço de um guia ou use o guia completo do servidor. As listas M3U com guia carregam-no sozinhas.
+- Pesquisa por programa: com o guia carregado, a Pesquisa também encontra programas de agora e das próximas horas.
+
 ## 0.17.0
 - Organizar grupos (na lista de canais): esconda os grupos que não vê e fixe os preferidos no topo. Guardado por perfil.
 

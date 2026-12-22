@@ -4,6 +4,10 @@ import { archiveDaysOf, serverOffsetFrom, timeshiftMinutes, timeshiftStart } fro
 
 import { parseShortEpg, type EpgProgram } from './epg';
 import { parseM3u, type M3uPlaylist } from './m3u';
+import type { XmltvGuide } from './xmltv';
+
+/** O que o guia precisa de um canal (id do servidor, tvg-id e nome). */
+export type EpgChannel = { id: string; epgId?: string; name: string };
 import { tr } from '../i18n';
 
 export interface XtreamAccount {
@@ -398,7 +402,10 @@ export class XtreamClient {
    * Guia do dia inteiro, com o que já passou (get_simple_data_table). Serve o
    * "Ver de novo"; se o servidor não o tiver, usa o guia curto.
    */
-  async dayEpg(streamId: string): Promise<EpgProgram[]> {
+  async dayEpg(ch: EpgChannel): Promise<EpgProgram[]> {
+    const x = this.guide?.programsFor(ch);
+    if (x?.length) return x;
+    const streamId = ch.id;
     if (this.account.m3u) return [];
     if (!/^\d+$/.test(streamId)) return [];
     try {
@@ -407,7 +414,60 @@ export class XtreamClient {
     } catch {
       // segue para o guia curto
     }
-    return this.shortEpg(streamId, 12);
+    return this.shortEpg(ch, 12);
+  }
+
+  /** Guia XMLTV externo (quando carregado, tem prioridade). */
+  guide: XmltvGuide | null = null;
+
+  /** Endereço do guia do próprio servidor (xmltv.php). */
+  serverXmltvUrl(): string | null {
+    if (this.account.m3u) return null;
+    return `${this.base}/xmltv.php?username=${encodeURIComponent(this.account.username)}&password=${encodeURIComponent(this.account.password)}`;
+  }
+
+  /** Endereço do guia indicado na própria lista M3U (url-tvg). */
+  async playlistGuideUrl(): Promise<string | null> {
+    if (!this.account.m3u) return null;
+    try {
+      return (await this.playlist()).tvgUrl || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Descarrega aos bocados (guias grandes), com o limite de 30 s sem dados. */
+  async fetchChunks(url: string, onChunk: (bytes: Uint8Array) => void): Promise<void> {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = setTimeout(() => ctrl?.abort(), IDLE_MS);
+    try {
+      const res = await this.fetcher(this.wrap(url), { signal: ctrl?.signal, cache: 'no-store' });
+      if (!res.ok) throw new XtreamError(tr('O servidor respondeu com o erro {0}.', res.status), res.status);
+      const body = res.body;
+      if (!body) {
+        onChunk(new Uint8Array(await res.arrayBuffer()));
+        return;
+      }
+      const reader = body.getReader();
+      let n = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        clearTimeout(timer);
+        timer = setTimeout(() => ctrl?.abort(), IDLE_MS);
+        if (value) {
+          n += value.length;
+          onChunk(value);
+          reportReceived(n);
+        }
+      }
+    } catch (e) {
+      if (e instanceof XtreamError) throw e;
+      throw new XtreamError(tr('Não foi possível descarregar o guia. Verifique a internet e o endereço.'));
+    } finally {
+      clearTimeout(timer);
+      reportReceived(-1);
+    }
   }
 
   private list: Promise<M3uPlaylist> | null = null;
@@ -468,7 +528,13 @@ export class XtreamClient {
     return `${this.base}/timeshift/${u}/${p}/${timeshiftMinutes(program)}/${timeshiftStart(program.start, offsetMin)}/${channel.id}.ts`;
   }
 
-  async shortEpg(streamId: string, limit = 4): Promise<EpgProgram[]> {
+  async shortEpg(ch: EpgChannel, limit = 4): Promise<EpgProgram[]> {
+    const x = this.guide?.programsFor(ch);
+    if (x?.length) {
+      const now = Date.now();
+      return x.filter((p) => p.end.getTime() > now).slice(0, limit);
+    }
+    const streamId = ch.id;
     if (this.account.m3u) return [];
     if (!/^\d+$/.test(streamId)) return [];
     try {

@@ -157,7 +157,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     if (reused) setBuffering(false);
     setPrograms(null);
     let alive = true;
-    void cachedEpg(channel.id, () => client.shortEpg(channel.id)).then((p) => alive && setPrograms(p));
+    void cachedEpg(channel.id, () => client.shortEpg(channel)).then((p) => alive && setPrograms(p));
     return () => {
       alive = false;
     };

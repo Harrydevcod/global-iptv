@@ -27,6 +27,8 @@ import { loadVodCountries, saveVodCountries, VOD_COUNTRY_CHOICES } from '../core
 import { countryByCode } from '../core/categories';
 import { MAX_SUB_LANGS, SUB_LANGS, subLangName, toggleSubLang } from '../subtitles/prefs';
 import { SideNavItem } from '../ui/CategorySidebar';
+import { currentGuide, loadGuide, onGuideChange, savedXmltvUrl, SERVER_GUIDE, setXmltvUrl, xmltvUrlFor } from '../core/xmltvSource';
+import { XtreamError } from '../core/xtream';
 
 // Definições (como o ecrã de Definições da app Android TV, só com o que
 // faz sentido na Samsung).
@@ -375,6 +377,83 @@ function UpdateRow() {
   );
 }
 
+/** Guia de TV externo (XMLTV): endereço, estado e atualizar. */
+function GuideSection() {
+  const app = useApp();
+  const client = app.client!;
+  const [saved, setSaved] = useState(() => savedXmltvUrl(client.accountKey));
+  const usingServer = saved === SERVER_GUIDE;
+  const [url, setUrl] = useState(() => (usingServer ? '' : saved));
+  const [active, setActive] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [, bump] = useState(0);
+  useEffect(() => onGuideChange(() => bump((x) => x + 1)), []);
+  useEffect(() => {
+    void xmltvUrlFor(client).then(setActive);
+  }, [saved]);
+  const guide = currentGuide(client);
+  const serverUrl = client.serverXmltvUrl();
+
+  async function refresh(next = url.trim() ? url : usingServer ? SERVER_GUIDE : '') {
+    setXmltvUrl(client.accountKey, next);
+    setSaved(next);
+    setUrl(next === SERVER_GUIDE ? '' : next);
+    setMsg('');
+    setBusy(true);
+    try {
+      const g = await loadGuide(client, true);
+      setMsg(g ? tr('Guia carregado: {0} canais.', g.channels) : tr('Sem guia externo. A app usa o guia do servidor.'));
+    } catch (e) {
+      setMsg(e instanceof XtreamError ? e.message : tr('Não foi possível ler o guia.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const at = guide ? new Date(guide.data.at) : null;
+  const status = busy
+    ? tr('A descarregar e a ler o guia… pode demorar um minuto.')
+    : msg ||
+      (guide && at
+        ? tr('{0} canais com guia, atualizado às {1}.', guide.channels, `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`)
+        : active
+          ? tr('Ainda não carregado.')
+          : tr('Sem guia externo. A app usa o guia do servidor.'));
+
+  return (
+    <Section icon="calendar_today" title={tr('Guia de TV (XMLTV)')}>
+      <div className="py-2">
+        <div className="text-[15px]">{tr('Endereço do guia')}</div>
+        <div className="text-[13px] text-muted">
+          {tr('Um guia XMLTV (.xml ou .xml.gz) substitui o guia do servidor e permite procurar programas na Pesquisa.')}
+          {app.account?.m3u && !saved && active ? ' ' + tr('A sua lista já indica um guia.') : ''}
+          {usingServer ? ' ' + tr('A usar o guia completo do servidor.') : ''}
+        </div>
+        <div className="mt-3">
+          <TextField label={tr('Endereço XMLTV')} type="url" value={url} onChange={setUrl} onSubmit={() => void refresh()} />
+        </div>
+        <div className="mt-3 flex flex-wrap">
+          <Button icon="refresh" label={busy ? tr('A carregar…') : tr('Guardar e atualizar')} disabled={busy} onPress={() => void refresh()} />
+          {serverUrl && !usingServer && (
+            <>
+              <div className="w-3" />
+              <Button variant="outlined" icon="calendar_today" label={tr('Usar o guia completo do servidor')} disabled={busy} onPress={() => void refresh(SERVER_GUIDE)} />
+            </>
+          )}
+          {saved && (
+            <>
+              <div className="w-3" />
+              <Button variant="outlined" icon="close" label={tr('Tirar')} disabled={busy} onPress={() => void refresh('')} />
+            </>
+          )}
+        </div>
+        <div className="mt-3 text-[13px] text-muted">{status}</div>
+      </div>
+    </Section>
+  );
+}
+
 function Row({ icon, title, subtitle, children }: { icon: IconName; title: string; subtitle?: string; children?: ReactNode }) {
   return (
     <div className="flex items-center min-h-[64px] py-2">
@@ -619,6 +698,7 @@ export function SettingsScreen() {
                 />
               </Row>
             </Section>
+            {app.client && <GuideSection />}
             <Section icon="high_quality" title={tr('Qualidade de vídeo')}>
               <Row
                 icon="high_quality"

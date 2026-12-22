@@ -10,6 +10,8 @@ import { ParentalControl } from './core/parental';
 import { ProfileStore } from './core/profiles';
 import { categoryGenre } from './core/categories';
 import { GroupsEditor } from './screens/GroupsEditor';
+import { loadGuide } from './core/xmltvSource';
+import { logError } from './core/errorLog';
 import { Profiles } from './screens/Profiles';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
 import { XtreamClient, type XtreamAccount } from './core/xtream';
@@ -179,6 +181,15 @@ export function App() {
     },
     toast,
   };
+
+  // Guia XMLTV externo (de Definições ou da lista M3U), em segundo plano.
+  useEffect(() => {
+    if (!client) return;
+    const t = setTimeout(() => {
+      void loadGuide(client).catch((e) => logError('guia XMLTV', e instanceof Error ? e.message : String(e)));
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [client]);
 
   // Voltar: primeiro o ecrã (fechar painéis), depois a pilha de ecrãs.
   useEffect(() => {

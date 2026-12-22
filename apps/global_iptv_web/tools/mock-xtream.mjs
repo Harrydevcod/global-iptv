@@ -139,6 +139,25 @@ createServer((req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     return res.end(JSON.stringify(body));
   }
+  if (url.pathname === '/xmltv.php') {
+    // Guia XMLTV: os 20 primeiros canais, programas de 1 h de -3 h a +12 h; ligados pelo nome.
+    const pad = (n) => String(n).padStart(2, '0');
+    const fmt = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}0000 +0000`;
+    const base = new Date(); base.setUTCMinutes(0, 0, 0);
+    const shows = ['Telejornal XML', 'Futebol: Mindelense x Académica', 'Novela Morabeza', 'Documentário Fogo', 'Cinema da Noite'];
+    const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv>'];
+    streams.slice(0, 20).forEach((c) => out.push(`<channel id="x${c.stream_id}"><display-name>${c.name.replace(/&/g, '&amp;')}</display-name></channel>`));
+    streams.slice(0, 20).forEach((c, k) => {
+      for (let h = -3; h < 12; h++) {
+        const st = new Date(base.getTime() + h * 3600000);
+        out.push(`<programme start="${fmt(st)}" stop="${fmt(new Date(st.getTime() + 3600000))}" channel="x${c.stream_id}"><title>${shows[(h + 3 + k) % shows.length]}</title><desc>Do guia XMLTV.</desc></programme>`);
+      }
+    });
+    out.push('</tv>');
+    res.setHeader('access-control-allow-origin', '*');
+    res.setHeader('content-type', 'application/xml');
+    return res.end(out.join('\n'));
+  }
   if (url.pathname === '/lista.m3u') {
     const host = `http://${req.headers.host}`;
     const lines = ['#EXTM3U'];

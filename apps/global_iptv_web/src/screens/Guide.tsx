@@ -51,7 +51,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   const [top, setTop] = useState(Math.max(0, row - 2));
   const { ref: screenRef, focusKey } = useTv<HTMLDivElement>({ focusable: false, trackChildren: true });
   const visible = Math.max(1, Math.floor(height / ROW));
-  const programsOf = useRowsEpg(channels, top, visible + 1, (c) => ((c.archiveDays ?? 0) > 0 ? client.dayEpg(c.id) : client.shortEpg(c.id, 12)));
+  const programsOf = useRowsEpg(channels, top, visible + 1, (c) => ((c.archiveDays ?? 0) > 0 ? client.dayEpg(c) : client.shortEpg(c, 12)));
   const winEnd = winStart + WINDOW;
 
   const cellsOf = (c: Channel) => (programsOf(c) ?? []).filter((p) => p.end.getTime() > winStart && p.start.getTime() < winEnd);

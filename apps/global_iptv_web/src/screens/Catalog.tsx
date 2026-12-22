@@ -47,7 +47,7 @@ function useNow(ch: Channel | undefined, client: XtreamClient, load: boolean): E
     setP(null);
     if (!load) return;
     let alive = true;
-    void cachedEpg(ch.id, () => client.shortEpg(ch.id)).then((list) => alive && setP(nowAndNext(list, new Date())[0]));
+    void cachedEpg(ch.id, () => client.shortEpg(ch)).then((list) => alive && setP(nowAndNext(list, new Date())[0]));
     return () => {
       alive = false;
     };
