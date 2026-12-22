@@ -9,11 +9,14 @@ import { Icon } from '../ui/Icon';
 import { PosterArt } from '../ui/Poster';
 import { Spinner } from '../ui/Spinner';
 import { Meta } from '../ui/Meta';
+import { Button } from '../ui/Button';
+import { episodeTitle } from '../core/episodeTitle';
 import { tr } from '../i18n';
 
 // Temporadas e episódios de uma série (episodesView em xtream_screen.dart).
 
 const seasonsCache = new Map<string, Map<string, VodItem[]>>();
+
 
 function SeasonChip({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
   const { ref, focused } = useTv<HTMLDivElement>({ onEnterPress: onPress });
@@ -34,7 +37,7 @@ function SeasonChip({ label, selected, onPress }: { label: string; selected: boo
   );
 }
 
-function EpisodeRow({ ep, number, progress, onPress, focusKey }: { ep: VodItem; number: number; progress: number; onPress(): void; focusKey: string }) {
+function EpisodeRow({ ep, title, number, progress, onPress, focusKey }: { ep: VodItem; title: string; number: number; progress: number; onPress(): void; focusKey: string }) {
   const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
   return (
     <div ref={ref} onClick={onPress} className="flex items-center rounded-xl px-4 py-3" style={{ background: focused ? 'var(--c-primary-32)' : 'transparent' }}>
@@ -51,14 +54,18 @@ function EpisodeRow({ ep, number, progress, onPress, focusKey }: { ep: VodItem; 
         )}
       </div>
       <div className="ml-4 flex-1 min-w-0">
-        <div className="text-[16px] ellipsis">{ep.name}</div>
+        <div className="flex items-center">
+          <span className="flex-none mr-2 text-[14px] text-[var(--c-dim)] tabular">{number}.</span>
+          <span className="text-[16px] ellipsis">{title}</span>
+          {progress >= 0.95 && <span className="ml-3 flex-none text-[12px] font-semibold text-[var(--c-ok)]">{tr('Visto')}</span>}
+        </div>
         {ep.plot && (
           <div className="mt-[2px] text-[13px] text-muted" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
             {ep.plot}
           </div>
         )}
       </div>
-      <Icon name="play_arrow" size={24} className="ml-3 flex-none" />
+      <Icon name={progress >= 0.95 ? 'check' : 'play_arrow'} size={24} className="ml-3 flex-none" style={progress >= 0.95 ? { color: 'var(--c-ok)' } : undefined} />
     </div>
   );
 }
@@ -98,11 +105,25 @@ export function Episodes({ series }: { series: VodItem }) {
   useEffect(() => {
     if (!groups) return;
     const t = setTimeout(() => {
-      const target = last && episodes.some((e) => e.id === last.item.id) ? last.item.id : episodes[0]?.id;
-      if (target) setFocus(`ep-${target}`);
+      if (ordered.length) setFocus('ep-resume');
     }, 0);
     return () => clearTimeout(t);
   }, [!!groups]);
+
+  // Botão principal: continuar o episódio a meio, ou o seguinte ao último visto.
+  const resume = (() => {
+    if (!ordered.length) return null;
+    const num = (e: VodItem) => e.episode || (groups?.get(seasonOf(e)) ?? []).indexOf(e) + 1;
+    const seasonOf = (e: VodItem) => seasons.find((s) => groups!.get(s)!.includes(e)) ?? '';
+    const label = (e: VodItem) => tr('T{0} E{1}', seasonOf(e), num(e));
+    if (last) {
+      const i = ordered.findIndex((e) => e.id === last.item.id);
+      const f = i >= 0 ? app.progress?.episodeFraction(ordered[i]) ?? 0 : 0;
+      if (i >= 0 && f < 0.95) return { ep: ordered[i], label: tr('Continuar {0}', label(ordered[i])), hint: episodeTitle(ordered[i].name, series.name, num(ordered[i])) };
+      if (i >= 0 && i + 1 < ordered.length) return { ep: ordered[i + 1], label: tr('Ver {0}', label(ordered[i + 1])), hint: tr('A seguir ao último que viu') };
+    }
+    return { ep: ordered[0], label: tr('Ver {0}', label(ordered[0])), hint: tr('Desde o início') };
+  })();
 
   const playEp = (ep: VodItem) => app.push({ name: 'vod', queue: ordered, index: Math.max(0, ordered.findIndex((e) => e.id === ep.id)), series });
 
@@ -121,9 +142,14 @@ export function Episodes({ series }: { series: VodItem }) {
             <div className="flex-none w-[220px]">
               <PosterArt item={series} width={220} height={330} />
               <div className="mt-3 text-[14px] text-muted">
-                <Meta parts={[`${seasons.length} ${seasons.length === 1 ? 'temporada' : 'temporadas'}`, `${ordered.length} episódios`]} />
+                <Meta parts={[seasons.length === 1 ? tr('1 temporada') : tr('{0} temporadas', seasons.length), tr('{0} episódios', ordered.length)]} />
               </div>
-              {last && <div className="mt-2 text-[14px] text-accent-soft">Último visto: {last.item.name}</div>}
+              {resume && (
+                <div className="mt-4">
+                  <Button focusKey="ep-resume" full icon="play_arrow" label={resume.label} onPress={() => playEp(resume.ep)} />
+                  <div className="mt-2 text-[13px] text-muted ellipsis">{resume.hint}</div>
+                </div>
+              )}
             </div>
             <div className="w-8" />
             <div className="flex-1 min-w-0 flex flex-col">
@@ -134,7 +160,7 @@ export function Episodes({ series }: { series: VodItem }) {
               </div>
               <div className="mt-2 flex-1 min-h-0 overflow-y-auto">
                 {episodes.map((ep, i) => (
-                  <EpisodeRow key={ep.id} focusKey={`ep-${ep.id}`} ep={ep} number={ep.episode || i + 1} progress={app.progress?.episodeFraction(ep) ?? 0} onPress={() => playEp(ep)} />
+                  <EpisodeRow key={ep.id} focusKey={`ep-${ep.id}`} ep={ep} title={episodeTitle(ep.name, series.name, ep.episode || i + 1)} number={ep.episode || i + 1} progress={app.progress?.episodeFraction(ep) ?? 0} onPress={() => playEp(ep)} />
                 ))}
               </div>
             </div>

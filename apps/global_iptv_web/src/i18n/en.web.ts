@@ -321,4 +321,13 @@ export const enWeb: Record<string, string> = {
   'Usar o guia completo do servidor': "Use the server's full guide",
   '{0} canais com guia, atualizado às {1}.': '{0} channels with guide, updated at {1}.',
   'A usar o guia completo do servidor.': "Using the server's full guide.",
+  '10 s, mais toques aceleram': '10 s, more presses go faster',
+  'A ligação falhou. A tentar outra vez…': 'Connection failed. Trying again…',
+  'Faltam {0}, termina às {1}': '{0} left, ends at {1}',
+  'ficar neste': 'stay here',
+  'ver já': 'watch now',
+  '1 temporada': '1 season',
+  'A seguir ao último que viu': 'Next after the last one you watched',
+  'T{0} E{1}': 'S{0} E{1}',
+  'Ver {0}': 'Watch {0}',
 };

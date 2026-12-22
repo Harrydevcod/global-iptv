@@ -12,6 +12,7 @@ import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { tr } from '../i18n';
+import { episodeTitle } from '../core/episodeTitle';
 
 // Leitor de filmes e episódios: OK pausa/continua, esquerda/direita andam
 // 10 s (carregar várias vezes soma), CH± muda de episódio, guarda onde ficou.
@@ -23,6 +24,12 @@ export function clock(ms: number): string {
   const s = t % 60;
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return `${h ? h + ':' : ''}${mm}:${String(s).padStart(2, '0')}`;
+}
+
+/** Hora do relógio a que acaba, daqui a `ms`. */
+function endsAt(ms: number): string {
+  const d = new Date(Date.now() + Math.max(0, ms));
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: number; series?: VodItem }) {
@@ -37,6 +44,11 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const [seekTo, setSeekTo] = useState<number | null>(null);
   const [options, setOptions] = useState(false);
   const [stats, setStats] = useState(false);
+  const [upNext, setUpNext] = useState<number | null>(null);
+  const dismissed = useRef(-1);
+  const retried = useRef(-1);
+  const resumeFrom = useRef(0);
+  const streak = useRef({ n: 0, at: 0, dir: 0 });
   const osdTimer = useRef<ReturnType<typeof setTimeout>>();
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const item = queue[index];
@@ -62,7 +74,15 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   }, [options]);
 
   useEffect(() => {
-    const poll = setInterval(() => setTime(video.time()), 500);
+    const poll = setInterval(() => {
+      const t = video.time();
+      setTime(t);
+      // Últimos 30 s de um episódio com outro a seguir: cartão "Próximo episódio".
+      const { index: i } = st.current;
+      if (series && i + 1 < queue.length && t.duration > 60000 && t.duration - t.position < 30000 && dismissed.current !== i) {
+        setUpNext((u) => (u === null ? 10 : u));
+      }
+    }, 500);
     const keep = setInterval(save, 10000);
     return () => {
       save();
@@ -81,6 +101,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     setBuffering(true);
     setPaused(false);
     setSeekTo(null);
+    setUpNext(null);
     showOsd(5000);
     let url: string;
     try {
@@ -90,8 +111,10 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       setBuffering(false);
       return;
     }
-    const startAt = item.replay ? 0 : app.progress?.resumeAt(item, !!series) ?? 0;
-    if (startAt) app.toast(tr('A continuar em {0}.', clock(startAt)));
+    const again = resumeFrom.current;
+    resumeFrom.current = 0;
+    const startAt = again || (item.replay ? 0 : app.progress?.resumeAt(item, !!series) ?? 0);
+    if (startAt && !again) app.toast(tr('A continuar em {0}.', clock(startAt)));
     video.play(
       url,
       FULL,
@@ -99,7 +122,16 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         onFirstFrame: () => setBuffering(false),
         onBuffering: setBuffering,
         onError: (m) => {
-        logError(`vídeo ${item.name}`, m);
+          logError(`vídeo ${item.name}`, m);
+          // 1.ª falha: tenta outra vez sozinho a partir de onde estava.
+          const { index: i } = st.current;
+          if (retried.current !== i) {
+            retried.current = i;
+            const at = video.time().position;
+            app.toast(tr('A ligação falhou. A tentar outra vez…'));
+            restart(at);
+            return;
+          }
           setError(m);
           setBuffering(false);
           setOsd(true);
@@ -115,6 +147,27 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     );
     video.setAspect(loadAspect('vod'));
   }, [index]);
+
+  // Volta a abrir o mesmo vídeo (opcionalmente a partir de uma posição).
+  function restart(at = 0) {
+    video.stop();
+    resumeFrom.current = at > 5000 ? at : 0;
+    const i = st.current.index;
+    setIndex(-1);
+    setTimeout(() => setIndex(i), 0);
+  }
+
+  // Contagem do cartão "Próximo episódio".
+  useEffect(() => {
+    if (upNext === null) return;
+    if (upNext <= 0) {
+      setUpNext(null);
+      go(st.current.index + 1);
+      return;
+    }
+    const t = setTimeout(() => setUpNext((u) => (u === null ? null : u - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [upNext]);
 
   const go = (i: number) => {
     if (i < 0 || i >= queue.length || i === index) return;
@@ -144,26 +197,43 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   };
 
   useKeys((key) => {
-    if (key === 'back') return false;
+    if (key === 'back') {
+      if (upNext !== null) {
+        dismissed.current = index;
+        setUpNext(null);
+        return true;
+      }
+      return false;
+    }
     // Seta baixo ou Tools = painel de opções (áudio, legendas, proporção…).
     if (key === 'down' || key === 'tools') {
       setOsd(false);
       return setOptions(true);
     }
     if (key === 'ok' || key === 'playPause') {
+      if (upNext !== null) {
+        setUpNext(null);
+        return go(index + 1);
+      }
       if (error) {
-        video.stop();
-        const i = index;
-        setIndex(-1);
-        setTimeout(() => setIndex(i), 0);
-        return;
+        setError('');
+        return restart(time.position);
       }
       return togglePause();
     }
     if (key === 'play') return paused && togglePause();
     if (key === 'pause') return !paused && togglePause();
-    if (key === 'right') return seekBy(10000);
-    if (key === 'left') return seekBy(-10000);
+    if (key === 'right' || key === 'left' || key === 'ff' || key === 'rew') {
+      // Toques seguidos no mesmo sentido aceleram: 10 s, depois 30 s, depois 1 min.
+      const dir = key === 'right' || key === 'ff' ? 1 : -1;
+      const now = Date.now();
+      const sk = streak.current;
+      sk.n = sk.dir === dir && now - sk.at < 1200 ? sk.n + 1 : 0;
+      sk.at = now;
+      sk.dir = dir;
+      const step = sk.n >= 8 ? 60000 : sk.n >= 3 ? 30000 : 10000;
+      return seekBy(dir * step);
+    }
     if (key === 'chDown') return go(index + 1);
     if (key === 'chUp') return go(index - 1);
     if (key === 'up' || key === 'info') return showOsd(5000);
@@ -198,6 +268,16 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
           </div>
         </div>
       )}
+      {upNext !== null && hasNext && (
+        <div className="absolute right-12 bottom-12 w-[380px] rounded-[14px] bg-surface p-5" style={{ border: '1px solid var(--c-white-13)', boxShadow: '0 18px 40px -12px var(--c-black-70)' }}>
+          <div className="text-[13px] font-semibold text-muted">{tr('Próximo episódio em {0} s', upNext)}</div>
+          <div className="mt-1 text-[19px] font-bold ellipsis">{series ? episodeTitle(queue[index + 1].name, series.name, queue[index + 1].episode || index + 2) : queue[index + 1].name}</div>
+          <div className="mt-3 h-1 rounded-sm bg-[var(--c-white-20)]">
+            <div className="h-1 rounded-sm bg-accent" style={{ width: `${(10 - upNext) * 10}%`, transition: 'width 1s linear' }} />
+          </div>
+          <KeyHints className="mt-3" items={[[[{ text: 'OK' }], tr('ver já')], [['arrow_back'], tr('ficar neste')]]} />
+        </div>
+      )}
       {osd && item && (
         <div className="absolute left-0 bottom-0 w-full px-12 pb-10 pt-24" style={{ background: 'linear-gradient(var(--c-bg-00), var(--c-bg-92))' }}>
           {series && <div className="text-[16px] font-semibold text-muted">{series.name}</div>}
@@ -212,11 +292,16 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
             </div>
             <span className="w-[72px] text-right text-[15px] text-muted">{time.duration ? clock(time.duration) : '--:--'}</span>
           </div>
+          {time.duration > 0 && (
+            <div className="mt-2 text-[14px] text-[var(--c-dim)] tabular">
+              {tr('Faltam {0}, termina às {1}', clock(time.duration - pos), endsAt(time.duration - pos))}
+            </div>
+          )}
           <KeyHints
             className="mt-3"
             items={[
               [[{ text: 'OK' }], tr('pausa')],
-              [['chevron_left', 'chevron_right'], tr('10 s')],
+              [['chevron_left', 'chevron_right'], tr('10 s, mais toques aceleram')],
               [['expand_more'], tr('opções')],
               ...(queue.length > 1 ? [[[{ text: 'CH±' }], hasNext ? tr('a seguir: {0}', queue[index + 1].name) : tr('episódio')] as [KeyCap[], string]] : []),
             ]}

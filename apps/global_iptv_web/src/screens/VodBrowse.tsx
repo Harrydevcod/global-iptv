@@ -116,7 +116,7 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
   const step = (d: number) => setIndex((i) => (i + d + items.length) % items.length);
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="relative mt-5 h-[360px] rounded-[20px] overflow-hidden flex-none" style={{ background: 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
+      <div ref={ref} className="relative mt-5 h-[300px] rounded-[20px] overflow-hidden flex-none" style={{ background: 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
         {image && <img key={image} src={image} alt="" className="absolute right-0 top-0 h-full" style={{ width: '70%', objectFit: 'cover', objectPosition: 'top center' }} />}
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep-95) 0%, var(--c-bg-deep-60) 45%, var(--c-bg-deep-00) 85%)' }} />
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 50%)' }} />

@@ -3,6 +3,13 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.20.0
+- Séries: cartão "Próximo episódio" nos últimos 30 s, com contagem (OK vê já, Voltar fica).
+- Avanço rápido acelera com toques seguidos (10 s, 30 s, 1 min); as teclas ⏩ ⏪ do comando também funcionam.
+- O leitor mostra quanto falta e a que horas termina.
+- Se um filme ou episódio falhar, a app tenta outra vez sozinha a partir de onde estava.
+- Episódios com nomes limpos, marca "Visto" e botão para continuar ou ver o seguinte.
+
 ## 0.19.0
 - Cores mais claras: fundos e cartões em azul-ardósia em vez de quase preto, com o mesmo azul e laranja da marca.
 
