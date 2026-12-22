@@ -25,6 +25,7 @@ import { buildGroups, CategorySidebar, countBy, SideNavItem, type GroupMode } fr
 import { VodTab } from './VodBrowse';
 import { CatalogTopBar, ErrorCard } from '../ui/CatalogParts';
 import { tr } from '../i18n';
+import type { IconName } from '../ui/icons';
 
 // "Catálogo Xtream" > TV em direto (xtream_screen.dart + tv/channel_preview.dart):
 // barra lateral, lista de canais e pré-visualização à direita.
@@ -243,12 +244,10 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
             </div>
           </div>
         )}
-        <div className="absolute left-0 bottom-0 w-full px-4 pb-3 pt-10" style={{ background: 'linear-gradient(rgba(0,0,0,0), var(--c-black-75))' }}>
-          <div className="flex items-center">
-            <Button focusKey="preview-full" icon="fullscreen" label={tr('Ecrã inteiro')} onPress={onFull} />
-            <div className="w-3" />
-            <Button variant="outlined" icon="close" label={tr('Fechar')} onPress={onClose} />
-          </div>
+        <div className="absolute right-3 bottom-3 flex items-center">
+          <VideoButton focusKey="preview-full" icon="fullscreen" label={tr('Ecrã inteiro')} onPress={onFull} />
+          <div className="w-2" />
+          <VideoButton icon="close" label={tr('Fechar')} onPress={onClose} />
         </div>
       </div>
       <div className="mt-4 flex items-center">
@@ -262,6 +261,23 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
         </div>
       )}
       <div className="mt-3 text-[13px] text-muted">{tr('OK de novo no mesmo canal também abre em ecrã inteiro.')}</div>
+    </div>
+  );
+}
+
+/** Botão discreto por cima do vídeo: só o ícone; o nome aparece com o foco. */
+function VideoButton({ icon, label, onPress, focusKey }: { icon: IconName; label: string; onPress(): void; focusKey?: string }) {
+  const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
+  return (
+    <div
+      ref={ref}
+      onClick={onPress}
+      title={label}
+      className="h-9 rounded-full flex items-center px-[9px]"
+      style={{ background: focused ? 'var(--c-white)' : 'var(--c-black-50)', color: focused ? 'var(--c-on-primary)' : 'var(--c-ink)' }}
+    >
+      <Icon name={icon} size={18} />
+      {focused && <span className="ml-[6px] mr-1 text-[13px] font-semibold whitespace-nowrap">{label}</span>}
     </div>
   );
 }

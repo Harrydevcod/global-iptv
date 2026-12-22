@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.22.1
+- Pré-visualização: botões discretos integrados na imagem (só o ícone; o nome aparece ao escolher).
+
 ## 0.22.0
 - Corrigido: a pré-visualização dos canais tinha só som, sem imagem, em algumas TVs Samsung.
 - Botões "Ecrã inteiro" e "Fechar" agora ficam dentro da imagem da pré-visualização, que ficou maior.
