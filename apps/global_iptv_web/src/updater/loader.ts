@@ -146,6 +146,25 @@ async function fetchOk(url: string): Promise<Response> {
   return r;
 }
 
+// Descarregar, verificar (sha512 em JS) e gravar ~1,5 MB prende a TV de 2020
+// 1–2 s: só com o comando parado há 15 s (registo da TV, 0.28.x).
+let lastKey = 0;
+document.addEventListener('keydown', () => (lastKey = Date.now()), true);
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+async function whenIdle(): Promise<void> {
+  while (Date.now() - lastKey < 15_000) await sleep(5_000);
+  await sleep(0);
+}
+type Tracer = (step: string, ms: number) => void;
+function timedStep<T>(step: string, fn: () => T): T {
+  const t0 = performance.now();
+  try {
+    return fn();
+  } finally {
+    (window as unknown as { __giptvTrace?: Tracer }).__giptvTrace?.(step, Math.round(performance.now() - t0));
+  }
+}
+
 let busy: Promise<UpdateStatus> | null = null;
 function check(): Promise<UpdateStatus> {
   if (!enabled) return Promise.resolve<UpdateStatus>('disabled');
@@ -169,16 +188,19 @@ async function doCheck(): Promise<UpdateStatus> {
       return api.status;
     }
     setStatus('downloading');
+    await whenIdle();
     const base = __UPDATE_URL__.slice(0, __UPDATE_URL__.lastIndexOf('/') + 1);
     const bytes = new Uint8Array(await (await fetchOk(`${base}${m.file}`)).arrayBuffer());
     if (bytes.length !== m.size) throw new Error('tamanho errado');
-    const okSig = ed.verify(b64ToBytes(m.sig), signedMessage(m.build, m.version, bytes), b64ToBytes(__UPDATE_KEY__));
+    await whenIdle();
+    const okSig = timedStep('update.verify', () => ed.verify(b64ToBytes(m.sig), signedMessage(m.build, m.version, bytes), b64ToBytes(__UPDATE_KEY__)));
     if (!okSig) throw new Error('assinatura inválida');
-    const code = new TextDecoder().decode(bytes);
+    await whenIdle();
+    const code = timedStep('update.decode', () => new TextDecoder().decode(bytes));
     // Apaga a anterior primeiro: o espaço do localStorage é limitado.
     del(CODE);
     del(META);
-    if (!set(CODE, code)) throw new Error('sem espaço para guardar');
+    if (!timedStep('update.store', () => set(CODE, code))) throw new Error('sem espaço para guardar');
     set(META, JSON.stringify({ build: m.build, version: m.version, commit: m.commit }));
     api.pending = { build: m.build, version: m.version, commit: m.commit };
     setStatus('ready');

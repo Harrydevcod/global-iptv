@@ -96,6 +96,8 @@ function install(): void {
   if (installed) return;
   installed = true;
   setTraceSink((step, ms, extra) => push('step', { step, ms, ...extra }));
+  // Passos do carregador (loader.js, fora do app.js).
+  (window as unknown as { __giptvTrace?: (s: string, ms: number) => void }).__giptvTrace = (step, ms) => push('step', { step, ms });
   // Tecla → próximo desenho do ecrã (o que o utilizador sente como atraso).
   document.addEventListener(
     'keydown',
