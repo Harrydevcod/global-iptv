@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.27.0
+- Início: "Vistos recentemente" mostra os logótipos dos canais em grande (o nome só aparece ao escolher) e "Continuar a ver" mostra as capas dos filmes e séries com a barra de progresso.
+
 ## 0.26.1
 - Corrigido: no ecrã inteiro a app voltou a usar o leitor da Samsung (o HTML5 deixava o comando lento e escondia as faixas de áudio e legendas).
 - Opções do canal (seta direita): nova secção Qualidade de vídeo para escolher a versão SD/HD/FHD/4K do canal.

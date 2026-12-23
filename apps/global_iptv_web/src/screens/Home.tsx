@@ -8,7 +8,8 @@ import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { ChannelLogo } from '../ui/ChannelLogo';
-import { PosterCard } from '../ui/Poster';
+import { PosterCard, POSTER_W } from '../ui/Poster';
+import { episodeTitle } from '../core/episodeTitle';
 import { loadVod, peekVod } from '../core/vodCache';
 import { filterAllowed } from '../app/state';
 import type { VodItem } from '../core/xtream';
@@ -111,6 +112,33 @@ export function HomeTile({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Canal visto: o logótipo é o que se reconhece; o nome só aparece com o foco. */
+function LogoTile({ name, logo, last, favorite, onPress }: { name: string; logo?: string; last: boolean; favorite: boolean; onPress(): void }) {
+  const { ref, focused } = useTv<HTMLDivElement>({ onEnterPress: onPress });
+  return (
+    <div className="p-[6px] flex-none" style={{ width: 152 }}>
+      <div
+        ref={ref}
+        onClick={onPress}
+        className="relative flex items-center justify-center rounded-[14px]"
+        style={{
+          height: 104,
+          transform: focused ? 'scale(1.08)' : undefined,
+          transition: 'transform 120ms',
+          background: focused ? 'var(--c-surface-focus)' : 'var(--c-surface)',
+          border: focused ? '3px solid var(--c-white)' : '1px solid var(--c-white-13)',
+          boxShadow: focused ? '0 12px 28px -8px var(--c-accent-70)' : undefined,
+        }}
+      >
+        <ChannelLogo url={logo} name={name} size={76} />
+        {favorite && <Icon name="star" size={16} className="absolute" style={{ right: 8, top: 8, color: 'var(--c-accent-soft)' }} />}
+        {last && <span className="absolute rounded px-[6px] text-[10px] font-bold" style={{ left: 8, top: 8, background: 'var(--c-accent)', color: 'var(--c-bg)' }}>{tr('Último')}</span>}
+      </div>
+      <div className="mt-2 h-4 text-[12px] text-center ellipsis" style={{ color: focused ? 'var(--c-ink)' : 'transparent' }}>{name}</div>
     </div>
   );
 }
@@ -287,17 +315,8 @@ export function Home() {
               count={recents.length}
               action={<Button variant="text" icon="edit" label={tr('Gerir')} onPress={() => app.push({ name: 'settings' })} />}
             >
-              {recents.slice(0, 12).map((r, i) => (
-                <HomeTile
-                  key={r.id}
-                  width={196}
-                  title={r.name}
-                  subtitle={i === 0 ? tr('Último canal') : undefined}
-                  icon="tv"
-                  logoUrl={r.logo}
-                  badge={app.library?.isFavorite(r.id) ? 'star' : undefined}
-                  onPress={() => playRecent(i)}
-                />
+              {recents.slice(0, 14).map((r, i) => (
+                <LogoTile key={r.id} name={r.name} logo={r.logo} last={i === 0} favorite={!!app.library?.isFavorite(r.id)} onPress={() => playRecent(i)} />
               ))}
             </HomeRow>
           )}
@@ -311,19 +330,18 @@ export function Home() {
           {watching.length > 0 && (
             <HomeRow title={tr('Continuar a ver')} count={watching.length}>
               {watching.map((e) => (
-                <HomeTile
-                  key={(e.series ? 'ep' : e.item.kind) + e.item.id}
-                  width={196}
-                  title={e.series ? e.series.name : e.item.name}
-                  subtitle={e.series ? e.item.name : tr('Faltam {0} min', Math.max(1, Math.round((e.duration - e.position) / 60000)))}
-                  icon={e.series ? 'video_library' : 'movie'}
-                  progress={e.position / e.duration}
-                  onPress={() =>
-                    e.series
-                      ? app.push({ name: 'episodes', series: e.series })
-                      : app.push({ name: 'vod', queue: [e.item], index: 0 })
-                  }
-                />
+                <div key={(e.series ? 'ep' : e.item.kind) + e.item.id} className="flex-none p-[6px]">
+                  <PosterCard
+                    item={e.series ?? e.item}
+                    progress={e.position / e.duration}
+                    onPress={() => (e.series ? app.push({ name: 'episodes', series: e.series }) : app.push({ name: 'vod', queue: [e.item], index: 0 }))}
+                  />
+                  <div className="mt-2 text-[12px] text-muted ellipsis text-center" style={{ width: POSTER_W }}>
+                    {e.series
+                      ? episodeTitle(e.item.name, e.series.name, e.item.episode || 1)
+                      : tr('Faltam {0} min', Math.max(1, Math.round((e.duration - e.position) / 60000)))}
+                  </div>
+                </div>
               ))}
             </HomeRow>
           )}

@@ -359,4 +359,5 @@ export const enWeb: Record<string, string> = {
   'Resumo com IA até {0} · sem surpresas do que vem a seguir': 'AI recap up to {0} · no spoilers of what comes next',
   'Destaque a tocar sozinho': 'Featured title autoplay',
   'Em Filmes, o filme em destaque começa a passar sem som depois de 3 s.': 'In Movies, the featured movie starts playing muted after 3 s.',
+  'Último': 'Last',
 };
