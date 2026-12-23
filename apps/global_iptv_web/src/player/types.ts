@@ -90,4 +90,6 @@ export interface Player {
   fixAudio?(): void;
   stop(): void;
   destroy(): void;
+  /** Sem som (só HTML5; o AVPlay não tem). */
+  setMuted?(muted: boolean): void;
 }

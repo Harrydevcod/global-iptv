@@ -79,6 +79,8 @@ export interface Settings {
   vodLayout: 'grid' | 'list';
   /** Modo noite: cores quentes e menos brilho (auto = das 19h às 7h). */
   night: NightMode;
+  /** Destaque de Filmes toca sozinho (sem som) depois de uns segundos. */
+  heroPreview: boolean;
 }
 
 export type NightMode = 'auto' | 'on' | 'off';
@@ -97,9 +99,10 @@ export function loadSettings(): Settings {
       latency: v.latency === 'low' ? 'low' : 'normal',
       vodLayout: v.vodLayout === 'list' ? 'list' : 'grid',
       night: v.night === 'on' || v.night === 'off' ? v.night : 'auto',
+      heroPreview: v.heroPreview !== false,
     };
   } catch {
-    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid', night: 'auto' };
+    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid', night: 'auto', heroPreview: true };
   }
 }
 

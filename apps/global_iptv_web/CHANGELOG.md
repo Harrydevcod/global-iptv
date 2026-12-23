@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.26.0
+- Séries > Resumo até aqui: a IA conta o que aconteceu até ao último episódio que viu, sem revelar o que vem a seguir. Usa a chave Gemini ou Groq de Definições > Legendas online.
+- Filmes: o filme em destaque começa a passar sem som depois de 3 s parado nele (30 s no máximo). Desliga-se em Definições > Aparência.
+
 ## 0.25.1
 - Pré-visualização dos canais com imagem: no motor Automático usa o leitor HTML5 na caixa pequena (o da Samsung só dava som) e o leitor da Samsung no ecrã inteiro.
 

@@ -311,6 +311,10 @@ export class Html5Player implements Player {
     this.teardown();
   }
 
+  setMuted(muted: boolean): void {
+    this.video.muted = muted;
+  }
+
   destroy(): void {
     this.teardown();
     this.video.remove();

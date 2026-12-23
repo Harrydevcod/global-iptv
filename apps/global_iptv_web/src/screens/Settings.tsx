@@ -733,6 +733,18 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
+              <Row icon="movie" title={tr('Destaque a tocar sozinho')} subtitle={tr('Em Filmes, o filme em destaque começa a passar sem som depois de 3 s.')}>
+                <Segmented<string>
+                  className="w-[220px]"
+                  focusPrefix="heroprev"
+                  value={s.heroPreview ? 'on' : 'off'}
+                  onChange={(v) => app.setSettings({ ...s, heroPreview: v === 'on' })}
+                  options={[
+                    { value: 'on', label: tr('Ligado') },
+                    { value: 'off', label: tr('Desligado') },
+                  ]}
+                />
+              </Row>
               <VodCountryPrefs />
             </Section>
             <Section icon="translate" title={tr('Idioma')}>

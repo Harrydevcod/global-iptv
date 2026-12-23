@@ -21,6 +21,9 @@ import { PinDialog } from '../ui/PinDialog';
 import { Spinner } from '../ui/Spinner';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import { tr } from '../i18n';
+import { video } from '../player';
+import { wrapUrl } from '../platform/platform';
+import { designRect } from '../ui/scale';
 
 // Filmes e Séries ao estilo das plataformas de streaming (lib/tv/movie_browse.dart):
 // destaque grande que roda, filas (Continuar a ver, Novidades, Mais bem
@@ -69,6 +72,57 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
   const lastKey = useRef(0);
   const { ref, focusKey, hasFocusedChild } = useTv<HTMLDivElement>({ focusKey: 'hero', trackChildren: true, saveLastFocusedChild: true, focusable: true, scroll: false });
   const item = items[index];
+  const art = useRef<HTMLDivElement>(null);
+  // Destaque a tocar sozinho (como a Netflix): filmes, sem som, depois de 3 s
+  // parado no mesmo título; 30 s no máximo e volta à imagem.
+  const [live, setLive] = useState(false);
+  const previewing = useRef(false);
+  useEffect(() => {
+    const it = items[index];
+    if (!it || !hasFocusedChild || kind !== 'movie' || !app.settings.heroPreview || !app.client || video.state.active) return;
+    let url: string;
+    try {
+      url = wrapUrl(it.url ?? app.client.vodUrl(it));
+    } catch {
+      return;
+    }
+    let started = false;
+    const begin = setTimeout(() => {
+      if (!art.current || video.state.active) return;
+      const r = designRect(art.current);
+      if (r.w < 50 || r.y > 700 || r.y + r.h < 0) return;
+      started = true;
+      previewing.current = true;
+      video.play(url, r, {
+        onFirstFrame: () => {
+          if (!video.setMuted(true)) return stopPreview();
+          // Salta a abertura: ~20% do filme (máx. 8 min), como uma montra.
+          const d = video.time().duration;
+          if (d > 180000) video.seek(Math.min(8 * 60000, d * 0.2));
+          setLive(true);
+        },
+        onBuffering: () => undefined,
+        onError: () => stopPreview(),
+        onEnded: () => stopPreview(),
+      });
+      video.setMuted(true);
+    }, 3000);
+    const end = setTimeout(() => stopPreview(), 33000);
+    function stopPreview() {
+      clearTimeout(end);
+      setLive(false);
+      if (previewing.current) {
+        previewing.current = false;
+        // Só pára o que é nosso (ao carregar em Ver, o filme já está noutro ecrã).
+        if (video.state.url === url) video.stop();
+      }
+    }
+    return () => {
+      clearTimeout(begin);
+      clearTimeout(end);
+      if (started) stopPreview();
+    };
+  }, [index, items, kind, app.settings.heroPreview, hasFocusedChild]);
 
   const fetchInfo = (i: number) => {
     const it = items[i % items.length];
@@ -91,6 +145,7 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
     };
     window.addEventListener('keydown', onKey);
     const t = setInterval(() => {
+      if (previewing.current) return;
       if (Date.now() - lastKey.current >= 20000) setIndex((i) => (i + 1) % items.length);
     }, 9000);
     return () => {
@@ -117,8 +172,12 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
   const step = (d: number) => setIndex((i) => (i + d + items.length) % items.length);
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="relative mt-5 h-[300px] rounded-[20px] overflow-hidden flex-none" style={{ background: 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
-        {image && <img key={image} src={image} alt="" className="absolute right-0 top-0 h-full" style={{ width: '70%', objectFit: 'cover', objectPosition: 'top center' }} />}
+      <div ref={ref} className="relative mt-5 h-[300px] rounded-[20px] overflow-hidden flex-none" style={{ background: live ? 'transparent' : 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
+        {/* Área da imagem; com o destaque a tocar fica transparente (o vídeo está por baixo). */}
+        {live && <div className="absolute left-0 top-0 h-full bg-[var(--c-bg-deep)]" style={{ width: '30%' }} />}
+        <div ref={art} className="absolute right-0 top-0 h-full" style={{ width: '70%' }}>
+          {image && !live && <img key={image} src={image} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
+        </div>
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep-95) 0%, var(--c-bg-deep-60) 45%, var(--c-bg-deep-00) 85%)' }} />
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 50%)' }} />
         <div className="absolute left-0 bottom-0 max-w-[620px]" style={{ padding: '28px 36px 32px 36px' }}>

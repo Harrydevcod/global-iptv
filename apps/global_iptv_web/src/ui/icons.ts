@@ -61,6 +61,7 @@ import i46 from '@material-design-icons/svg/filled/pause.svg?raw';
 import i47 from '@material-design-icons/svg/filled/fast_forward.svg?raw';
 import i48 from '@material-design-icons/svg/filled/fast_rewind.svg?raw';
 import i49 from '@material-design-icons/svg/filled/skip_next.svg?raw';
+import i62 from '@material-design-icons/svg/filled/auto_awesome.svg?raw';
 
 export const icons = {
   home: i0,
@@ -125,6 +126,7 @@ export const icons = {
   shield: i59,
   bug_report: i60,
   palette: i61,
+  auto_awesome: i62,
 };
 
 export type IconName = keyof typeof icons;

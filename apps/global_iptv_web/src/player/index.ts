@@ -101,6 +101,10 @@ class VideoController {
     this.events = events;
     this.failed = false;
     this.shown = false;
+    if (this.muted) {
+      this.muted = false;
+      p.setMuted?.(false);
+    }
     p.open(url, {
       onFirstFrame: () => {
         this.shown = true;
@@ -209,13 +213,23 @@ class VideoController {
    * reabre o vídeo (filmes no mesmo sítio). No máximo 3 reaberturas em 2 min,
    * para não ficar em ciclo num canal que não tem mesmo som.
    */
+  private muted = false;
+
+  /** Sem som de propósito (destaque a tocar sozinho). false se o motor não deixa. */
+  setMuted(muted: boolean): boolean {
+    if (!this.player?.setMuted) return false;
+    this.muted = muted;
+    this.player.setMuted(muted);
+    return true;
+  }
+
   private watchAudio(): void {
     clearInterval(this.audioTimer);
     let lost = 0;
     let fixed = false;
     this.audioTimer = setInterval(() => {
       const p = this.player;
-      if (!p?.audioState || !this.state.active) return;
+      if (!p?.audioState || !this.state.active || this.muted) return;
       const s = p.audioState();
       if (s !== 'lost') {
         if (s === 'ok') {

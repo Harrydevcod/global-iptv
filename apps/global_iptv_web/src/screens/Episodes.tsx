@@ -11,7 +11,9 @@ import { Spinner } from '../ui/Spinner';
 import { Meta } from '../ui/Meta';
 import { Button } from '../ui/Button';
 import { episodeTitle } from '../core/episodeTitle';
-import { tr } from '../i18n';
+import { lang, tr } from '../i18n';
+import { useBack } from '../app/back';
+import { cachedRecap, fetchRecap, hasAiKey, type RecapRequest } from '../core/recap';
 
 // Temporadas e episódios de uma série (episodesView em xtream_screen.dart).
 
@@ -125,6 +127,39 @@ export function Episodes({ series }: { series: VodItem }) {
     return { ep: ordered[0], label: tr('Ver {0}', label(ordered[0])), hint: tr('Desde o início') };
   })();
 
+  // Resumo com IA até ao último episódio visto (sem contar o que vem depois).
+  const [recap, setRecap] = useState<{ text: string; busy: boolean } | null>(null);
+  const recapReq: RecapRequest | null = (() => {
+    if (!last || !groups) return null;
+    const i = ordered.findIndex((e) => e.id === last.item.id);
+    if (i < 0) return null;
+    const s = seasons.find((x) => groups.get(x)!.includes(ordered[i])) ?? '';
+    const n = ordered[i].episode || (groups.get(s) ?? []).indexOf(ordered[i]) + 1;
+    return { series, watched: ordered.slice(0, i + 1), upTo: tr('T{0} E{1}', s, n), language: lang() === 'en' ? 'English' : 'português de Portugal' };
+  })();
+  async function openRecap() {
+    if (!recapReq) return;
+    if (!hasAiKey() && !cachedRecap(recapReq)) {
+      setRecap({ text: tr('Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas online.'), busy: false });
+      return;
+    }
+    setRecap({ text: '', busy: true });
+    try {
+      setRecap({ text: await fetchRecap(recapReq), busy: false });
+    } catch (e) {
+      setRecap({ text: tr('Não foi possível fazer o resumo ({0}).', e instanceof Error ? e.message : '?'), busy: false });
+    }
+  }
+  useEffect(() => {
+    if (recap) setTimeout(() => setFocus('recap-close'), 0);
+  }, [!!recap]);
+  useBack(() => {
+    if (!recap) return false;
+    setRecap(null);
+    setFocus('ep-resume');
+    return true;
+  }, !!recap);
+
   const playEp = (ep: VodItem) => app.push({ name: 'vod', queue: ordered, index: Math.max(0, ordered.findIndex((e) => e.id === ep.id)), series });
 
   return (
@@ -148,11 +183,33 @@ export function Episodes({ series }: { series: VodItem }) {
                 <div className="mt-4">
                   <Button focusKey="ep-resume" full icon="play_arrow" label={resume.label} onPress={() => playEp(resume.ep)} />
                   <div className="mt-2 text-[13px] text-muted ellipsis">{resume.hint}</div>
+                  {recapReq && (
+                    <div className="mt-3">
+                      <Button focusKey="ep-recap" full variant="outlined" icon="auto_awesome" label={tr('Resumo até aqui')} onPress={() => void openRecap()} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
             <div className="w-8" />
-            <div className="flex-1 min-w-0 flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col relative">
+              {recap && recapReq && (
+                <div className="absolute left-0 top-0 w-full h-full rounded-[14px] bg-surface p-6 flex flex-col" style={{ zIndex: 5, border: '1px solid var(--c-white-13)' }}>
+                  <div className="flex items-center text-[13px] font-semibold text-muted">
+                    <Icon name="auto_awesome" size={18} />
+                    <span className="ml-2">{tr('Resumo com IA até {0} · sem surpresas do que vem a seguir', recapReq.upTo)}</span>
+                  </div>
+                  <div className="mt-2 text-[22px] font-bold">{series.name}</div>
+                  <div className="mt-4 flex-1 min-h-0 overflow-y-auto text-[17px] leading-relaxed" style={{ whiteSpace: 'pre-line' }}>
+                    {recap.busy ? <Spinner /> : recap.text}
+                  </div>
+                  <div className="mt-4 flex">
+                    <Button focusKey="recap-close" icon="play_arrow" label={resume?.label ?? tr('Fechar')} onPress={() => (resume ? playEp(resume.ep) : setRecap(null))} />
+                    <div className="w-3" />
+                    <Button variant="outlined" label={tr('Fechar')} onPress={() => { setRecap(null); setFocus('ep-resume'); }} />
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap">
                 {seasons.map((s) => (
                   <SeasonChip key={s} label={Number(s) === 0 ? tr('Especiais') : tr('Temporada {0}', s)} selected={s === current} onPress={() => setSeason(s)} />

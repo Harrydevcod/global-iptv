@@ -353,4 +353,10 @@ export const enWeb: Record<string, string> = {
   'Ainda está a ver?': 'Are you still watching?',
   'continuar': 'continue',
   'sair': 'exit',
+  'Resumo até aqui': 'Recap so far',
+  'Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas online.': 'The recap needs an AI key (Gemini or Groq, free). Add it in Settings > Online subtitles.',
+  'Não foi possível fazer o resumo ({0}).': 'Could not create the recap ({0}).',
+  'Resumo com IA até {0} · sem surpresas do que vem a seguir': 'AI recap up to {0} · no spoilers of what comes next',
+  'Destaque a tocar sozinho': 'Featured title autoplay',
+  'Em Filmes, o filme em destaque começa a passar sem som depois de 3 s.': 'In Movies, the featured movie starts playing muted after 3 s.',
 };
