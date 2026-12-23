@@ -5,6 +5,10 @@ name: App Samsung Tizen
 
 on:
   push:
+    branches: ['**']
+    # Aprovar uma versão para os clientes (canal estável): tag tv-estavel-<versão>
+    # no commit aprovado. Os filtros de pastas não se aplicam a tags.
+    tags: ['tv-estavel-*']
     paths:
       - 'apps/global_iptv_web/**'
       - '.github/workflows/tv-samsung.yml'
@@ -57,8 +61,11 @@ jobs:
       # ramo da app da TV (variável TV_UPDATE_BRANCH, por defeito o de desenvolvimento)
       # e com o segredo TV_UPDATE_KEY (chave privada Ed25519; a pública está em
       # platform/update-key.pub). Ver docs/tv-samsung.md.
+      # Canais: beta = tizen/ (cada push do ramo da app); estável = tizen/stable/
+      # (só tags tv-estavel-*, versões aprovadas pelo operador). Cada publicação
+      # mantém o outro canal intacto no ramo tv-updates.
       - name: Publicar atualização para as TVs
-        if: github.event_name != 'pull_request' && github.ref_name == (vars.TV_UPDATE_BRANCH || 'claude/project-thread-9b0nwv')
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/tv-estavel-') || github.ref_name == (vars.TV_UPDATE_BRANCH || 'claude/project-thread-9b0nwv'))
         env:
           TV_UPDATE_KEY: ${{ secrets.TV_UPDATE_KEY }}
           GH_TOKEN: ${{ github.token }}
@@ -67,11 +74,16 @@ jobs:
             echo "::notice::Sem TV_UPDATE_KEY ou platform/update-key.pub: atualização não publicada."
             exit 0
           fi
+          if [[ "$GITHUB_REF" == refs/tags/tv-estavel-* ]]; then export TV_CHANNEL=stable; dir=tizen/stable; else export TV_CHANNEL=beta; dir=tizen; fi
           out="$RUNNER_TEMP/tv-updates"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b tv-updates "$repo" "$out"; then
+            mkdir -p "$out" && git -C "$out" init -q -b tv-updates
+          fi
+          rm -f "$out/$dir"/app-*.js "$out/$dir/manifest.json"
           node scripts/publish-update.mjs "$out"
           cd "$out"
-          git init -q -b tv-updates
-          git add .
+          git add -A .
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -qm "App Samsung: $(node -p "require('./tizen/manifest.json').build") (${GITHUB_SHA::7})"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tv-updates
+            commit -qm "App Samsung ($TV_CHANNEL): $(node -p "require('./$dir/manifest.json').version") n.º $(node -p "require('./$dir/manifest.json').build") (${GITHUB_SHA::7})"
+          git push -q "$repo" HEAD:tv-updates

@@ -23,6 +23,8 @@ await esbuild({
   legalComments: 'none',
   define: {
     __UPDATE_URL__: JSON.stringify(url),
+    // Canal de quem instala: estável (clientes) por defeito; TV_CHANNEL=beta para a TV de testes.
+    __UPDATE_CHANNEL__: JSON.stringify(process.env.TV_CHANNEL === 'beta' ? 'beta' : 'stable'),
     __UPDATE_KEY__: JSON.stringify(key),
     __BUILD__: String(build),
     __APP_VERSION__: JSON.stringify(version),

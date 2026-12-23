@@ -8,7 +8,9 @@ import { join, resolve } from 'node:path';
 import { build, commit } from './build-info.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const out = join(resolve(process.argv[2] ?? join(root, 'build/update')), 'tizen');
+// Canal: beta (tizen/) ou estável (tizen/stable/), por TV_CHANNEL.
+const stable = process.env.TV_CHANNEL === 'stable';
+const out = join(resolve(process.argv[2] ?? join(root, 'build/update')), 'tizen', stable ? 'stable' : '');
 const seed = Buffer.from(process.env.TV_UPDATE_KEY ?? '', 'base64');
 if (seed.length !== 32) throw new Error('TV_UPDATE_KEY em falta ou inválida');
 if (!build) throw new Error('Sem número de versão (GIPTV_BUILD ou git)');

@@ -63,6 +63,15 @@ Depois de instalada uma vez pelo PC, a app atualiza-se sozinha:
 
 Continua a ser preciso instalar pelo PC quando muda o próprio pacote: `config.xml` (permissões, nome, ícone), o carregador (`src/updater/loader.ts`), imagens ou letras novas, ou quando Definições diz "Há uma versão que tem de ser instalada pelo PC".
 
+## 5c. Versões beta e estável (TVs de clientes)
+
+- **Beta** (`tv-updates/tizen/manifest.json`): cada push do ramo da app. Para a TV de testes.
+- **Estável** (`tv-updates/tizen/stable/manifest.json`): só versões aprovadas. É o canal por defeito dos pacotes instalados (clientes).
+- Aprovar uma versão para os clientes: criar a tag `tv-estavel-<versão>` no commit aprovado (ex. `git tag tv-estavel-0.29.0 <commit> && git push origin tv-estavel-0.29.0`). O CI assina e publica só no canal estável.
+- Na TV: Definições > Sobre > Canal de atualizações (Estável / Beta). Pacote para a TV de testes já em beta: `TV_CHANNEL=beta npm run package`.
+- O canal e a espera pelo comando parado vivem no carregador (loader.js): TVs instaladas antes da 0.29.0 só os ganham com nova instalação pelo PC; até lá continuam a receber o beta.
+- As contas e palavras-passe ficam cifradas na TV (AES-GCM, chave do DUID + sal local) desde a 0.29.0.
+
 ## 6. O que testar e enviar
 
 Na app: entrar com a conta Xtream, abrir uma categoria e um canal, trocar de canal com **CH+/CH−** (ou cima/baixo).

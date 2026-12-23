@@ -1,7 +1,8 @@
 import type { XtreamAccount, LiveFormat } from './xtream';
 import type { QualityMode } from './quality';
+import { readSealed, writeSealed } from './secretStore';
 
-// As TVs não têm cofre de credenciais: o localStorage da app é isolado por app.
+// As TVs não têm cofre de credenciais: contas guardadas cifradas (core/secretStore.ts).
 const KEY = 'giptv.account';
 const SETTINGS = 'giptv.settings';
 
@@ -9,7 +10,7 @@ export const defaultServer: string = (import.meta.env.VITE_DEFAULT_SERVER as str
 
 export function loadAccount(): XtreamAccount | null {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    const v = readSealed<XtreamAccount>(KEY);
     if (v && typeof v.server === 'string' && typeof v.username === 'string' && typeof v.password === 'string') return v;
   } catch {
     // estragado
@@ -19,7 +20,7 @@ export function loadAccount(): XtreamAccount | null {
 
 export function saveAccount(a: XtreamAccount | null): void {
   if (a) {
-    localStorage.setItem(KEY, JSON.stringify(a));
+    writeSealed(KEY, a);
     rememberAccount(a);
   } else localStorage.removeItem(KEY);
 }
@@ -39,7 +40,7 @@ const valid = (v: unknown): v is XtreamAccount =>
 export function loadAccounts(): XtreamAccount[] {
   let list: XtreamAccount[] = [];
   try {
-    const v = JSON.parse(localStorage.getItem(ACCOUNTS) ?? '[]');
+    const v = readSealed<unknown>(ACCOUNTS) ?? [];
     if (Array.isArray(v)) list = v.filter(valid);
   } catch {
     list = [];
@@ -50,7 +51,7 @@ export function loadAccounts(): XtreamAccount[] {
 }
 
 function saveAccounts(list: XtreamAccount[]): void {
-  localStorage.setItem(ACCOUNTS, JSON.stringify(list));
+  writeSealed(ACCOUNTS, list);
 }
 
 /** Junta ou atualiza a conta na lista (fica em primeiro). */

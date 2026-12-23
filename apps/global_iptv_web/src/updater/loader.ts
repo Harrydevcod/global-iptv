@@ -13,6 +13,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import { SHELL_VERSION, b64ToBytes, parseManifest, signedMessage, wanted, type UpdateManifest } from './shared';
 
 declare const __UPDATE_URL__: string;
+declare const __UPDATE_CHANNEL__: string;
 declare const __UPDATE_KEY__: string;
 declare const __BUILD__: number;
 declare const __APP_VERSION__: string;
@@ -25,6 +26,7 @@ const CODE = 'giptv.update.code';
 const BAD = 'giptv.update.bad';
 const TRYING = 'giptv.update.trying';
 
+export type UpdateChannel = 'stable' | 'beta';
 export type UpdateStatus = 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error' | 'disabled' | 'reinstall';
 
 export interface RunningInfo {
@@ -43,6 +45,9 @@ export interface GiptvUpdate {
   check(): Promise<UpdateStatus>;
   /** Abre já a versão nova (recarrega a página). */
   restart(): void;
+  /** Canal de atualizações: 'stable' (só versões aprovadas) ou 'beta' (todas). */
+  channel?: UpdateChannel;
+  setChannel?(c: UpdateChannel): void;
   /** O app chama isto quando o 1.º ecrã aparece. */
   booted(): void;
   onChange(fn: () => void): () => void;
@@ -88,6 +93,15 @@ function readMeta(): Meta | null {
 }
 
 const enabled = !!__UPDATE_URL__ && !!__UPDATE_KEY__;
+// Canais: beta = tizen/manifest.json (cada publicação); estável = tizen/stable/
+// (só versões aprovadas pelo operador). Por defeito o do pacote; muda-se em
+// Definições > Sobre.
+const CHANNEL = 'giptv.update.channel';
+let channel: UpdateChannel = get(CHANNEL) === 'beta' || get(CHANNEL) === 'stable' ? (get(CHANNEL) as UpdateChannel) : __UPDATE_CHANNEL__ === 'beta' ? 'beta' : 'stable';
+function manifestUrl(): string {
+  const dir = __UPDATE_URL__.slice(0, __UPDATE_URL__.lastIndexOf('/') + 1);
+  return channel === 'beta' ? __UPDATE_URL__ : `${dir}stable/manifest.json`;
+}
 // TRYING = "número:tentativas" das aberturas com a versão descarregada que ainda
 // não chegaram ao 1.º ecrã. Duas seguidas (não só uma, porque a TV pode ter
 // sido desligada a meio) = versão má: volta ao app.js do pacote.
@@ -115,6 +129,14 @@ const api: GiptvUpdate = {
   pending: null,
   check,
   restart: () => location.reload(),
+  channel,
+  setChannel(c) {
+    channel = c;
+    api.channel = c;
+    set(CHANNEL, c);
+    api.pending = null;
+    void check();
+  },
   booted: () => del(TRYING),
   onChange(fn) {
     listeners.add(fn);
@@ -175,8 +197,9 @@ function check(): Promise<UpdateStatus> {
 async function doCheck(): Promise<UpdateStatus> {
   setStatus('checking');
   try {
-    const sep = __UPDATE_URL__.includes('?') ? '&' : '?';
-    const m: UpdateManifest | null = parseManifest(await (await fetchOk(`${__UPDATE_URL__}${sep}t=${Date.now()}`)).json());
+    const url = manifestUrl();
+    const sep = url.includes('?') ? '&' : '?';
+    const m: UpdateManifest | null = parseManifest(await (await fetchOk(`${url}${sep}t=${Date.now()}`)).json());
     if (!m) throw new Error('manifesto inválido');
     const have = api.pending?.build ?? readMeta()?.build ?? 0;
     if (m.build > running.build && m.shell > SHELL_VERSION) {
@@ -189,7 +212,7 @@ async function doCheck(): Promise<UpdateStatus> {
     }
     setStatus('downloading');
     await whenIdle();
-    const base = __UPDATE_URL__.slice(0, __UPDATE_URL__.lastIndexOf('/') + 1);
+    const base = url.slice(0, url.lastIndexOf('/') + 1);
     const bytes = new Uint8Array(await (await fetchOk(`${base}${m.file}`)).arrayBuffer());
     if (bytes.length !== m.size) throw new Error('tamanho errado');
     await whenIdle();

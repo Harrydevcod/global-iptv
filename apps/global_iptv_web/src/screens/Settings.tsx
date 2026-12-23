@@ -458,7 +458,30 @@ function ErrorLogRow() {
 function UpdateRow() {
   const up = useUpdater()!;
   const busy = up.status === 'checking' || up.status === 'downloading';
+  const [channel, setChannel] = useState(up.channel);
   return (
+    <>
+    {up.setChannel && channel && (
+      <Row
+        icon="system_update"
+        title={tr('Canal de atualizações')}
+        subtitle={tr('Estável recebe só as versões aprovadas pelo operador. Beta recebe todas, para testes.')}
+      >
+        <Segmented<string>
+          className="w-[260px]"
+          value={channel}
+          onChange={(v) => {
+            const c = v === 'beta' ? 'beta' : 'stable';
+            up.setChannel?.(c);
+            setChannel(c);
+          }}
+          options={[
+            { value: 'stable', label: tr('Estável') },
+            { value: 'beta', label: tr('Beta') },
+          ]}
+        />
+      </Row>
+    )}
     <Row icon="system_update" title={tr('Atualizações')} subtitle={withTime(updateText(up))}>
       {up.status === 'ready' ? (
         <Button focusKey="update-restart" label={tr('Abrir já a versão nova')} onPress={() => restartApp()} />
@@ -472,6 +495,7 @@ function UpdateRow() {
         />
       )}
     </Row>
+    </>
   );
 }
 

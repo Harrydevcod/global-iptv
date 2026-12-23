@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.29.0
+
+- Contas e palavras-passe guardadas cifradas na TV (as já guardadas são cifradas ao abrir a app).
+- Canal de atualizações em Definições > Sobre: Estável recebe só as versões aprovadas pelo operador, Beta recebe todas (chega com a próxima instalação pelo PC).
+
 ## 0.28.5
 
 - Teclas: quando a TV está ocupada, só se ignoram as repetidas; a primeira (OK, seta para as opções) passa sempre.

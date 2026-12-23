@@ -368,4 +368,8 @@ export const enWeb: Record<string, string> = {
   "A app vai fechar e abrir sozinha.": "The app will close and reopen by itself.",
   "Atualização concluída": "Update complete",
   "Esta TV não reabriu a app sozinha. Carregue em OK para fechar e volte a abri-la.": "This TV did not reopen the app by itself. Press OK to close it, then open it again.",
+  "Canal de atualizações": "Update channel",
+  "Estável recebe só as versões aprovadas pelo operador. Beta recebe todas, para testes.": "Stable only gets versions approved by the operator. Beta gets every version, for testing.",
+  "Estável": "Stable",
+  "Beta": "Beta",
 };
