@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.27.2
+- Comando mais rápido nos filmes e episódios: o leitor consulta a TV menos vezes (hora do vídeo 1x por segundo e só quando é preciso, sem vigia do som nos filmes, faixas e legendas lidas com menos frequência) e o avanço com as setas responde mais depressa.
+
 ## 0.27.1
 - Filmes com menos paragens: a vigia do som já não reabre o filme quando o ficheiro não indica a faixa de áudio (causava cortes a cada poucos segundos) e o leitor guarda mais reserva nos filmes e episódios.
 

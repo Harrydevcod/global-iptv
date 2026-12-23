@@ -94,7 +94,8 @@ export function PlayerOptions({ aspectKey, title, favorite, versions, onVersion,
 
   // As faixas podem aparecer só depois de o vídeo começar.
   useEffect(() => {
-    const t = setInterval(() => setTracks(video.tracks()), 1000);
+    // Faixas que aparecem depois de abrir; de 2 em 2 s chega (cada leitura pesa na TV).
+    const t = setInterval(() => setTracks(video.tracks()), 2000);
     const off = video.subscribe(setState);
     const f = setTimeout(() => setFocus(['opt-first', 'opt-subs'].find((k) => doesFocusableExist(k)) ?? 'opt-aspect'), 0);
     return () => {

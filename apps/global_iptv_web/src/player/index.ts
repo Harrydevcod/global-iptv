@@ -202,12 +202,12 @@ class VideoController {
     let tries = 0;
     this.autoTimer = setInterval(() => {
       const t = this.tracks();
-      if (++tries > 40) return clearInterval(this.autoTimer);
+      if (++tries > 20) return clearInterval(this.autoTimer);
       if (!t.text.length) return;
       clearInterval(this.autoTimer);
       const id = preferredTextTrack(t.text, s.langs);
       if (id >= 0 && id !== t.textId && !this.cues) this.player?.selectText(id);
-    }, 500);
+    }, 1000);
   }
 
   /**
@@ -232,7 +232,9 @@ class VideoController {
     let fixed = false;
     this.audioTimer = setInterval(() => {
       const p = this.player;
-      if (!p?.audioState || !this.state.active || this.muted) return;
+      // Filmes/episódios: não vigia (cada consulta ao AVPlay é síncrona e, na
+      // TV de 2020, atrasava o comando; perder o som é coisa do direto).
+      if (!p?.audioState || !this.state.active || this.muted || this.lastOpen?.options?.vod) return;
       const s = p.audioState();
       if (s !== 'lost') {
         if (s === 'ok') {

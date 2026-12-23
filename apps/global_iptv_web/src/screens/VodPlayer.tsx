@@ -58,8 +58,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const osdTimer = useRef<ReturnType<typeof setTimeout>>();
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const item = queue[index];
-  const st = useRef({ item, index });
-  st.current = { item, index };
+  const st = useRef({ item, index, needsTime: true });
 
   const showOsd = (ms = 4000) => {
     setOsd(true);
@@ -80,15 +79,17 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   }, [options]);
 
   useEffect(() => {
+    // Uma vez por segundo (cada leitura do AVPlay pesa na TV); só redesenha
+    // quando há algo no ecrã que precise da hora.
     const poll = setInterval(() => {
       const t = video.time();
-      setTime(t);
+      if (st.current.needsTime || t.duration - t.position < 31000) setTime(t);
       // Últimos 30 s de um episódio com outro a seguir: cartão "Próximo episódio".
       const { index: i } = st.current;
       if (series && i + 1 < queue.length && t.duration > 60000 && t.duration - t.position < 30000 && dismissed.current !== i) {
         setUpNext((u) => (u === null ? 10 : u));
       }
-    }, 500);
+    }, 1000);
     const keep = setInterval(save, 10000);
     return () => {
       save();
@@ -241,9 +242,10 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         const learned = learnIntro(intro, base, target);
         if (learned) setIntro(seriesStore.update(series.id, { intro: learned }).intro);
       }
-    }, 700);
+    }, 450);
   };
 
+  st.current = { item, index, needsTime: osd || seekTo !== null || (!!series && !!intro && time.position < intro.to + 2000) };
   const skipShown = !!series && !paused && !error && !still && upNext === null && seekTo === null && offerSkip(intro, time.position);
 
   useKeys((key) => {
