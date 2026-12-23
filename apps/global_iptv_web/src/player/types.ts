@@ -45,6 +45,8 @@ export interface OpenOptions {
   startAt?: number;
   /** Direto: 'low' fica mais perto da emissão (reserva curta). */
   latency?: 'normal' | 'low';
+  /** Filme/episódio: reserva maior para não parar (não há direto a acompanhar). */
+  vod?: boolean;
 }
 
 /** Retângulo no espaço de desenho da app (1280x720). */

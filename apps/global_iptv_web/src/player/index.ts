@@ -249,6 +249,9 @@ class VideoController {
       } else if (lost >= 4) {
         lost = 0;
         fixed = false;
+        // Filmes e episódios não se reabrem sozinhos (cada reabertura é um
+        // corte); fica o botão "Recuperar o som" nas opções.
+        if (p.time().duration > 0) return;
         this.reopen(tr('O som falhou. A religar…'));
       }
     }, 3000);

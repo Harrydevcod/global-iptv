@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.27.1
+- Filmes com menos paragens: a vigia do som já não reabre o filme quando o ficheiro não indica a faixa de áudio (causava cortes a cada poucos segundos) e o leitor guarda mais reserva nos filmes e episódios.
+
 ## 0.27.0
 - Início: "Vistos recentemente" mostra os logótipos dos canais em grande (o nome só aparece ao escolher) e "Continuar a ver" mostra as capas dos filmes e séries com a barra de progresso.
 

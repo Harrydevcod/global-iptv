@@ -155,7 +155,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
           setIndex(i + 1);
         },
       },
-      { startAt },
+      { startAt, vod: true },
     );
     video.setAspect(loadAspect('vod'));
   }, [index]);

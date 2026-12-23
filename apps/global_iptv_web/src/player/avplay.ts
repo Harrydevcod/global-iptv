@@ -99,6 +99,7 @@ export class AvPlayPlayer implements Player {
   }
 
   private audioSig = '';
+  private audioCurSeen = false;
   private audioLang = '';
   private changed = false;
 
@@ -114,10 +115,17 @@ export class AvPlayPlayer implements Player {
       if (!all.length) return 'unknown';
       const cur = (av.getCurrentStreamInfo?.() ?? []).find((t) => t.type === 'AUDIO');
       const sig = all.map((t) => `${t.index}:${t.extra_info}`).join('|');
-      if (cur) this.audioLang = extra(cur).language || this.audioLang;
+      if (cur) {
+        this.audioLang = extra(cur).language || this.audioLang;
+        this.audioCurSeen = true;
+      }
       if (this.audioSig !== '' && sig !== this.audioSig) this.changed = true;
       this.audioSig = sig;
-      return !cur || this.changed ? 'lost' : 'ok';
+      // Muitos filmes (MKV/MP4) nunca dizem a faixa ativa: sem a ter visto
+      // antes, não é perda de som (antes reabria o filme a cada 12 s).
+      if (this.changed) return 'lost';
+      if (!cur) return this.audioCurSeen ? 'lost' : 'unknown';
+      return 'ok';
     } catch {
       return 'unknown';
     }
@@ -274,13 +282,22 @@ export class AvPlayPlayer implements Player {
     let first = false;
     this.audioSig = '';
     this.changed = false;
+    this.audioCurSeen = false;
     try {
       av.open(url);
       this.applyRect(av);
       this.textOn = false;
       this.showSubtitle(null);
       av.setTimeoutForBuffering?.(10);
-      if (options.latency === 'low') {
+      if (options.vod) {
+        // Filmes: 10 s para começar e 15 s depois de parar, menos paragens a meio.
+        try {
+          av.setBufferingParam?.('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 10);
+          av.setBufferingParam?.('PLAYER_BUFFER_FOR_RESUME', 'PLAYER_BUFFER_SIZE_IN_SECOND', 15);
+        } catch {
+          // TV antiga sem este ajuste.
+        }
+      } else if (options.latency === 'low') {
         // Reserva mínima que o AVPlay aceita (4 s) para ficar perto do direto.
         try {
           av.setBufferingParam?.('PLAYER_BUFFER_FOR_PLAY', 'PLAYER_BUFFER_SIZE_IN_SECOND', 4);
