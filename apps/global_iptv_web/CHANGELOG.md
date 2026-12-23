@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.26.1
+- Corrigido: no ecrã inteiro a app voltou a usar o leitor da Samsung (o HTML5 deixava o comando lento e escondia as faixas de áudio e legendas).
+- Opções do canal (seta direita): nova secção Qualidade de vídeo para escolher a versão SD/HD/FHD/4K do canal.
+
 ## 0.26.0
 - Séries > Resumo até aqui: a IA conta o que aconteceu até ao último episódio que viu, sem revelar o que vem a seguir. Usa a chave Gemini ou Groq de Definições > Legendas online.
 - Filmes: o filme em destaque começa a passar sem som depois de 3 s parado nele (30 s no máximo). Desliga-se em Definições > Aparência.

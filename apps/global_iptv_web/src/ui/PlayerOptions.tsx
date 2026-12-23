@@ -77,12 +77,15 @@ export interface PlayerOptionsProps {
   /** Título do filme/episódio: liga "Abrir da pen/disco USB" e ordena as legendas por ele. */
   title?: string;
   favorite?: { on: boolean; toggle(): void };
+  /** Versões do mesmo canal (SD/HD/FHD/4K) para escolher. */
+  versions?: { id: string; label: string; selected: boolean }[];
+  onVersion?(id: string): void;
   statsOn: boolean;
   onStats(on: boolean): void;
   onClose(): void;
 }
 
-export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, onClose }: PlayerOptionsProps) {
+export function PlayerOptions({ aspectKey, title, favorite, versions, onVersion, statsOn, onStats, onClose }: PlayerOptionsProps) {
   const [view, setView] = useState<'main' | 'subs' | 'usb' | 'online' | 'translate'>('main');
   const [phone, setPhone] = useState(false);
   const { ref, focusKey } = useTv<HTMLDivElement>({ focusKey: 'player-options', isFocusBoundary: true, trackChildren: true, focusable: true, scroll: false });
@@ -194,6 +197,15 @@ export function PlayerOptions({ aspectKey, title, favorite, statsOn, onStats, on
               {state.subtitleDelay !== 0 && <Step label={tr('Repor')} onPress={() => delay(0)} />}
             </div>
             <Note>{tr('− se a legenda vem atrasada, + se vem adiantada.')}</Note>
+          </>
+        )}
+
+        {versions && versions.length > 1 && (
+          <>
+            <Header>{tr('Qualidade de vídeo')}</Header>
+            {versions.map((v) => (
+              <Option key={`v${v.id}`} label={v.label} selected={v.selected} onPress={() => onVersion?.(v.id)} />
+            ))}
           </>
         )}
 

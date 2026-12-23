@@ -1,7 +1,7 @@
 import { ChannelLogo } from '../ui/ChannelLogo';
 import { KeyHints } from '../ui/KeyHints';
 import { useEffect, useRef, useState } from 'react';
-import { lowerVersion, pickVersion } from '../core/quality';
+import { lowerVersion, pickVersion, tierOf, versionsOf } from '../core/quality';
 import { logError } from '../core/errorLog';
 import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
 import { useApp, useLibraryVersion } from '../app/state';
@@ -279,6 +279,18 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         <PlayerOptions
           aspectKey={`live:${channel.id}`}
           favorite={app.library ? { on: app.library.isFavorite(channel.id), toggle: () => app.library?.toggleFavorite(channel) } : undefined}
+          versions={(() => {
+            const playing = lower ?? pickVersion(channel, channels, app.settings.quality);
+            return versionsOf(channel, channels).map((v) => ({ id: v.id, label: tierOf(v.name) ? `${tierOf(v.name)} · ${v.name}` : v.name, selected: v.id === playing.id }));
+          })()}
+          onVersion={(id) => {
+            const v = versionsOf(channel, channels).find((x) => x.id === id);
+            if (!v) return;
+            setOptions(false);
+            zapStart.current = performance.now();
+            video.stop();
+            setLower(v);
+          }}
           statsOn={stats}
           onStats={setStats}
           onClose={() => setOptions(false)}

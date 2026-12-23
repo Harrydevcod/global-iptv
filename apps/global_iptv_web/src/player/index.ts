@@ -89,13 +89,16 @@ class VideoController {
     // Só aproveita o que já está aberto se não falhou (a pré-visualização pode
     // ter dado erro e o ecrã inteiro ficaria preto sem aviso). Ao passar ao ecrã
     // inteiro o mesmo canal continua no motor em que já está (sem cortar).
-    if (this.player && this.state.url === url && this.state.active && !this.failed) {
+    const small = rect.w < FULL.w * 0.9 || rect.h < FULL.h * 0.9;
+    // No ecrã inteiro o Automático volta ao AVPlay: o HTML5 (mpegts.js) pesa na
+    // TV (comando lento) e não mostra faixas de áudio/legendas do AVPlay.
+    const wrongEngine = !small && this.engine === 'auto' && avplayAvailable() && this.player?.name !== 'AVPlay';
+    if (this.player && this.state.url === url && this.state.active && !this.failed && !wrongEngine) {
       this.player.setRect(rect);
       this.events = events;
       this.update({ rect });
       return this.shown;
     }
-    const small = rect.w < FULL.w * 0.9 || rect.h < FULL.h * 0.9;
     const p = this.ensure(small);
     p.setRect(rect);
     this.events = events;
