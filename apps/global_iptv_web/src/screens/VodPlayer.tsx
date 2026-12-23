@@ -1,5 +1,6 @@
 import { KeyHints, type KeyCap } from '../ui/KeyHints';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { learnIntro, offerSkip, sameLang, SeriesMemoryStore } from '../core/seriesMemory';
 import { logError } from '../core/errorLog';
 import { pause as pauseNav, resume as resumeNav } from '@noriginmedia/norigin-spatial-navigation';
 import { useApp } from '../app/state';
@@ -45,6 +46,11 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const [options, setOptions] = useState(false);
   const [stats, setStats] = useState(false);
   const [upNext, setUpNext] = useState<number | null>(null);
+  // Memória da série (genérico, áudio, legendas) e "Ainda está a ver?".
+  const seriesStore = useMemo(() => (series && client ? new SeriesMemoryStore(app.profiles.scoped(client.accountKey)) : null), [series?.id]);
+  const [intro, setIntro] = useState(() => (series && seriesStore ? seriesStore.get(series.id).intro : undefined));
+  const [still, setStill] = useState(false);
+  const autoRuns = useRef(0);
   const dismissed = useRef(-1);
   const retried = useRef(-1);
   const resumeFrom = useRef(0);
@@ -119,7 +125,11 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       url,
       FULL,
       {
-        onFirstFrame: () => setBuffering(false),
+        onFirstFrame: () => {
+          setBuffering(false);
+          // As faixas só aparecem depois de abrir: dá um momento ao motor.
+          setTimeout(applySeriesTracks, 1500);
+        },
         onBuffering: setBuffering,
         onNotice: (m) => app.toast(m),
         onError: (m) => {
@@ -140,14 +150,46 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         onEnded: () => {
           const { item: it, index: i } = st.current;
           app.progress?.forget(it, !!series);
-          if (i + 1 < queue.length) setIndex(i + 1);
-          else app.back();
+          if (i + 1 >= queue.length) return app.back();
+          if (series && ++autoRuns.current >= 3) return askStillWatching();
+          setIndex(i + 1);
         },
       },
       { startAt },
     );
     video.setAspect(loadAspect('vod'));
   }, [index]);
+
+  // 3 episódios seguidos sem tocar no comando: pausa e pergunta (poupa a
+  // ligação e não deixa a série correr com a TV sozinha).
+  function askStillWatching() {
+    autoRuns.current = 0;
+    video.pause();
+    setStill(true);
+  }
+
+  // Áudio e legendas escolhidos nesta série: repõe em cada episódio.
+  function applySeriesTracks() {
+    if (!series || !seriesStore) return;
+    const m = seriesStore.get(series.id);
+    const t = video.tracks();
+    const a = m.audio ? t.audio.find((x) => sameLang(x.lang ?? x.label, m.audio)) : undefined;
+    if (a && a.id !== t.audioId) video.selectAudio(a.id);
+    if (m.text === 'off') {
+      if (t.textId >= 0) video.selectText(-1);
+    } else if (m.text) {
+      const x = t.text.find((y) => sameLang(y.lang ?? y.label, m.text));
+      if (x && x.id !== t.textId) video.selectText(x.id);
+    }
+  }
+
+  function rememberSeriesTracks() {
+    if (!series || !seriesStore) return;
+    const t = video.tracks();
+    const a = t.audio.find((x) => x.id === t.audioId);
+    const x = t.text.find((y) => y.id === t.textId);
+    seriesStore.update(series.id, { audio: a?.lang ?? a?.label, text: t.textId < 0 ? 'off' : x?.lang ?? x?.label });
+  }
 
   // Volta a abrir o mesmo vídeo (opcionalmente a partir de uma posição).
   function restart(at = 0) {
@@ -163,6 +205,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     if (upNext === null) return;
     if (upNext <= 0) {
       setUpNext(null);
+      if (++autoRuns.current >= 3) return askStillWatching();
       go(st.current.index + 1);
       return;
     }
@@ -194,10 +237,27 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     seekTimer.current = setTimeout(() => {
       video.seek(target);
       setSeekTo(null);
+      if (series && seriesStore && target > base) {
+        const learned = learnIntro(intro, base, target);
+        if (learned) setIntro(seriesStore.update(series.id, { intro: learned }).intro);
+      }
     }, 700);
   };
 
+  const skipShown = !!series && !paused && !error && !still && upNext === null && seekTo === null && offerSkip(intro, time.position);
+
   useKeys((key) => {
+    autoRuns.current = 0;
+    if (still) {
+      if (key === 'back') return false;
+      setStill(false);
+      return go(st.current.index + 1);
+    }
+    if ((key === 'ok' || key === 'playPause') && skipShown && intro) {
+      video.seek(intro.to);
+      showOsd(2000);
+      return true;
+    }
     if (key === 'back') {
       if (upNext !== null) {
         dismissed.current = index;
@@ -253,7 +313,34 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         </div>
       )}
       {stats && <StatsOverlay />}
-      {options && <PlayerOptions aspectKey="vod" title={item?.name ?? ''} statsOn={stats} onStats={setStats} onClose={() => setOptions(false)} />}
+      {options && (
+        <PlayerOptions
+          aspectKey="vod"
+          title={item?.name ?? ''}
+          statsOn={stats}
+          onStats={setStats}
+          onClose={() => {
+            rememberSeriesTracks();
+            setOptions(false);
+          }}
+        />
+      )}
+      {skipShown && !options && (
+        <div className="absolute right-12 bottom-[150px] flex items-center rounded-full px-5 py-3 text-[17px] font-bold" style={{ background: 'var(--c-white)', color: 'var(--c-bg)' }}>
+          <Icon name="skip_next" size={22} />
+          <span className="ml-2">{tr('Saltar genérico')}</span>
+          <span className="ml-3 rounded px-2 text-[12px]" style={{ border: '1px solid var(--c-bg)' }}>OK</span>
+        </div>
+      )}
+      {still && (
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center" style={{ background: 'var(--c-bg-70)' }}>
+          <div className="w-[520px] rounded-[14px] bg-surface p-6" style={{ border: '1px solid var(--c-white-13)' }}>
+            <div className="text-[22px] font-bold">{tr('Ainda está a ver?')}</div>
+            <div className="mt-2 text-[15px] text-muted">{series?.name}</div>
+            <KeyHints className="mt-4" items={[[[{ text: 'OK' }], tr('continuar')], [['arrow_back'], tr('sair')]]} />
+          </div>
+        </div>
+      )}
       {paused && !osd && (
         <div className="absolute right-8 top-8 rounded-full p-3" style={{ background: 'var(--c-bg-70)' }}>
           <Icon name="pause" size={32} />

@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.25.0
+- Saltar genérico: a app aprende onde está a abertura de cada série quando salta para a frente no início de um episódio. Nos episódios seguintes aparece o botão "Saltar genérico" (OK).
+- Ainda está a ver? Depois de 3 episódios seguidos sem tocar no comando, a série pausa e pergunta.
+- Cada série lembra o áudio e as legendas que escolheu e repõe-nos no episódio seguinte.
+- Filmes e Séries com filas "Escolhidos para si" e "Porque viu…", e as categorias que mais vê aparecem primeiro.
+
 ## 0.24.2
 - Definições > Leitor > Diagnóstico do vídeo: mostra as medidas do vídeo e deixa ver por trás das margens, para encontrar a causa da pré-visualização preta.
 

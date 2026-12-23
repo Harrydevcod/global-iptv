@@ -1,4 +1,5 @@
 import { ReceivedNote } from '../ui/ReceivedNote';
+import { becauseYouWatched, categoryAffinity, pickedForYou, sortByAffinity } from '../core/recommend';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
 import { useAllowed, useApp, useLibraryVersion, useProgressVersion } from '../app/state';
@@ -277,6 +278,16 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         ).filter((i): i is VodItem => !!i && (kind === 'series' || fraction(i) < 0.95))
       : [];
     if (started.length) out.push({ id: 'continue', title: tr('Continuar a ver'), items: started.slice(0, 20) });
+    // Gosto deste perfil, a partir do que já começou a ver (mais recente primeiro).
+    const history = started.map((i, k) => ({ id: i.id, categoryId: i.categoryId, at: -k }));
+    const seen = new Set(history.map((h) => h.id));
+    const affinity = categoryAffinity(history);
+    const picked = pickedForYou(all, affinity, seen);
+    if (picked.length >= 5) out.push({ id: 'foryou', title: tr('Escolhidos para si'), items: picked });
+    if (started[0]) {
+      const because = becauseYouWatched(started[0], all, seen);
+      if (because.length >= 4) out.push({ id: 'because', title: tr('Porque viu {0}', started[0].name), items: because });
+    }
     const mine = (app.library?.myList ?? []).filter((m) => m.kind === kind).map((m) => all.find((i) => i.id === m.id)).filter((i): i is VodItem => !!i);
     if (mine.length) out.push({ id: 'mylist', title: tr('A minha lista'), items: mine.slice(0, 20) });
     if (all.some((i) => i.added > 0)) out.push({ id: 'new', title: tr('Novidades'), items: all.slice().sort((a, b) => b.added - a.added).slice(0, 20) });
@@ -289,7 +300,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         if (l.length < 20) l.push(i);
       } else byCat.set(i.categoryId, [i]);
     }
-    for (const c of view.categories) {
+    for (const c of sortByAffinity(view.categories, affinity)) {
       const l = byCat.get(c.id);
       if (!l) continue;
       out.push({ id: 'c' + c.id, title: cleanCategoryName(c.name), items: l, categoryId: c.id });

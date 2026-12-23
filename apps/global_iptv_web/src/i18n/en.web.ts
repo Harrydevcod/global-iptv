@@ -347,4 +347,10 @@ export const enWeb: Record<string, string> = {
   'Leva a versão da app, o modelo da TV e os últimos erros. Não leva o servidor, o utilizador nem a palavra-passe.': 'It includes the app version, TV model and latest errors. It never includes the server, username or password.',
   'Diagnóstico do vídeo': 'Video diagnostics',
   'Mostra as medidas do vídeo e deixa ver por trás das margens. Só para suporte.': 'Shows video measurements and lets you see behind the margins. Support only.',
+  'Escolhidos para si': 'Picked for you',
+  'Porque viu {0}': 'Because you watched {0}',
+  'Saltar genérico': 'Skip intro',
+  'Ainda está a ver?': 'Are you still watching?',
+  'continuar': 'continue',
+  'sair': 'exit',
 };
