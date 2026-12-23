@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.26.0 — 2026-12-23
+
+- **Entrar com o telemóvel em qualquer rede** (PC e Android): o código QR
+  passa a usar o mesmo serviço da app Samsung (iptv.novatech.cv), por isso o
+  telemóvel já não tem de estar no mesmo Wi-Fi. Funciona com dados móveis.
+  Os dados vão cifrados com uma chave que só existe no código QR: o serviço
+  não os consegue ler. Sem internet, volta ao modo antigo pela rede local.
+
 ## 0.25.2 — 2026-12-19
 
 Melhoria:

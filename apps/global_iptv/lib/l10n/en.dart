@@ -1083,4 +1083,10 @@ const enStrings = <String, String>{
       'Bass, treble and dialogue (whole app)',
   'O leitor deste aparelho não tem os filtros de graves e equalizador. O som toca sem efeitos, mas os graves do 5.1 continuam na mistura.':
       "This device's player doesn't have the bass and equalizer filters. Sound plays without effects, but the 5.1 bass is still in the mix.",
+  'Aponte a câmara do telemóvel para o código e preencha os dados lá. Funciona em qualquer rede, também com dados móveis.':
+      'Point your phone camera at the code and fill in the details there. Works on any network, mobile data included.',
+  'Os dados do telemóvel não se leram. Tente outra vez.':
+      "The phone's details could not be read. Please try again.",
+  'O código expirou. Abra outra vez o código QR.':
+      'The code expired. Open the QR code again.',
 };
