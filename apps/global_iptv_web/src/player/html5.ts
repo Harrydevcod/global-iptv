@@ -1,4 +1,5 @@
 import Hls from 'hls.js';
+import { traceMark } from '../core/trace';
 import mpegts from 'mpegts.js';
 import { NO_TRACKS, aspectRect, type AudioState, type Aspect, type OpenOptions, type Player, type PlayerEvents, type Rect, type Tracks } from './types';
 import { trackLabel } from './trackNames';
@@ -280,6 +281,7 @@ export class Html5Player implements Player {
   }
 
   private teardown(): void {
+    const t0 = performance.now();
     this.session++;
     this.audioSeen = false;
     this.lastBytes = { a: 0, v: 0 };
@@ -305,6 +307,7 @@ export class Html5Player implements Player {
     } catch {
       // segue
     }
+    traceMark('html5.teardown', Math.round(performance.now() - t0));
   }
 
   stop(): void {

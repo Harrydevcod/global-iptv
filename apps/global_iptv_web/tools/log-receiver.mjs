@@ -15,6 +15,7 @@ function summary() {
   const rows = readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const keys = {};
   const blocks = [];
+  const steps = {};
   const errs = [];
   const mem = [];
   let version = '';
@@ -22,6 +23,7 @@ function summary() {
     version = r.v || version;
     if (r.k === 'key') (keys[names[r.code] ?? r.code] ??= []).push(r.ms);
     else if (r.k === 'block') blocks.push(r.ms);
+    else if (r.k === 'step') (steps[r.step] ??= []).push(r.ms);
     else if (['error', 'rejection', 'warn'].includes(r.k)) errs.push(`${new Date(r.t).toLocaleTimeString()} ${r.k}: ${r.msg}${r.stack ? `\n    ${r.stack.split('\n').slice(0, 4).join('\n    ')}` : ''}`);
     else if (r.k === 'mem' || r.k === 'start') mem.push(r);
   }
@@ -29,8 +31,17 @@ function summary() {
   const out = [`Versão: ${version}  Registos: ${rows.length}`, '', 'Teclas (ms até o ecrã reagir):'];
   for (const [k, a] of Object.entries(keys)) out.push(`  ${k.padEnd(11)} n=${String(a.length).padEnd(4)} mediana=${med(a)}  máx=${Math.max(...a)}`);
   out.push('', `Bloqueios >150 ms: ${blocks.length}${blocks.length ? `  (máx ${Math.max(...blocks)} ms, mediana ${med(blocks)} ms)` : ''}`);
+  if (Object.keys(steps).length) {
+    out.push('', 'Passos do leitor (ms):');
+    for (const [k, a] of Object.entries(steps)) out.push(`  ${k.padEnd(18)} n=${String(a.length).padEnd(4)} mediana=${med(a)}  máx=${Math.max(...a)}`);
+  }
   const h = mem.map((m) => m.heapMB).filter((x) => x != null);
-  if (h.length) out.push(`Memória JS: ${h[0]} → ${h[h.length - 1]} MB (máx ${Math.max(...h)} MB, limite ${mem[0].limitMB} MB). Motor: ${[...new Set(mem.map((m) => m.engine))].join(', ')}`);
+  const f = mem.map((m) => m.freeMB).filter((x) => x != null);
+  if (h.length) out.push(`Memória JS: ${h[0]} → ${h[h.length - 1]} MB (máx ${Math.max(...h)} MB)`);
+  if (f.length) out.push(`Memória livre da TV: ${f[0]} → ${f[f.length - 1]} MB (mín ${Math.min(...f)} MB de ${mem[mem.length - 1].deviceMB} MB)`);
+  const nd = mem.map((m) => m.nodes).filter((x) => x != null);
+  if (nd.length) out.push(`Elementos na página: ${nd[0]} → ${nd[nd.length - 1]} (máx ${Math.max(...nd)})`);
+  out.push(`Motor: ${[...new Set(mem.map((m) => m.engine))].join(', ')}`);
   out.push('', `Erros/avisos (${errs.length}):`, ...errs.slice(-40));
   return out.join('\n');
 }
@@ -51,6 +62,8 @@ createServer((req, res) => {
       const lines = b.entries.map((e) => JSON.stringify({ v: b.v, ...e })).join('\n');
       appendFileSync(file, lines + '\n');
       const keys = b.entries.filter((e) => e.k === 'key').map((e) => `${names[e.code] ?? e.code}:${e.ms}`);
+      const st = b.entries.filter((e) => e.k === 'step' && e.ms >= 100).map((e) => `${e.step}:${e.ms}`);
+      if (st.length) console.log(`   passos lentos: ${st.join(' ')}`);
       const bad = b.entries.filter((e) => ['error', 'rejection'].includes(e.k)).length;
       console.log(`${new Date().toLocaleTimeString()} ${b.entries.length} registos${keys.length ? ` | teclas ${keys.join(' ')}` : ''}${bad ? ` | ${bad} ERROS` : ''}`);
     } catch (e) {

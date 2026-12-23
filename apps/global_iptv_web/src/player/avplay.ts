@@ -64,6 +64,7 @@ function api(): AVPlay | null {
 export const avplayAvailable = (): boolean => api() !== null;
 
 import { avplayLast } from '../core/videoDebug';
+import { timed, traceMark } from '../core/trace';
 
 const k = 1920 / 1280;
 
@@ -282,7 +283,7 @@ export class AvPlayPlayer implements Player {
   open(url: string, events: PlayerEvents, options: OpenOptions = {}): void {
     const av = api();
     if (!av) return events.onError(tr('AVPlay não está disponível nesta TV.'));
-    this.close(av);
+    timed('avplay.close', () => this.close(av));
     const id = ++this.session;
     const live = () => id === this.session;
     let first = false;
@@ -290,8 +291,8 @@ export class AvPlayPlayer implements Player {
     this.changed = false;
     this.audioCurSeen = false;
     try {
-      av.open(url);
-      this.applyRect(av);
+      timed('avplay.open', () => av.open(url));
+      timed('avplay.rect', () => this.applyRect(av));
       this.textOn = false;
       this.showSubtitle(null);
       av.setTimeoutForBuffering?.(10);
@@ -333,20 +334,35 @@ export class AvPlayPlayer implements Player {
           else events.onError(tr('O canal terminou a emissão.'));
         },
       });
+      const t0 = performance.now();
       av.prepareAsync(
         () => {
           if (!live()) return;
+          traceMark('avplay.prepare', Math.round(performance.now() - t0));
           // Algumas TVs esquecem o retângulo no prepare: o vídeo ia para o ecrã
           // inteiro, por baixo da página, e só se ouvia o som.
           this.applyRect(av);
+          const go = () => {
+            if (live()) timed('avplay.play', () => av.play());
+          };
           if (options.startAt && options.startAt > 0) {
+            // Retomar: seekTo com respostas (assíncrono). Sem elas, a TV de 2020
+            // ficava segundos presa e o comando sem responder.
+            let done = false;
+            const once = () => {
+              if (done) return;
+              done = true;
+              traceMark('avplay.seek', Math.round(performance.now() - t1));
+              go();
+            };
+            const t1 = performance.now();
             try {
-              av.seekTo(options.startAt);
+              av.seekTo(options.startAt, once, once);
+              setTimeout(once, 8000);
             } catch {
-              // começa do início
+              once();
             }
-          }
-          av.play();
+          } else go();
         },
         (e) => live() && events.onError(tr('O canal não abriu: {0}', String((e as { name?: string })?.name ?? e))),
       );
@@ -358,8 +374,8 @@ export class AvPlayPlayer implements Player {
   private close(av: AVPlay): void {
     try {
       if (av.getState() !== 'NONE') {
-        av.stop();
-        av.close();
+        timed('avplay.stop', () => av.stop());
+        timed('avplay.closeOnly', () => av.close());
       }
     } catch {
       // já fechado

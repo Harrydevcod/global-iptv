@@ -1,4 +1,5 @@
 import type { Engine } from '../core/storage';
+import { timed, traceMark } from '../core/trace';
 import { loadSubtitleSettings } from '../subtitles/online';
 import { preferredTextTrack } from '../subtitles/prefs';
 import { AvPlayPlayer, avplayAvailable } from './avplay';
@@ -63,6 +64,8 @@ class VideoController {
   }
 
   private failed = false;
+  /** Abertura pendente (cancelada por outra abertura ou por stop()). */
+  private openToken = 0;
   private shown = false;
 
   private ensure(small = false): Player {
@@ -71,7 +74,8 @@ class VideoController {
     // Pré-visualização usa HTML5; ecrã inteiro usa AVPlay.
     const wantAv = (this.engine === 'avplay' || (this.engine === 'auto' && !small)) && avplayAvailable();
     if (this.player && (this.player.name === 'AVPlay') !== wantAv) {
-      this.player.destroy();
+      const old = this.player;
+      timed(`destroy.${old.name}`, () => old.destroy());
       this.player = null;
     }
     if (!this.player) {
@@ -113,18 +117,29 @@ class VideoController {
       this.muted = false;
       p.setMuted?.(false);
     }
-    p.open(url, {
-      onFirstFrame: () => {
-        this.shown = true;
-        this.events?.onFirstFrame();
-      },
-      onBuffering: (b) => this.events?.onBuffering(b),
-      onError: (m) => {
-        this.failed = true;
-        this.events?.onError(m);
-      },
-      onEnded: () => this.events?.onEnded?.(),
-    }, options);
+    // Abre depois de o ecrã novo aparecer: open/close do AVPlay são síncronos e
+    // na TV de 2020 levam segundos; feitos dentro da tecla OK, o ecrã ficava
+    // parado e o utilizador carregava outra vez (registo da TV, 0.28.0).
+    const token = ++this.openToken;
+    const doOpen = () => {
+      if (token !== this.openToken || this.player !== p) return;
+      traceMark('open.start', 0, { engine: p.name, vod: !!options?.vod });
+      p.open(url, {
+        onFirstFrame: () => {
+          this.shown = true;
+          traceMark('open.firstFrame', Math.round(performance.now() - t0));
+          this.events?.onFirstFrame();
+        },
+        onBuffering: (b) => this.events?.onBuffering(b),
+        onError: (m) => {
+          this.failed = true;
+          this.events?.onError(m);
+        },
+        onEnded: () => this.events?.onEnded?.(),
+      }, options);
+    };
+    const t0 = performance.now();
+    requestAnimationFrame(() => setTimeout(doOpen, 0));
     this.clearExternal();
     this.autoSubtitles();
     this.lastOpen = { url, options };
@@ -328,10 +343,20 @@ class VideoController {
     clearInterval(this.autoTimer);
     clearInterval(this.audioTimer);
     this.lastOpen = null;
+    const token = ++this.openToken;
     this.clearExternal();
-    this.player?.stop();
     this.events = null;
     this.update({ active: false, url: null });
+    // Fecha depois de o ecrã seguinte aparecer: stop/close do AVPlay levam ~5 s
+    // na TV de 2020 (registo 0.28.0: Return preso 5 s). Se entretanto abrir
+    // outro vídeo, o próprio open fecha o anterior e isto não faz nada.
+    const p = this.player;
+    if (!p) return;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        if (token === this.openToken && this.player === p) timed(`stop.${p.name}`, () => p.stop());
+      }, 0),
+    );
   }
 
   subscribe(fn: (s: VideoState) => void): () => void {

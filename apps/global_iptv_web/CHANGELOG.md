@@ -3,6 +3,13 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.1
+
+- Abrir um filme ou canal (OK) e sair com Return já não deixam o comando preso: o ecrã muda logo e só depois a TV abre ou fecha o vídeo.
+- Retomar um filme a meio já não prende a TV ao saltar para o ponto onde ficou.
+- Teclas carregadas outra vez enquanto a TV estava ocupada são ignoradas, para não abrir nem fechar outra coisa sem querer.
+- Registo para o PC: mede cada passo do leitor e a memória livre da TV.
+
 ## 0.28.0
 
 - Definições > Leitor > Enviar registo para o PC: para o suporte ver na TV real os erros, o tempo de resposta de cada tecla e a memória. Só na rede de casa, sem endereços nem palavras-passe, e desliga-se sozinho ao fim de 30 minutos.

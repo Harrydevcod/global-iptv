@@ -5,6 +5,7 @@
 // endereços (levam utilizador e palavra-passe). Desliga-se sozinho em 30 min.
 import { video } from '../player';
 import { cleanText, normalizeHost } from './remoteLogText';
+import { setTraceSink } from './trace';
 
 export { cleanText, normalizeHost };
 
@@ -43,14 +44,28 @@ const push = (k: string, data: Record<string, unknown> = {}): void => {
 
 function memory(): Record<string, unknown> {
   const m = (performance as unknown as { memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number } }).memory;
+  const mb = (n: number | undefined) => (n ? Math.round(n / 1048576) : null);
+  // Memória do aparelho (Tizen): performance.memory vem a 0 na TV.
+  let freeMB: number | null = null;
+  let deviceMB: number | null = null;
+  try {
+    const si = (window as unknown as { tizen?: { systeminfo?: { getAvailableMemory(): number; getTotalMemory(): number } } }).tizen?.systeminfo;
+    if (si) {
+      freeMB = mb(si.getAvailableMemory());
+      deviceMB = mb(si.getTotalMemory());
+    }
+  } catch {
+    // sem systeminfo
+  }
   const st = video.state;
   return {
-    heapMB: m ? Math.round(m.usedJSHeapSize / 1048576) : null,
-    totalMB: m ? Math.round(m.totalJSHeapSize / 1048576) : null,
-    limitMB: m ? Math.round(m.jsHeapSizeLimit / 1048576) : null,
+    heapMB: mb(m?.usedJSHeapSize),
+    limitMB: mb(m?.jsHeapSizeLimit),
+    freeMB,
+    deviceMB,
+    nodes: document.getElementsByTagName('*').length,
     playing: st.active,
     engine: video.engineName(),
-    screen: location.hash.replace(/[?].*$/, '').slice(0, 40),
   };
 }
 
@@ -80,6 +95,7 @@ function flush(): void {
 function install(): void {
   if (installed) return;
   installed = true;
+  setTraceSink((step, ms, extra) => push('step', { step, ms, ...extra }));
   // Tecla → próximo desenho do ecrã (o que o utilizador sente como atraso).
   document.addEventListener(
     'keydown',
