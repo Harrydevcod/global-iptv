@@ -22,6 +22,7 @@ import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneKeys } from '../subtitles/phone';
 import { PhonePanel, Qr } from './PhoneLoginPanel';
 import { buildDiagnostic } from '../core/diagnostic';
+import { setVideoDebug, videoDebug } from '../core/videoDebug';
 import { releases } from '../core/changelog';
 import { UpdateDialog } from '../ui/UpdateDialog';
 import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
@@ -315,6 +316,27 @@ function NewsRow() {
         />
       )}
     </>
+  );
+}
+
+/** Diagnóstico do vídeo: faixas meio transparentes e medidas no ecrã. */
+function VideoDebugRow() {
+  const [on, setOn] = useState(videoDebug);
+  return (
+    <Row icon="bug_report" title={tr('Diagnóstico do vídeo')} subtitle={tr('Mostra as medidas do vídeo e deixa ver por trás das margens. Só para suporte.')}>
+      <Segmented<string>
+        className="w-[220px]"
+        value={on ? 'on' : 'off'}
+        onChange={(v) => {
+          setVideoDebug(v === 'on');
+          setOn(v === 'on');
+        }}
+        options={[
+          { value: 'off', label: tr('Desligado') },
+          { value: 'on', label: tr('Ligado') },
+        ]}
+      />
+    </Row>
   );
 }
 
@@ -744,6 +766,7 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
+              <VideoDebugRow />
             </Section>
             {app.client && <GuideSection />}
             <Section icon="high_quality" title={tr('Qualidade de vídeo')}>

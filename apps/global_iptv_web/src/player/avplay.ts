@@ -63,6 +63,8 @@ function api(): AVPlay | null {
 
 export const avplayAvailable = (): boolean => api() !== null;
 
+import { avplayLast } from '../core/videoDebug';
+
 const k = 1920 / 1280;
 
 export class AvPlayPlayer implements Player {
@@ -146,6 +148,8 @@ export class AvPlayPlayer implements Player {
     st.height = `${Math.max(1, r.h)}px`;
     try {
       av.setDisplayRect(Math.round(r.x * k), Math.round(r.y * k), Math.round(r.w * k), Math.round(r.h * k));
+      avplayLast.sent = `${Math.round(r.x * k)},${Math.round(r.y * k)} ${Math.round(r.w * k)}x${Math.round(r.h * k)}`;
+      avplayLast.state = av.getState();
       av.setDisplayMethod(this.aspect === 'fit' ? 'PLAYER_DISPLAY_MODE_LETTER_BOX' : 'PLAYER_DISPLAY_MODE_FULL_SCREEN');
     } catch {
       // ainda não aberto

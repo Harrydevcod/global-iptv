@@ -345,4 +345,6 @@ export const enWeb: Record<string, string> = {
   '1. Aponte a câmara do telemóvel ao código.': '1. Point your phone camera at the code.',
   '2. Copie o texto que aparece e envie ao suporte (WhatsApp ou e-mail).': '2. Copy the text that appears and send it to support (WhatsApp or e-mail).',
   'Leva a versão da app, o modelo da TV e os últimos erros. Não leva o servidor, o utilizador nem a palavra-passe.': 'It includes the app version, TV model and latest errors. It never includes the server, username or password.',
+  'Diagnóstico do vídeo': 'Video diagnostics',
+  'Mostra as medidas do vídeo e deixa ver por trás das margens. Só para suporte.': 'Shows video measurements and lets you see behind the margins. Support only.',
 };

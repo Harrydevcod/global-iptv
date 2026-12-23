@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.24.2
+- Definições > Leitor > Diagnóstico do vídeo: mostra as medidas do vídeo e deixa ver por trás das margens, para encontrar a causa da pré-visualização preta.
+
 ## 0.24.1
 - Pré-visualização dos canais: nova correção para a imagem preta só com som no leitor da Samsung (a área do leitor passa a acompanhar a caixa da pré-visualização).
 

@@ -1,5 +1,7 @@
 import { clearLists } from './core/catalogStore';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { avplayLast, onVideoDebug, videoDebug } from './core/videoDebug';
+import { uiScale } from './ui/scale';
 import { Accounts } from './screens/Accounts';
 import { SourceTest } from './screens/SourceTest';
 import { AppContext, type AppState, type Route } from './app/state';
@@ -55,21 +57,38 @@ function Backdrop() {
     return video.subscribe(setS);
   }, []);
   const r = s.rect;
+  const [debug, setDebug] = useState(videoDebug);
+  useEffect(() => onVideoDebug(setDebug), []);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!debug) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [debug]);
+  const strip = debug ? { opacity: 0.45 } : undefined;
+  const obj = debug ? host.current?.querySelector('object')?.getBoundingClientRect() : undefined;
   return (
     <>
       {s.active ? (
         // Quatro faixas opacas à volta do retângulo do vídeo (sem sombra gigante,
         // que algumas TVs desenham mal e tapam a imagem da pré-visualização).
         <>
-          <div className="absolute left-0 top-0 w-full bg-bg" style={{ height: Math.max(0, r.y) }} />
-          <div className="absolute left-0 w-full bg-bg" style={{ top: r.y + r.h, bottom: 0 }} />
-          <div className="absolute left-0 bg-bg" style={{ top: r.y, height: r.h, width: Math.max(0, r.x) }} />
-          <div className="absolute right-0 bg-bg" style={{ top: r.y, height: r.h, left: r.x + r.w }} />
+          <div className="absolute left-0 top-0 w-full bg-bg" style={{ ...strip, height: Math.max(0, r.y) }} />
+          <div className="absolute left-0 w-full bg-bg" style={{ ...strip, top: r.y + r.h, bottom: 0 }} />
+          <div className="absolute left-0 bg-bg" style={{ ...strip, top: r.y, height: r.h, width: Math.max(0, r.x) }} />
+          <div className="absolute right-0 bg-bg" style={{ ...strip, top: r.y, height: r.h, left: r.x + r.w }} />
         </>
       ) : (
         <div className="absolute left-0 top-0 w-full h-full bg-bg" />
       )}
       <div ref={host} className="absolute left-0 top-0 w-full h-full overflow-hidden" style={{ visibility: s.active ? 'visible' : 'hidden' }} />
+      {debug && s.active && (
+        <div className="absolute px-2 py-1 text-[12px] leading-snug" style={{ left: r.x + 6, top: r.y + 6, zIndex: 60, background: 'rgba(0,0,0,0.6)', color: '#7CFC00', pointerEvents: 'none' }}>
+          <div>{`ecrã ${screen.width}x${screen.height} · janela ${window.innerWidth}x${window.innerHeight} · dpr ${window.devicePixelRatio} · escala ${uiScale.toFixed(3)}`}</div>
+          <div>{`caixa ${r.x},${r.y} ${r.w}x${r.h} · enviado ${avplayLast.sent} · ${s.engine} ${avplayLast.state}`}</div>
+          <div>{`objeto ${obj ? `${Math.round(obj.left)},${Math.round(obj.top)} ${Math.round(obj.width)}x${Math.round(obj.height)}` : '-'}`}</div>
+        </div>
+      )}
     </>
   );
 }
