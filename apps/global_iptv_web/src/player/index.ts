@@ -57,6 +57,11 @@ class VideoController {
     this.update({ active: false, url: null });
   }
 
+  /** Motor em uso agora (AVPlay/HTML5), para diagnóstico. */
+  engineName(): string | null {
+    return this.player?.name ?? null;
+  }
+
   private failed = false;
   private shown = false;
 

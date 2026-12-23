@@ -23,6 +23,7 @@ import { parsePhoneKeys } from '../subtitles/phone';
 import { PhonePanel, Qr } from './PhoneLoginPanel';
 import { buildDiagnostic } from '../core/diagnostic';
 import { setVideoDebug, videoDebug } from '../core/videoDebug';
+import { loadRemoteLog, remoteLogStats, setRemoteLog } from '../core/remoteLog';
 import { releases } from '../core/changelog';
 import { UpdateDialog } from '../ui/UpdateDialog';
 import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
@@ -335,6 +336,46 @@ function VideoDebugRow() {
           { value: 'off', label: tr('Desligado') },
           { value: 'on', label: tr('Ligado') },
         ]}
+      />
+    </Row>
+  );
+}
+
+/** Envia erros, tempo das teclas e memória para um recetor no PC (só rede de casa). */
+function RemoteLogRow() {
+  const [saved, setSaved] = useState(loadRemoteLog);
+  const [host, setHost] = useState(() => loadRemoteLog()?.host ?? localStorage.getItem('giptv.remoteLog.last') ?? '');
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setInterval(() => tick((n) => n + 1), 2000);
+    return () => clearInterval(t);
+  }, [saved]);
+  const st = remoteLogStats();
+  const mins = saved ? Math.max(0, Math.ceil((saved.until - Date.now()) / 60000)) : 0;
+  return (
+    <Row
+      icon="bug_report"
+      title={tr('Enviar registo para o PC')}
+      subtitle={
+        saved
+          ? tr('Ligado para {0}: {1} enviados, {2} falhas. Desliga-se em {3} min.', saved.host, st.sent, st.failed, mins)
+          : tr('Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 30 min.')
+      }
+    >
+      <div className="w-[230px]">
+        <TextField label={tr('IP do PC')} value={host} onChange={(v) => setHost(v.trim())} focusKey="remote-log-host" dense />
+      </div>
+      <div className="w-2" />
+      <Button
+        variant="outlined"
+        label={saved ? tr('Desligar') : tr('Ligar')}
+        disabled={!saved && !host}
+        onPress={() => {
+          if (saved) return setSaved(setRemoteLog(''));
+          localStorage.setItem('giptv.remoteLog.last', host);
+          setSaved(setRemoteLog(host));
+        }}
       />
     </Row>
   );
@@ -779,6 +820,7 @@ export function SettingsScreen() {
                 />
               </Row>
               <VideoDebugRow />
+              <RemoteLogRow />
             </Section>
             {app.client && <GuideSection />}
             <Section icon="high_quality" title={tr('Qualidade de vídeo')}>

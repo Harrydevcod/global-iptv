@@ -360,4 +360,8 @@ export const enWeb: Record<string, string> = {
   'Destaque a tocar sozinho': 'Featured title autoplay',
   'Em Filmes, o filme em destaque começa a passar sem som depois de 3 s.': 'In Movies, the featured movie starts playing muted after 3 s.',
   'Último': 'Last',
+  "Enviar registo para o PC": "Send log to PC",
+  "Ligado para {0}: {1} enviados, {2} falhas. Desliga-se em {3} min.": "On, sending to {0}: {1} sent, {2} failed. Turns off in {3} min.",
+  "Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 30 min.": "For support: sends errors, key response times and memory to a PC on your home network. No addresses or passwords. Turns off after 30 min.",
+  "IP do PC": "PC IP",
 };

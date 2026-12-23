@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.0
+
+- Definições > Leitor > Enviar registo para o PC: para o suporte ver na TV real os erros, o tempo de resposta de cada tecla e a memória. Só na rede de casa, sem endereços nem palavras-passe, e desliga-se sozinho ao fim de 30 minutos.
+
 ## 0.27.3
 
 - Canais: quando o canal não volta depois das 4 tentativas, aparece o aviso de erro (antes ficava a carregar para sempre).
