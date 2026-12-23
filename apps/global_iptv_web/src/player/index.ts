@@ -60,10 +60,18 @@ class VideoController {
   private failed = false;
   private shown = false;
 
-  private ensure(): Player {
+  private ensure(small = false): Player {
+    // Automático: o AVPlay não mostra imagem em retângulos pequenos em algumas
+    // Samsung (UN43TU700: pré-visualização preta só com som; HTML5 funciona).
+    // Pré-visualização usa HTML5; ecrã inteiro usa AVPlay.
+    const wantAv = (this.engine === 'avplay' || (this.engine === 'auto' && !small)) && avplayAvailable();
+    if (this.player && (this.player.name === 'AVPlay') !== wantAv) {
+      this.player.destroy();
+      this.player = null;
+    }
     if (!this.player) {
       if (!this.host) throw new Error('VideoLayer ainda não montado');
-      const useAv = (this.engine === 'avplay' || this.engine === 'auto') && avplayAvailable();
+      const useAv = wantAv;
       this.player = useAv ? new AvPlayPlayer(this.host) : new Html5Player(this.host);
       this.player.onSubtitle = (text) => {
         if (!this.cues) this.update({ subtitle: text });
@@ -78,15 +86,19 @@ class VideoController {
    * retângulo e devolve true (o vídeo já está no ecrã).
    */
   play(url: string, rect: Rect, events: PlayerEvents, options?: OpenOptions): boolean {
-    const p = this.ensure();
-    p.setRect(rect);
-    this.events = events;
     // Só aproveita o que já está aberto se não falhou (a pré-visualização pode
-    // ter dado erro e o ecrã inteiro ficaria preto sem aviso).
-    if (this.state.url === url && this.state.active && !this.failed) {
+    // ter dado erro e o ecrã inteiro ficaria preto sem aviso). Ao passar ao ecrã
+    // inteiro o mesmo canal continua no motor em que já está (sem cortar).
+    if (this.player && this.state.url === url && this.state.active && !this.failed) {
+      this.player.setRect(rect);
+      this.events = events;
       this.update({ rect });
       return this.shown;
     }
+    const small = rect.w < FULL.w * 0.9 || rect.h < FULL.h * 0.9;
+    const p = this.ensure(small);
+    p.setRect(rect);
+    this.events = events;
     this.failed = false;
     this.shown = false;
     p.open(url, {

@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.25.1
+- Pré-visualização dos canais com imagem: no motor Automático usa o leitor HTML5 na caixa pequena (o da Samsung só dava som) e o leitor da Samsung no ecrã inteiro.
+
 ## 0.25.0
 - Saltar genérico: a app aprende onde está a abertura de cada série quando salta para a frente no início de um episódio. Nos episódios seguintes aparece o botão "Saltar genérico" (OK).
 - Ainda está a ver? Depois de 3 episódios seguidos sem tocar no comando, a série pausa e pergunta.
