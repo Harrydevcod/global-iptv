@@ -1,13 +1,12 @@
 {
-  "build": 1798021178,
-  "version": "0.29.0",
-  "commit": "53b75b5",
-  "file": "app-1798021178.js",
-  "size": 1672814,
-  "sig": "dqWIaxt2oX7eCJPjK5uY7dBFENMJGeY4Ak2y7wWIgy9Gk+/UAT3Ea5d7zZOLOsCAqMqD3l01LF2ZtEcVQzJoCw==",
+  "build": 1798022066,
+  "version": "0.29.1",
+  "commit": "03b9cf7",
+  "file": "app-1798022066.js",
+  "size": 1672881,
+  "sig": "OuChY/UVca+ncbRTJ4+wyMdm6HwSG7mbxjdlmp8BUSoGTIGJbqCxB/zSf2nSmikfDa3QvJF11V7HM4VXf7BLAQ==",
   "shell": 1,
   "notes": [
-    "Contas e palavras-passe guardadas cifradas na TV (as já guardadas são cifradas ao abrir a app).",
-    "Canal de atualizações em Definições > Sobre: Estável recebe só as versões aprovadas pelo operador, Beta recebe todas (chega com a próxima instalação pelo PC)."
+    "\"Entrar com o telemóvel\" passa a usar o endereço da marca iptv.novatech.cv."
   ]
 }
