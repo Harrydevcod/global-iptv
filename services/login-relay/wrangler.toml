@@ -9,7 +9,7 @@ compatibility_date = "2025-06-01"
 # a Cloudflare cria o registo DNS e o certificado sozinha, o site não muda).
 # O endereço workers.dev antigo continua ativo para as TVs já instaladas.
 workers_dev = true
-routes = [{ pattern = "tv.novatech.cv", custom_domain = true }]
+routes = [{ pattern = "iptv.novatech.cv", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "PAIRS"
