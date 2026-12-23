@@ -1,13 +1,13 @@
 {
-  "build": 1798017610,
-  "version": "0.28.5",
-  "commit": "d6bde39",
-  "file": "app-1798017610.js",
-  "size": 1664057,
-  "sig": "iBNPNKacCwvaz0Ct+DmlNPp3X4lRTWFEYnymqh5HCvPGOmg3qqe+FTYiWsDWYmL4lehcOOG5I7CKdmQR2YDPBg==",
+  "build": 1798021178,
+  "version": "0.29.0",
+  "commit": "53b75b5",
+  "file": "app-1798021178.js",
+  "size": 1672814,
+  "sig": "dqWIaxt2oX7eCJPjK5uY7dBFENMJGeY4Ak2y7wWIgy9Gk+/UAT3Ea5d7zZOLOsCAqMqD3l01LF2ZtEcVQzJoCw==",
   "shell": 1,
   "notes": [
-    "Teclas: quando a TV está ocupada, só se ignoram as repetidas; a primeira (OK, seta para as opções) passa sempre.",
-    "\"Enviar registo para o PC\" fica ligado 2 horas, mesmo que a app feche ou atualize."
+    "Contas e palavras-passe guardadas cifradas na TV (as já guardadas são cifradas ao abrir a app).",
+    "Canal de atualizações em Definições > Sobre: Estável recebe só as versões aprovadas pelo operador, Beta recebe todas (chega com a próxima instalação pelo PC)."
   ]
 }
