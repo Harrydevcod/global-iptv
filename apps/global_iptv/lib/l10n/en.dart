@@ -1188,4 +1188,10 @@ const enStrings = <String, String>{
   'Continuar a ouvir': 'Continue listening',
   'Rádio em direto': 'Live radio',
   'Não foi possível tocar.': 'Could not play this.',
+  'Canal seguinte': 'Next channel',
+  'Ao abrir': 'On launch',
+  'Abrir no último canal': 'Open on last channel',
+  'A app liga logo no canal que estava a ver, como uma box. Voltar mostra o Início.':
+      'The app starts straight on the channel you were watching, like a set-top box. Back shows Home.',
+  'Recuar 10 s': 'Back 10 s',
 };

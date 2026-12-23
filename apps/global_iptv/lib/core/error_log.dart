@@ -17,6 +17,13 @@ String scrubSecrets(String text) => text
       RegExp(r'/(live|movie|series|timeshift)/[^/\s]+/[^/\s]+/'),
       (m) => '/${m[1]}/***/***/',
     )
+    // Forma curta das listas M3U: http://servidor/utilizador/senha/123.ts
+    .replaceAllMapped(
+      RegExp(
+        r'(https?://[^/\s]+)/(?!live/|movie/|series/|timeshift/)[^/\s?]+/[^/\s?]+/(\d+(?:\.\w+)?)(?=[\s"?]|$)',
+      ),
+      (m) => '${m[1]}/***/***/${m[2]}',
+    )
     .replaceAllMapped(
       RegExp(r'(https?://)[^/\s:@]+:[^/\s@]+@'),
       (m) => '${m[1]}***@',

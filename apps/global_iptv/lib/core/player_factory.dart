@@ -33,7 +33,10 @@ Map<String, String> mpvTuning({
     'cache-secs': vod ? '600' : (quick ? '5' : '20'),
     'demuxer-readahead-secs': vod ? '600' : (quick ? '5' : '20'),
     'demuxer-max-bytes': '${mib}MiB',
-    'demuxer-max-back-bytes': vod ? '48MiB' : '8MiB',
+    // Direto: guarda ~1 min do que já passou para recuar 10 s (pausar o
+    // direto e voltar atrás sem pedir nada ao servidor).
+    'demuxer-max-back-bytes': vod ? '48MiB' : (quick ? '8MiB' : '32MiB'),
+    if (!vod && !quick) 'force-seekable': 'yes',
     // Se o buffer esvaziar, espera 3 s de vídeo antes de continuar, em vez
     // de andar aos solavancos.
     'cache-pause-wait': vod ? '3' : (quick ? '0.5' : '1'),

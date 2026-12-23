@@ -128,6 +128,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // A página cresceu: a secção pode estar abaixo do que está construído.
+    await tester.scrollUntilVisible(
+      find.text('Privacidade'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Privacidade'), findsOneWidget);
     expect(find.text('1 canais neste perfil'), findsOneWidget);
 

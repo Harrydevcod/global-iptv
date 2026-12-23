@@ -44,6 +44,7 @@ import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
 import 'core/listen_history.dart';
+import 'core/start_prefs.dart';
 import 'core/podcasts.dart' show PodcastStore;
 import 'core/category_info.dart';
 import 'core/night_mode.dart';
@@ -388,6 +389,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) await refreshLastChannel(focus: true);
     if (mounted && userCountry.ready && !userCountry.asked) {
       await askForCountry(context);
+    }
+    // Como uma box de operador: liga logo no último canal (opção).
+    await startPrefs.load();
+    if (mounted &&
+        shouldOpenLastChannel(
+          enabled: startPrefs.openLastChannel,
+          hasLastChannel: lastChannel != null,
+        )) {
+      await continueWatching();
     }
   }
 
@@ -2146,10 +2156,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (hasChannels) switchChannel(1);
       case SwipeDirection.down:
         if (hasChannels) switchChannel(-1);
+      // Em direto recua/avança dentro do que a app já guardou.
       case SwipeDirection.left:
-        if (!widget.live) seekBy(const Duration(seconds: -10));
+        seekBy(const Duration(seconds: -10));
       case SwipeDirection.right:
-        if (!widget.live) seekBy(const Duration(seconds: 10));
+        seekBy(const Duration(seconds: 10));
     }
   }
 
@@ -2838,6 +2849,78 @@ class _PlayerScreenState extends State<PlayerScreen> {
     openCurrent();
   }
 
+  /// Barra de toque do direto: sair, canal anterior/seguinte, pausa e
+  /// opções. Cada toque mantém o mini-guia aberto mais 6 s.
+  Widget liveTouchBar() {
+    void keep(VoidCallback action) {
+      action();
+      if (mounted) setState(() => flashBanner(const Duration(seconds: 6)));
+    }
+
+    Widget button(String key, IconData icon, String label, VoidCallback? on) =>
+        IconButton.filledTonal(
+          key: ValueKey(key),
+          tooltip: label,
+          iconSize: 28,
+          onPressed: on,
+          icon: Icon(icon),
+        );
+
+    return Center(
+      child: Material(
+        key: const ValueKey('barra-toque-direto'),
+        color: Brand.bg.withAlpha(0xdd),
+        shape: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Wrap(
+            spacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              button(
+                'toque-sair',
+                Icons.arrow_back,
+                tr('Sair'),
+                () => unawaited(Navigator.of(context).maybePop()),
+              ),
+              if (hasChannels)
+                button(
+                  'toque-canal-anterior',
+                  Icons.keyboard_arrow_up,
+                  tr('Canal anterior'),
+                  () => keep(() => switchChannel(-1)),
+                ),
+              button(
+                'toque-recuar',
+                Icons.replay_10,
+                tr('Recuar 10 s'),
+                () => keep(() => seekBy(const Duration(seconds: -10))),
+              ),
+              StreamBuilder<bool>(
+                stream: player.stream.playing,
+                initialData: player.state.playing,
+                builder: (context, snap) => button(
+                  'toque-pausa',
+                  snap.data == false ? Icons.play_arrow : Icons.pause,
+                  snap.data == false ? tr('Continuar') : tr('Pausa'),
+                  () => keep(() => unawaited(player.playOrPause())),
+                ),
+              ),
+              if (hasChannels)
+                button(
+                  'toque-canal-seguinte',
+                  Icons.keyboard_arrow_down,
+                  tr('Canal seguinte'),
+                  () => keep(() => switchChannel(1)),
+                ),
+              button('toque-opcoes', Icons.tune, tr('Opções'), openOptions),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void flashBanner([Duration duration = const Duration(seconds: 4)]) {
     bannerTimer?.cancel();
     showBanner = true;
@@ -3177,6 +3260,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 now: DateTime.now(),
               ),
             ),
+          ),
+        // Toque (telemóvel/tablet): botões à vista com o mini-guia, em vez
+        // de só gestos escondidos. Com comando ou rato não aparecem.
+        if (widget.live &&
+            showBanner &&
+            !failed &&
+            !showOptions &&
+            FocusManager.instance.highlightMode == FocusHighlightMode.touch)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 24,
+            child: ExcludeFocus(child: liveTouchBar()),
           ),
         if (onBackup && !failed)
           Positioned(

@@ -9,6 +9,20 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.34.0 — direto ao toque, abrir no último canal e recuar no direto
+
+- Telemóvel/tablet: tocar no canal em direto mostra, com o mini-guia, uma
+  barra de botões (sair, canal anterior/seguinte, recuar 10 s, pausa,
+  opções). Com comando ou rato não aparece.
+- Definições > Ao abrir > "Abrir no último canal": a app liga logo no
+  canal que estava a ver, como uma box (por perfil; desligado por omissão,
+  nunca em modo anónimo nem no perfil Crianças).
+- Recuar no direto: a app guarda cerca de 1 minuto do que já passou;
+  deslizar para a esquerda (ou o botão) recua 10 s sem voltar a pedir ao
+  servidor. Fora do modo baixa latência.
+- Registo de erros e "Enviar ao suporte" tiram também o utilizador e a
+  palavra-passe dos endereços curtos das listas M3U.
+
 ## 0.33.0 — continuar a ouvir e filas sem transbordar
 
 - Início: nova fila "Continuar a ouvir" com o rádio, os episódios de
