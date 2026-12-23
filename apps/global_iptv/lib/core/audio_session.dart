@@ -191,6 +191,7 @@ class AudioSession extends ChangeNotifier {
     Duration duration,
     bool done,
     bool audiobook,
+    List<AudioTrack> queue,
   )?
   onListen;
 
@@ -272,7 +273,7 @@ class AudioSession extends ChangeNotifier {
     await e.setRate(speed);
     await e.play();
     onActive?.call();
-    onListen?.call(track, start, Duration.zero, false, audiobook);
+    onListen?.call(track, start, Duration.zero, false, audiobook, queue);
     try {
       final read = await e.tags();
       if (generation != _metadataGeneration) return;
@@ -446,6 +447,7 @@ class AudioSession extends ChangeNotifier {
       d,
       done || _currentCompleted,
       audiobook,
+      queue,
     );
     if (track.live) return;
     if (track.onProgress != null) {

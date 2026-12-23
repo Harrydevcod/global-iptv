@@ -1,3 +1,5 @@
+import '../core/operator_config.dart';
+import 'operator_messages.dart';
 import '../core/start_prefs.dart';
 import 'dart:async';
 
@@ -38,7 +40,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.34.0',
+  defaultValue: '0.35.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -98,6 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         progress.load(),
         trailerFinder.load(),
         startPrefs.load(),
+        operatorConfig.load(),
       ]).then((_) {
         if (!mounted) return;
         tmdbKey.text = trailerFinder.tmdbKey;
@@ -982,6 +985,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
+                      if (operatorConfig.config.support.isNotEmpty)
+                        ListTile(
+                          key: const ValueKey('contacto-suporte'),
+                          leading: const Icon(Icons.support_agent),
+                          title: Text(tr('Suporte')),
+                          subtitle: Text(operatorConfig.config.support),
+                        ),
+                      if (operatorConfig.config
+                          .active(DateTime.now(), currentPlatformName)
+                          .isNotEmpty)
+                        ListTile(
+                          key: const ValueKey('mensagens-operador'),
+                          leading: const Icon(Icons.campaign_outlined),
+                          title: Text(tr('Mensagens do operador')),
+                          subtitle: Text(
+                            tr('{0} ativas', [
+                              operatorConfig.config
+                                  .active(DateTime.now(), currentPlatformName)
+                                  .length,
+                            ]),
+                          ),
+                          onTap: () async {
+                            for (final m in operatorConfig.config.active(
+                              DateTime.now(),
+                              currentPlatformName,
+                            )) {
+                              if (!mounted) return;
+                              await showOperatorMessage(context, m);
+                            }
+                          },
+                        ),
                       ListTile(
                         key: const ValueKey('enviar-suporte'),
                         leading: const Icon(Icons.qr_code_2),

@@ -17,6 +17,7 @@ import 'core/content_language.dart';
 import 'core/downloads.dart';
 import 'core/audio_prefs.dart';
 import 'core/audio_session.dart' show audioSession;
+import 'core/audio_session.dart' as audio show AudioTrack;
 import 'core/local_library.dart';
 import 'core/local_thumbs.dart';
 import 'core/local_metadata.dart';
@@ -45,6 +46,8 @@ import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
 import 'core/listen_history.dart';
 import 'core/start_prefs.dart';
+import 'core/operator_config.dart';
+import 'tv/operator_messages.dart';
 import 'core/podcasts.dart' show PodcastStore;
 import 'core/category_info.dart';
 import 'core/night_mode.dart';
@@ -138,15 +141,17 @@ Future<void> main(List<String> args) async {
         duration,
       );
   // "Continuar a ouvir": rádio, podcasts, música e audiolivros.
-  audioSession.onListen = (track, position, duration, done, book) => unawaited(
-    listenHistory.record(
-      track,
-      position: position,
-      duration: duration,
-      done: done,
-      audiobook: book,
-    ),
-  );
+  audioSession.onListen = (track, position, duration, done, book, queue) =>
+      unawaited(
+        listenHistory.record(
+          track,
+          position: position,
+          duration: duration,
+          done: done,
+          audiobook: book,
+          queue: queue,
+        ),
+      );
   unawaited(localLibrary.load());
   localLibrary.startAutoScan();
   unawaited(
@@ -200,6 +205,25 @@ class _GlobalIptvState extends State<GlobalIptv> {
     if (autoUpdateChecks && widget.home == null && appUpdater.supported) {
       unawaited(_checkUpdates());
     }
+    if (autoUpdateChecks && widget.home == null) {
+      unawaited(_checkOperator());
+    }
+  }
+
+  /// Mensagens do operador: mostra-as no ecrã inicial, nunca por cima de
+  /// um vídeo (ficam para a próxima abertura).
+  Future<void> _checkOperator() async {
+    await operatorConfig.load();
+    await Future<void>.delayed(const Duration(seconds: 5));
+    await operatorConfig.refresh();
+    final navigator = appNavigator.currentState;
+    if (!mounted || navigator == null) return;
+    if (navigator.canPop() || !appLanguageChosen.value) return;
+    await showPendingOperatorNotices(
+      navigator.context,
+      operatorConfig,
+      version: appVersion,
+    );
   }
 
   /// Versão nova: avisa no ecrã inicial (nunca por cima de um vídeo).
@@ -872,17 +896,23 @@ class _HomeScreenState extends State<HomeScreen> {
     var resume = item.live ? Duration.zero : item.position;
     final saved = podcasts?.resumeFor(item.path) ?? Duration.zero;
     if (saved > resume) resume = saved;
+    final track = item.toTrack(
+      onProgress: podcasts == null
+          ? null
+          : (position, duration, done) =>
+                podcasts!.record(item.path, position, duration, done),
+    );
+    // Álbum ou livro: volta com a fila toda, na faixa onde estava.
+    final queue = item.queue.contains(item.path)
+        ? [
+            for (final path in item.queue)
+              path == item.path ? track : localAudioTrack(path, item),
+          ]
+        : [track];
     try {
       await audioSession.playQueue(
-        [
-          item.toTrack(
-            onProgress: podcasts == null
-                ? null
-                : (position, duration, done) =>
-                      podcasts!.record(item.path, position, duration, done),
-          ),
-        ],
-        0,
+        queue,
+        queue.indexOf(track),
         audiobook: item.audiobook,
         resume: resume,
       );
@@ -896,6 +926,33 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (mounted) await NowPlayingScreen.open(context);
     await refreshLastChannel();
+  }
+
+  /// Faixa do álbum a partir do disco (nome e capa da biblioteca local).
+  static audio.AudioTrack localAudioTrack(String path, Listened from) {
+    String? title;
+    for (final t in localLibrary.catalog.titles) {
+      if (t is LocalShow) {
+        for (final e in t.episodes) {
+          if (e.video.path == path) title = e.title;
+        }
+      } else if (t.videos.any((v) => v.path == path)) {
+        title = t.title;
+      }
+      if (title != null) break;
+    }
+    if (title == null) {
+      final name = path.split(RegExp(r'[\\/]')).last;
+      final dot = name.lastIndexOf('.');
+      title = dot > 0 ? name.substring(0, dot) : name;
+    }
+    return audio.AudioTrack(
+      path: path,
+      title: title,
+      subtitle: from.subtitle,
+      group: from.group,
+      cover: from.cover,
+    );
   }
 
   static IconData listenIcon(Listened item) => switch (item.kind) {

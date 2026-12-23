@@ -9,6 +9,17 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.35.0 — mensagens do operador e álbum inteiro em Continuar a ouvir
+
+- Mensagens do operador: a app lê `operador/config.json` do ramo
+  `operador` (editável no GitHub) ao abrir. Mostra cada mensagem uma vez
+  no Início (nunca por cima de vídeo), pede para atualizar abaixo da
+  `minVersion`, e mostra o contacto de suporte em Definições > Sobre.
+  Só texto: servidores e contas nunca vêm deste ficheiro. Instruções em
+  `operador/LEIA-ME.md` nesse ramo.
+- Continuar a ouvir: música e audiolivros do disco voltam com o álbum ou
+  livro inteiro na fila, na faixa onde estava.
+
 ## 0.34.0 — direto ao toque, abrir no último canal e recuar no direto
 
 - Telemóvel/tablet: tocar no canal em direto mostra, com o mini-guia, uma

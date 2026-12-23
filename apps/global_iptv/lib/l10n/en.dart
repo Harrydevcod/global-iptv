@@ -1194,4 +1194,11 @@ const enStrings = <String, String>{
   'A app liga logo no canal que estava a ver, como uma box. Voltar mostra o Início.':
       'The app starts straight on the channel you were watching, like a set-top box. Back shows Home.',
   'Recuar 10 s': 'Back 10 s',
+  'Entendi': 'Got it',
+  'Atualize a app': 'Update the app',
+  'Esta versão já não é suportada. Instale a {0} ou mais recente em Definições > Sobre > Procurar atualizações.':
+      'This version is no longer supported. Install {0} or newer in Settings > About > Check for updates.',
+  'Suporte': 'Support',
+  'Mensagens do operador': 'Messages from your provider',
+  '{0} ativas': '{0} active',
 };

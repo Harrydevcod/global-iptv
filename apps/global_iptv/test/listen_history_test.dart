@@ -106,7 +106,7 @@ void main() {
   test('a sessão de áudio avisa ao abrir rádio e ao guardar', () async {
     final calls = <(String, bool)>[];
     final s = AudioSession(backend: FakeBackend.new)
-      ..onListen = (t, p, d, done, book) => calls.add((t.title, t.live));
+      ..onListen = (t, p, d, done, book, queue) => calls.add((t.title, t.live));
     await s.playQueue([radio], 0);
     expect(calls.first, ('Rádio Morabeza', true));
     await s.stop();
@@ -129,5 +129,33 @@ void main() {
     expect(t.source, 'podcast');
     expect(t.live, isFalse);
     expect(l.fraction, 0.25);
+  });
+  test('álbum local guarda a fila toda; rádio e podcast não', () async {
+    final h = ListenHistory();
+    final album = [
+      for (var i = 0; i < 3; i++)
+        AudioTrack(path: '/m/$i.mp3', title: 'Faixa $i', group: 'Álbum'),
+    ];
+    await h.record(
+      album[1],
+      position: const Duration(seconds: 40),
+      duration: const Duration(minutes: 3),
+      done: false,
+      audiobook: false,
+      queue: album,
+    );
+    expect(h.items.single.queue, ['/m/0.mp3', '/m/1.mp3', '/m/2.mp3']);
+    final again = ListenHistory();
+    await again.load();
+    expect(again.items.single.queue.length, 3);
+    await h.record(
+      radio,
+      position: Duration.zero,
+      duration: Duration.zero,
+      done: false,
+      audiobook: false,
+      queue: [radio, radio],
+    );
+    expect(h.items.first.queue, isEmpty);
   });
 }

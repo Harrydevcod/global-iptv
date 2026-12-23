@@ -22,6 +22,7 @@ class Listened {
     this.restricted = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
+    this.queue = const [],
     required this.at,
   });
 
@@ -35,6 +36,9 @@ class Listened {
   final bool restricted;
   final Duration position;
   final Duration duration;
+
+  /// Conteúdo local: o álbum/livro inteiro, para retomar com a fila toda.
+  final List<String> queue;
   final DateTime at;
 
   bool get live => kind == ListenKind.radio;
@@ -73,6 +77,7 @@ class Listened {
         restricted: restricted,
         position: position ?? this.position,
         duration: duration ?? this.duration,
+        queue: queue,
         at: at ?? this.at,
       );
 
@@ -87,6 +92,7 @@ class Listened {
     if (restricted) 'r': true,
     'pos': position.inMilliseconds,
     'dur': duration.inMilliseconds,
+    if (queue.isNotEmpty) 'q': queue,
     'at': at.millisecondsSinceEpoch,
   };
 
@@ -107,6 +113,11 @@ class Listened {
       restricted: j['r'] == true,
       position: Duration(milliseconds: n(j['pos'])),
       duration: Duration(milliseconds: n(j['dur'])),
+      queue: [
+        if (j['q'] is List)
+          for (final q in j['q'] as List)
+            if (q is String) q,
+      ],
       at: DateTime.fromMillisecondsSinceEpoch(n(j['at'])),
     );
   }
@@ -164,6 +175,7 @@ class ListenHistory {
     required Duration duration,
     required bool done,
     required bool audiobook,
+    List<AudioTrack> queue = const [],
     DateTime? now,
   }) async {
     if (privateMode) return;
@@ -195,6 +207,9 @@ class ListenHistory {
         restricted: track.restricted,
         position: track.live ? Duration.zero : position,
         duration: track.live ? Duration.zero : duration,
+        queue: kind == ListenKind.local && queue.length > 1
+            ? [for (final t in queue.take(300)) t.path]
+            : const [],
         at: at,
       );
       final wasFirst = _items.isNotEmpty && _items.first.path == track.path;
