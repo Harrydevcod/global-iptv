@@ -44,6 +44,7 @@ import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
 import 'core/category_info.dart';
 import 'core/user_country.dart';
+import 'tv/brand.dart';
 import 'tv/country_settings.dart';
 import 'tv/radio_screen.dart';
 import 'tv/podcasts_screen.dart';
@@ -216,19 +217,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
     scrollBehavior: const MaterialScrollBehavior().copyWith(
       dragDevices: PointerDeviceKind.values.toSet(),
     ),
-    theme: tvTheme(
-      ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xff090e1c),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xffa77cff),
-          // Secundária roxa (a predefinida era verde-água e destoava).
-          secondary: Color(0xffa77cff),
-          secondaryContainer: Color(0xff3b2f63),
-          onSecondaryContainer: Colors.white,
-          surface: Color(0xff151b2d),
-        ),
-      ),
-    ),
+    theme: appTheme(),
     navigatorKey: appNavigator,
     builder: (context, child) => TvNavigation(
       child: home != null
@@ -238,6 +227,45 @@ class _GlobalIptvState extends State<GlobalIptv> {
     home: home ?? const LanguageGate(child: HomeScreen()),
   );
 }
+
+/// Tema da app (azul + laranja da marca, letra Noto Sans).
+ThemeData appTheme() => tvTheme(
+  ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    fontFamily: Brand.font,
+    // Mínimos para ler a 3 m (Amazon Fire TV: corpo >= 14sp; Material: 11-12).
+    textTheme: const TextTheme(
+      labelSmall: TextStyle(fontSize: 12.5),
+      bodySmall: TextStyle(fontSize: 13),
+      labelMedium: TextStyle(fontSize: 13),
+    ),
+    scaffoldBackgroundColor: Brand.bg,
+    colorScheme: const ColorScheme.dark(
+      primary: Brand.primary,
+      onPrimary: Brand.onPrimary,
+      primaryContainer: Brand.primaryContainer,
+      onPrimaryContainer: Brand.ink,
+      secondary: Brand.primary,
+      onSecondary: Brand.onPrimary,
+      secondaryContainer: Brand.primaryContainer,
+      onSecondaryContainer: Brand.ink,
+      tertiary: Brand.accent,
+      onTertiary: Brand.onAccent,
+      error: Brand.danger,
+      surface: Brand.bg,
+      onSurface: Brand.ink,
+      onSurfaceVariant: Brand.muted,
+      surfaceContainerLowest: Brand.bg,
+      surfaceContainerLow: Brand.bgDeep,
+      surfaceContainer: Brand.surfaceBar,
+      surfaceContainerHigh: Brand.surface,
+      surfaceContainerHighest: Brand.surfaceFocus,
+      outline: Brand.outline,
+      outlineVariant: Color(0xff34435e),
+    ),
+  ),
+);
 
 /// "Ver agora" num lembrete: abre o canal em direto, com o mini-guia.
 void openReminder(Reminder reminder) {
@@ -563,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xffa77cff),
+                      color: Color(0xff89bcf5),
                     ),
                   ),
                   if (!compactNav) ...[
@@ -596,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> {
           tooltip: privateMode ? 'Modo anónimo ligado' : tr('Modo anónimo'),
           onPressed: togglePrivate,
           isSelected: privateMode,
-          color: privateMode ? const Color(0xffff9800) : null,
+          color: privateMode ? const Color(0xfff59942) : null,
           icon: Icon(
             privateMode ? Icons.visibility_off : Icons.visibility_off_outlined,
           ),
@@ -872,7 +900,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: tr('Rádio'),
               subtitle: tr('Estações de Cabo Verde e do mundo'),
               icon: Icons.radio,
-              accent: const Color(0xffa78bfa),
+              accent: const Color(0xff89bcf5),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
@@ -885,7 +913,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: tr('Podcasts'),
               subtitle: tr('Programas e episódios por RSS'),
               icon: Icons.podcasts,
-              accent: const Color(0xffa78bfa),
+              accent: const Color(0xff89bcf5),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
@@ -896,7 +924,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: tr('As minhas contas'),
             subtitle: tr('Xtream guardadas'),
             icon: Icons.manage_accounts_outlined,
-            accent: const Color(0xffff9800),
+            accent: const Color(0xfff59942),
             onPressed: openXtream,
           ),
         ],
@@ -1331,7 +1359,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       error ??
           (xtreamMaxConnections == 1
               ? tr(
-                  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixa a gravar e vê mais tarde.',
+                  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixe a gravar e veja mais tarde.',
                 )
               : tr('A gravar. Fica em Transferências.')),
     );
@@ -1614,7 +1642,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (steppedDown) {
       return tier == null
           ? 'Qualidade reduzida (rede fraca)'
-          : '$tier · rede fraca';
+          : '$tier   rede fraca';
     }
     return tier == null ? 'Melhor versão' : tr('Melhor versão: {0}', [tier]);
   }
@@ -2277,7 +2305,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   size: 64,
                   color: castError != null
                       ? theme.colorScheme.error
-                      : const Color(0xFFFF8A00),
+                      : const Color(0xfff59942),
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -2670,7 +2698,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         duration: const Duration(milliseconds: 250),
         child: AppBar(
           title: Text(current.title),
-          backgroundColor: const Color(0xb3090e1c),
+          backgroundColor: const Color(0xb3141d2e),
           elevation: 0,
           scrolledUnderElevation: 0,
           // Toque (telemóvel/PC): enviar para a TV e opções à vista. Fora
@@ -2682,7 +2710,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 tooltip: casting == null
                     ? tr('Enviar para a TV')
                     : tr('A enviar para {0}', [casting!.name]),
-                color: casting == null ? null : const Color(0xffff9800),
+                color: casting == null ? null : const Color(0xfff59942),
                 icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
                 onPressed: () => unawaited(startCast()),
               ),
@@ -2757,9 +2785,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xdd090e1c),
+                  color: const Color(0xdd141d2e),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xffff9800)),
+                  border: Border.all(color: const Color(0xfff59942)),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -2810,7 +2838,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xdd090e1c),
+                color: const Color(0xdd141d2e),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Padding(
@@ -2914,10 +2942,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: Text(
                       tierOf(playing.title) == null
                           ? tr(
-                              'A rede não está a chegar para este canal. Liga por cabo ou Wi-Fi de 5 GHz.',
+                              'A rede não está a chegar para este canal. Ligue por cabo ou Wi-Fi de 5 GHz.',
                             )
                           : tr(
-                              'A rede não está a chegar para {0}. Liga por cabo, Wi-Fi de 5 GHz ou escolhe Poupar dados em Definições.',
+                              'A rede não está a chegar para {0}. Ligue por cabo, Wi-Fi de 5 GHz ou escolha Poupar dados em Definições.',
                               [tierOf(playing.title)!.label],
                             ),
                       textAlign: TextAlign.center,

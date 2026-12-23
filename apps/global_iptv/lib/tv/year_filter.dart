@@ -93,8 +93,8 @@ class YearFilterButton extends StatelessWidget {
           style: current == null
               ? null
               : OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xffff9800),
-                  side: const BorderSide(color: Color(0xffff9800)),
+                  foregroundColor: const Color(0xfff59942),
+                  side: const BorderSide(color: Color(0xfff59942)),
                 ),
         ),
       ),

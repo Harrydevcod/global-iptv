@@ -2,6 +2,8 @@ import 'dart:async';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
+import 'brand.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -147,7 +149,7 @@ class _PosterCardState extends State<PosterCard> {
   }) => Tooltip(
     message: tooltip,
     child: Material(
-      color: primary ? Colors.white : const Color(0xcc151b2d),
+      color: primary ? Colors.white : const Color(0xcc1e2a42),
       shape: CircleBorder(
         side: BorderSide(
           color: primary ? Colors.white : const Color(0xaaffffff),
@@ -163,7 +165,7 @@ class _PosterCardState extends State<PosterCard> {
           child: Icon(
             icon,
             size: 18,
-            color: primary ? const Color(0xff0b1020) : Colors.white,
+            color: primary ? const Color(0xff141d2e) : Colors.white,
           ),
         ),
       ),
@@ -182,7 +184,7 @@ class _PosterCardState extends State<PosterCard> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x000b1020), Color(0xee0b1020)],
+          colors: [Color(0x00141d2e), Color(0xee141d2e)],
         ),
       ),
       // Só rato e toque: com o comando, OK abre e "segurar OK" dá a lista.
@@ -226,20 +228,14 @@ class _PosterCardState extends State<PosterCard> {
   );
 
   Widget fallback() => Container(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xff2a1f55), Color(0xff0d2a3a)],
-      ),
-    ),
+    color: const Color(0xff24324d),
     alignment: Alignment.center,
     child: Text(
       posterInitials(widget.title),
       style: const TextStyle(
-        fontSize: 34,
-        fontWeight: FontWeight.w800,
-        color: Color(0x99ffffff),
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        color: Color(0xffaebacb),
       ),
     ),
   );
@@ -260,14 +256,14 @@ class _PosterCardState extends State<PosterCard> {
           boxShadow: focused ? tvFocusGlow : null,
         ),
         child: Material(
-          color: const Color(0xff151b2d),
+          color: const Color(0xff1e2a42),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
               color: focused
                   ? tvFocusColor
                   : widget.selected
-                  ? const Color(0xffff8a3d)
+                  ? const Color(0xfff59942)
                   : const Color(0x22ffffff),
               width: focused || widget.selected ? 3 : 1,
             ),
@@ -304,7 +300,7 @@ class _PosterCardState extends State<PosterCard> {
                           right: 6,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: const Color(0xdd090e1c),
+                              color: const Color(0xdd141d2e),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Padding(
@@ -312,14 +308,7 @@ class _PosterCardState extends State<PosterCard> {
                                 horizontal: 6,
                                 vertical: 2,
                               ),
-                              child: Text(
-                                '★ ${rating.toStringAsFixed(1)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xffffb74d),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              child: RatingText(rating),
                             ),
                           ),
                         ),
@@ -512,7 +501,7 @@ class ChannelLogo extends StatelessWidget {
     final icon = Icon(
       fallback,
       size: size * 0.6,
-      color: const Color(0xffa77cff),
+      color: const Color(0xff89bcf5),
     );
     return SizedBox(
       width: size,

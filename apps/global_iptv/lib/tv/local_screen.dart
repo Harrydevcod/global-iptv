@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 
+import 'brand.dart';
 import '../core/audio_session.dart';
 import '../core/downloads.dart' show formatBytes;
 import '../core/local_library.dart';
@@ -35,11 +36,11 @@ String subtitleSummary(List<LocalSubtitle> subs) {
       if (s.language != null) s.language!.split('-').first.toUpperCase(),
   };
   if (codes.isEmpty) return subs.isEmpty ? '' : tr('legendas');
-  return codes.join(' · ');
+  return codes.join('   ');
 }
 
 String _join(List<String?> parts) =>
-    parts.where((s) => s != null && s.isNotEmpty).join(' · ');
+    parts.where((s) => s != null && s.isNotEmpty).join('   ');
 
 /// "Conteúdo local": filmes, séries e documentários de discos, pens e
 /// cartões SD ligados a este aparelho.
@@ -619,7 +620,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                   ]),
                 if (t.collections.isNotEmpty) t.collections.join(', '),
               ]),
-              style: const TextStyle(color: Color(0xffb6bfd3)),
+              style: const TextStyle(color: Color(0xffb2bfd2)),
             ),
           ),
           ListTile(
@@ -799,7 +800,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
               leading: const Icon(Icons.folder),
               title: Text(contextFor(f).basename(f)),
               subtitle: Text(
-                tr('{0} vídeos · {1}', [
+                tr('{0} vídeos   {1}', [
                   t.videos
                       .where((v) => contextFor(v.path).dirname(v.path) == f)
                       .length,
@@ -1640,18 +1641,8 @@ class LocalCover extends StatelessWidget {
   final LocalTitle title;
 
   Widget generated() {
-    final hash = title.title.hashCode;
-    final hue = (hash % 360).abs().toDouble();
-    final a = HSLColor.fromAHSL(1, hue, 0.45, 0.28).toColor();
-    final b = HSLColor.fromAHSL(1, (hue + 40) % 360, 0.55, 0.14).toColor();
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [a, b],
-        ),
-      ),
+      color: Brand.monogramFor(title.title),
       padding: const EdgeInsets.all(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1764,7 +1755,7 @@ class QualityTag extends StatelessWidget {
     child: Text(
       text,
       style: const TextStyle(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w800,
         color: Colors.white,
       ),
@@ -1830,7 +1821,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: Material(
-                    color: const Color(0xff151b2d),
+                    color: const Color(0xff1e2a42),
                     child: CallbackShortcuts(
                       bindings: {
                         const SingleActivator(LogicalKeyboardKey.contextMenu):
@@ -1858,7 +1849,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                                     QualityTag(
                                       q.label,
                                       color: q.resolution == VideoResolution.uhd
-                                          ? const Color(0xddff9800)
+                                          ? const Color(0xddf59942)
                                           : const Color(0xcc000000),
                                     ),
                                   if (t.hasSubtitles) ...[
@@ -1902,8 +1893,16 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                               Positioned(
                                 bottom: 6,
                                 left: 6,
-                                child: QualityTag(
-                                  '★ ${t.rating!.toStringAsFixed(1)}',
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xcc000000),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: RatingText(t.rating!, size: 11),
                                 ),
                               ),
                           ],
@@ -1925,7 +1924,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
               titleCaption(t),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xffb6bfd3)),
+              style: const TextStyle(fontSize: 12, color: Color(0xffb2bfd2)),
             ),
           ],
         ),
@@ -2156,7 +2155,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
     final avatar = CircleAvatar(
       backgroundColor: watched
           ? const Color(0xff2e7d32)
-          : const Color(0xff222b45),
+          : const Color(0xff2a3a58),
       child: watched
           ? const Icon(Icons.check, color: Colors.white)
           : Text(
@@ -2217,10 +2216,10 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
 
   String entryTitle(LocalEpisode x) {
     final show = widget.show;
-    if (grouped) return '${show.title} · ${x.title}';
+    if (grouped) return '${show.title}   ${x.title}';
     return '${show.title} ${x.code}'
         '${partText(x) == null ? '' : ' (${partText(x)})'}'
-        '${x.title.isEmpty ? '' : ' · ${x.title}'}';
+        '${x.title.isEmpty ? '' : '   ${x.title}'}';
   }
 
   void playFrom(List<LocalEpisode> all, LocalEpisode e) => widget.onPlay(
@@ -2251,7 +2250,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
             show.quality.label,
             if (show.genres.isNotEmpty) show.genres.take(3).map(tr).join(', '),
           ]),
-          style: const TextStyle(color: Color(0xffb6bfd3)),
+          style: const TextStyle(color: Color(0xffb2bfd2)),
         ),
         if (show.overview != null) ...[
           const SizedBox(height: 8),
@@ -2623,7 +2622,7 @@ class _MergePickerState extends State<MergePicker> {
                     leading: Icon(categoryIcon(x.category)),
                     title: Text(x.displayTitle),
                     subtitle: Text(
-                      tr('{0} vídeos · {1}', [
+                      tr('{0} vídeos   {1}', [
                         x.videos.length,
                         contextFor(
                           x.videos.first.path,

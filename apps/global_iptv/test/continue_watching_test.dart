@@ -22,7 +22,7 @@ void main() {
     );
     await tester.pumpWidget(const GlobalIptv());
     await tester.pumpAndSettle();
-    expect(find.text('CONTINUAR A VER'), findsOneWidget);
+    expect(find.text('Continuar a ver'), findsOneWidget);
     expect(find.text('Ver agora'), findsOneWidget);
     // Atalhos e recentes por baixo do destaque.
     expect(find.text('TV em direto'), findsOneWidget);

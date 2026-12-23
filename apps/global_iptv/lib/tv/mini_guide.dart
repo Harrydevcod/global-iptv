@@ -64,12 +64,12 @@ class MiniGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (current, next) = nowAndNext(programs, now);
-    const muted = TextStyle(fontSize: 17, color: Color(0xffb6bfd3));
+    const muted = TextStyle(fontSize: 17, color: Color(0xffb2bfd2));
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xdd090e1c),
+        color: const Color(0xdd141d2e),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xffa77cff)),
+        border: Border.all(color: const Color(0xff89bcf5)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -117,7 +117,7 @@ class MiniGuide extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: current.progress(now),
                     minHeight: 4,
-                    color: const Color(0xffa77cff),
+                    color: const Color(0xff89bcf5),
                     backgroundColor: const Color(0x33ffffff),
                   ),
                 ),

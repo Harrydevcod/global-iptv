@@ -71,14 +71,14 @@ class _ReminderWatcherState extends State<ReminderWatcher> {
           right: 24,
           bottom: 24,
           child: Material(
-            color: const Color(0xf0151b2d),
+            color: const Color(0xf01e2a42),
             borderRadius: BorderRadius.circular(14),
             child: Container(
               width: 380,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xffff9800)),
+                border: Border.all(color: const Color(0xfff59942)),
               ),
               child: FocusScope(
                 autofocus: true,
@@ -88,7 +88,7 @@ class _ReminderWatcherState extends State<ReminderWatcher> {
                   children: [
                     Text(
                       tr('A começar'),
-                      style: TextStyle(color: Color(0xffff9800)),
+                      style: TextStyle(color: Color(0xfff59942)),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -101,7 +101,7 @@ class _ReminderWatcherState extends State<ReminderWatcher> {
                       ),
                     ),
                     Text(
-                      '${queue.first.channel.title} · '
+                      '${queue.first.channel.title}   '
                       '${formatLocalTime(queue.first.start)}',
                     ),
                     const SizedBox(height: 14),

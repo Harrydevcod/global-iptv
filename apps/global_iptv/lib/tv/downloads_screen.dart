@@ -93,9 +93,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   Widget row(DownloadItem item, List<DownloadItem> group) {
     final entry = playable(item);
-    final size = item.received > 0 ? ' · ${formatBytes(item.received)}' : '';
+    final size = item.received > 0 ? '   ${formatBytes(item.received)}' : '';
     final schedule = item.isRecording
-        ? '${when(item.start!)}–${when(item.end!).split(' ').last} · '
+        ? '${when(item.start!)}–${when(item.end!).split(' ').last}   '
         : '';
     final failed = item.state == DownloadState.failed;
     return ListTile(
@@ -107,7 +107,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           borderRadius: BorderRadius.circular(6),
           child: item.cover.isEmpty
               ? ColoredBox(
-                  color: const Color(0xff222b45),
+                  color: const Color(0xff2a3a58),
                   child: Icon(
                     item.isRecording ? Icons.fiber_manual_record : Icons.movie,
                     color: item.isRecording ? Colors.redAccent : null,
@@ -117,7 +117,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   item.cover,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      const ColoredBox(color: Color(0xff222b45)),
+                      const ColoredBox(color: Color(0xff2a3a58)),
                 ),
         ),
       ),
@@ -190,7 +190,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               padding: EdgeInsets.all(32),
               child: Text(
                 tr(
-                  'Ainda não há nada aqui.\n\nEm filmes e episódios, toca em "Descarregar" para ver sem internet. No leitor de TV ou no guia, usa "Gravar".',
+                  'Ainda não há nada aqui.\n\nEm filmes e episódios, toque em "Descarregar" para ver sem internet. No leitor de TV ou no guia, use "Gravar".',
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -228,14 +228,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               child: Text(
                 tr('{0} neste aparelho{1}{2}', [
                   formatBytes(m.usedBytes),
-                  folder == null ? '' : ' · $folder',
+                  folder == null ? '' : '   $folder',
                   m.suspended
                       ? tr(
-                          '\nEm pausa enquanto vês outro título (a conta só permite 1 ligação).',
+                          '\nEm pausa enquanto vê outro título (a conta só permite 1 ligação).',
                         )
                       : '',
                 ]),
-                style: const TextStyle(color: Color(0xffb6bfd3)),
+                style: const TextStyle(color: Color(0xffb2bfd2)),
               ),
             ),
             if (recordings.isNotEmpty) ...[

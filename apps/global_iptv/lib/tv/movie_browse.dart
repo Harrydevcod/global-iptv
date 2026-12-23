@@ -3,6 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/category_info.dart';
@@ -499,12 +501,11 @@ class FeaturedHero extends StatelessWidget {
         ? (size.height * 0.52).clamp(380.0, 480.0)
         : (size.height * 0.5).clamp(300.0, 520.0);
     final image = posterUrl(info?.backdrop ?? '') ?? posterUrl(item.cover);
-    final meta = [
+    final meta = MetaLine([
       if ((info?.year ?? '').isNotEmpty) info!.year,
       if ((info?.duration ?? '').isNotEmpty) info!.duration,
-      if (ratingOf(item) > 0) '★ ${ratingOf(item).toStringAsFixed(1)}',
       if ((info?.genre ?? '').isNotEmpty) info!.genre,
-    ].join('  ·  ');
+    ], rating: ratingOf(item));
     return SizedBox(
       height: height,
       child: ClipRRect(
@@ -534,9 +535,9 @@ class FeaturedHero extends StatelessWidget {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    Color(0xf20b1020),
-                    Color(0x990b1020),
-                    Color(0x000b1020),
+                    Color(0xf2141d2e),
+                    Color(0x99141d2e),
+                    Color(0x00141d2e),
                   ],
                   stops: [0, 0.45, 0.85],
                 ),
@@ -547,7 +548,7 @@ class FeaturedHero extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.center,
-                  colors: [Color(0xff0b1020), Color(0x000b1020)],
+                  colors: [Color(0xff141d2e), Color(0x00141d2e)],
                 ),
               ),
             ),
@@ -565,14 +566,14 @@ class FeaturedHero extends StatelessWidget {
                     children: [
                       Text(
                         position == null
-                            ? tr(label).toUpperCase()
-                            : '${tr(label).toUpperCase()}  ·  '
+                            ? tr(label)
+                            : '${tr(label)}   '
                                   '${position!.$1 + 1} / ${position!.$2}',
                         style: const TextStyle(
-                          color: Color(0xffff9800),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
-                          fontSize: 12,
+                          color: Color(0xffb2bfd2),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -588,13 +589,7 @@ class FeaturedHero extends StatelessWidget {
                                     : Theme.of(context).textTheme.displaySmall)
                                 ?.copyWith(fontWeight: FontWeight.w900),
                       ),
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          meta,
-                          style: const TextStyle(color: Color(0xffd0d6e6)),
-                        ),
-                      ],
+                      if (!meta.isEmpty) ...[const SizedBox(height: 8), meta],
                       if ((info?.plot ?? '').isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(
@@ -602,7 +597,7 @@ class FeaturedHero extends StatelessWidget {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xffd0d6e6),
+                            color: Color(0xffc9d3e2),
                             height: 1.35,
                           ),
                         ),

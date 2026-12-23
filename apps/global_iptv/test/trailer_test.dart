@@ -141,7 +141,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('trailer-tamanho')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('trailer-recolhido')), findsNothing);
-    expect(find.text('Trailer · Maré Alta'), findsOneWidget);
+    expect(find.text('Trailer   Maré Alta'), findsOneWidget);
     expect(find.byType(Scaffold), findsWidgets);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

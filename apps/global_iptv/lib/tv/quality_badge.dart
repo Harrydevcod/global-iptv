@@ -13,7 +13,7 @@ class QualityBadge extends StatelessWidget {
   final bool upgraded;
 
   Color get color => switch (tier) {
-    VideoTier.uhd => const Color(0xFFFF8A00),
+    VideoTier.uhd => const Color(0xfff59942),
     VideoTier.fhd => const Color(0xFF2F80ED),
     VideoTier.hd => const Color(0xFF27AE60),
     VideoTier.sd => const Color(0xFF828282),
@@ -37,7 +37,7 @@ class QualityBadge extends StatelessWidget {
           tr(label),
           style: TextStyle(
             color: color,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.5,
           ),

@@ -14,12 +14,12 @@ import '../l10n/strings.dart';
 
 /// Cores dos perfis (índice guardado).
 const profileColors = [
-  0xff7c4dff, // violeta
-  0xffff6d00, // laranja
-  0xff00b8d4, // ciano
-  0xff00c853, // verde
-  0xffd81b60, // rosa
-  0xff3d5afe, // azul
+  0xff5c91d6, // azul
+  0xffd08543, // laranja
+  0xff2ea5b8, // ciano
+  0xff2bab6b, // verde
+  0xffd65c7a, // rosa
+  0xffb4922d, // âmbar
 ];
 
 class Profile {

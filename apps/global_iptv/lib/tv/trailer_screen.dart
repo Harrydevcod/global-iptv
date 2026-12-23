@@ -270,8 +270,8 @@ class _TrailerScreenState extends State<TrailerScreen> {
           Expanded(
             child: Text(
               youtubePage
-                  ? tr('Trailer · {0} (pesquisa no YouTube)', [widget.title])
-                  : 'Trailer · ${widget.title}',
+                  ? tr('Trailer   {0} (pesquisa no YouTube)', [widget.title])
+                  : 'Trailer   ${widget.title}',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: widget.compact ? 15 : 18,

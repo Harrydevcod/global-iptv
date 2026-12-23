@@ -243,7 +243,7 @@ class _RadioScreenState extends State<RadioScreen> {
                                     [
                                       station.country,
                                       station.tags,
-                                    ].where((s) => s.isNotEmpty).join(' · '),
+                                    ].where((s) => s.isNotEmpty).join('   '),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),

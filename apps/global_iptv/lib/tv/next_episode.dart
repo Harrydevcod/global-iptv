@@ -27,9 +27,9 @@ class NextEpisodeCard extends StatelessWidget {
     width: 420,
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: const Color(0xf0090e1c),
+      color: const Color(0xf0141d2e),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xffff9800)),
+      border: Border.all(color: const Color(0xfff59942)),
     ),
     child: FocusScope(
       autofocus: true,
@@ -39,7 +39,7 @@ class NextEpisodeCard extends StatelessWidget {
         children: [
           Text(
             tr('Próximo episódio em {0} s', [seconds]),
-            style: const TextStyle(color: Color(0xffff9800)),
+            style: const TextStyle(color: Color(0xfff59942)),
           ),
           const SizedBox(height: 6),
           Text(

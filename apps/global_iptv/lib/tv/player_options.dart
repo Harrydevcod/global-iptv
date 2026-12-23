@@ -147,7 +147,7 @@ class PlayerOptionsPanel extends StatelessWidget {
         style: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: Color(0xffff9800),
+          color: Color(0xfff59942),
         ),
       ),
     );
@@ -366,7 +366,7 @@ class PlayerOptionsPanel extends StatelessWidget {
             // vídeo que está por trás.
             child: RepaintBoundary(
               child: Material(
-                color: const Color(0xff090e1c),
+                color: const Color(0xff141d2e),
                 child: SizedBox(
                   width: 340,
                   // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor

@@ -216,7 +216,7 @@ class VideoQuality {
     if (dolbyVision) 'Dolby Vision' else if (hdr) 'HDR',
     ?codec,
     ?source,
-  ].join(' · ');
+  ].join('   ');
 
   VideoQuality merge(VideoQuality other) => VideoQuality(
     resolution: other.resolution ?? resolution,

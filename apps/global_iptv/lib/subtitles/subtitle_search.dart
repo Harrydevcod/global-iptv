@@ -283,7 +283,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                           r.language,
                           r.provider.name,
                           if (r.downloads > 0) '${r.downloads} descargas',
-                        ].where((s) => s.isNotEmpty).join(' · '),
+                        ].where((s) => s.isNotEmpty).join('   '),
                       ),
                       onTap: busy ? null : () => pick(r),
                     );

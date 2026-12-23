@@ -110,13 +110,13 @@ class PrivateModeBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     decoration: BoxDecoration(
-      color: const Color(0x33ff9800),
+      color: const Color(0x33f59942),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xffff9800)),
+      border: Border.all(color: const Color(0xfff59942)),
     ),
     child: Row(
       children: [
-        Icon(Icons.visibility_off, color: Color(0xffff9800)),
+        Icon(Icons.visibility_off, color: Color(0xfff59942)),
         SizedBox(width: 12),
         Expanded(
           child: Text(

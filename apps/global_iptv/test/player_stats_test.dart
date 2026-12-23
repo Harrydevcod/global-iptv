@@ -24,7 +24,7 @@ void main() {
       ),
     );
     expect(lines['Resolução'], '1920×1080');
-    expect(lines['Vídeo'], 'h264 · 25 fps');
+    expect(lines['Vídeo'], 'h264   25 fps');
     expect(lines['Descodificação'], 'por hardware (d3d11va)');
     expect(lines['Débito do vídeo'], '6.5 Mbit/s');
     expect(lines['A receber'], '10.0 Mbit/s');

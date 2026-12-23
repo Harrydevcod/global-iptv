@@ -100,7 +100,7 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
                           lastRegion = c.region,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: Color(0xffff9800),
+                            color: Color(0xfff59942),
                           ),
                         ),
                       ),

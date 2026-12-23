@@ -88,7 +88,7 @@ class _PinDialogState extends State<PinDialog> {
                     child: Icon(
                       i < digits.length ? Icons.circle : Icons.circle_outlined,
                       size: 18,
-                      color: const Color(0xffff9800),
+                      color: const Color(0xfff59942),
                     ),
                   ),
               ],

@@ -51,7 +51,7 @@ List<(String, String)> statsLines(
         if (codec.isNotEmpty) codec.split(' ').first,
         if (fps != null && fps > 0)
           '${fps.toStringAsFixed(fps % 1 == 0 ? 0 : 2)} fps',
-      ].join(' · '),
+      ].join('   '),
     ));
   }
   final hw = p['hwdec-current'] ?? '';
@@ -252,7 +252,7 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
       decoration: BoxDecoration(
         color: const Color(0xcc000000),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x55ff9800)),
+        border: Border.all(color: const Color(0x55f59942)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -264,7 +264,7 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
                 child: Text(
                   tr('Estatísticas do vídeo'),
                   style: TextStyle(
-                    color: Color(0xffff9800),
+                    color: Color(0xfff59942),
                     fontWeight: FontWeight.w600,
                   ),
                 ),

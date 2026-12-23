@@ -249,7 +249,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           item.kind == XtreamKind.movie
                               ? Icons.movie_outlined
                               : Icons.video_library_outlined,
-                          color: const Color(0xffa77cff),
+                          color: const Color(0xff89bcf5),
                         ),
                 ),
                 const SizedBox(width: 12),
@@ -304,7 +304,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       tooltip: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
       icon: Icon(
         favorite ? Icons.star : Icons.star_border,
-        color: favorite ? const Color(0xffffb74d) : null,
+        color: favorite ? const Color(0xffffb26b) : null,
       ),
       onPressed: () async {
         await library.toggleFavorite(entry);
@@ -401,7 +401,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final account = active.account;
     final now = DateTime.now();
     final (icon, color, state) = switch (connected) {
-      null => (Icons.sync, const Color(0xffb6bfd3), 'A verificar a ligação…'),
+      null => (Icons.sync, const Color(0xffb2bfd2), 'A verificar a ligação…'),
       true => (Icons.check_circle, const Color(0xff4caf50), 'Ligada'),
       false => (Icons.cloud_off, const Color(0xffff7043), tr('Sem ligação')),
     };
@@ -424,7 +424,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr('Fonte ativa: {0} · {1}', [
+                    tr('Fonte ativa: {0}   {1}', [
                       catalogName,
                       active.base.host,
                     ]),
@@ -436,7 +436,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(details.join(' · '), style: TextStyle(color: color)),
+                  Text(details.join('   '), style: TextStyle(color: color)),
                   if (connectionError != null) ...[
                     const SizedBox(height: 4),
                     Text(connectionError!),
@@ -611,7 +611,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         key: const ValueKey('atualizar-agora'),
         tooltip: at == null
             ? 'Atualizar agora'
-            : '${catalogUpdatedLabel(at)} · Atualizar agora',
+            : '${catalogUpdatedLabel(at)}   Atualizar agora',
         onPressed: refreshing ? null : () => refreshNow(index),
         icon: const Icon(Icons.refresh),
       );
@@ -1360,7 +1360,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     String groupLabel(XtreamCategory group) =>
         parental.isLocked(groupKey(group.id), group.name)
-        ? '🔒 ${group.name}'
+        ? '${group.name} (${tr('com PIN')})'
         : group.name;
 
     Widget groupItem(XtreamCategory group, {bool clean = false}) => sideItem(
@@ -1837,7 +1837,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                             visible.length == 1 ? kindOne : kindWord,
                             query,
                           ]),
-                    style: const TextStyle(color: Color(0xffb6bfd3)),
+                    style: const TextStyle(color: Color(0xffb2bfd2)),
                   ),
               ],
             ),
@@ -1892,7 +1892,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     startAt: live ? null : progress.resumeAt(entry),
                     onStopped: savePreviewProgress,
                     subtitle: !live && item!.rating.isNotEmpty
-                        ? '★ ${item.rating}'
+                        ? '${tr('Nota')} ${item.rating}'
                         : null,
                     videoBuilder: widget.previewVideoBuilder,
                     onMaximize: () => maximize(item!, visible),
@@ -2021,7 +2021,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             children: [
               for (final (value, label) in [
                 (0, tr('Todos os canais')),
-                (1, '★ Favoritos'),
+                (1, 'Favoritos'),
                 (2, 'Recentes'),
               ])
                 ChoiceChip(
@@ -2100,7 +2100,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           const Icon(
                             Icons.category_outlined,
                             size: 48,
-                            color: Color(0xffa77cff),
+                            color: Color(0xff89bcf5),
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -2480,7 +2480,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
           tr('Continuar a ver'),
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: Color(0xffff9800),
+            color: Color(0xfff59942),
           ),
         ),
       ),
@@ -3021,12 +3021,12 @@ class _SeasonsViewState extends State<_SeasonsView> {
         ),
         const SizedBox(height: 12),
         Text(
-          tr('{0} {1} · {2} episódios', [
+          tr('{0} {1}   {2} episódios', [
             seasons.length,
             seasons.length == 1 ? tr('temporada') : tr('temporadas'),
             ordered.length,
           ]),
-          style: const TextStyle(color: Color(0xffb6bfd3)),
+          style: const TextStyle(color: Color(0xffb2bfd2)),
         ),
         if (!widget.screen.sensitive) ...[
           const SizedBox(height: 12),
@@ -3091,7 +3091,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                             item.cover,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              color: const Color(0xff222b45),
+                              color: const Color(0xff2a3a58),
                               alignment: Alignment.center,
                               child: Text('$number'),
                             ),
@@ -3099,7 +3099,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         ),
                       )
                     : CircleAvatar(
-                        backgroundColor: const Color(0xff222b45),
+                        backgroundColor: const Color(0xff2a3a58),
                         child: Text('$number'),
                       ),
                 title: Text(title),
@@ -3109,7 +3109,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         plot,
                         maxLines: phone ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xffb6bfd3)),
+                        style: const TextStyle(color: Color(0xffb2bfd2)),
                       ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

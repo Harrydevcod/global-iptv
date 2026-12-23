@@ -18,7 +18,7 @@ PhoneLoginTexts phoneLoginTexts() => PhoneLoginTexts(
   username: tr('Utilizador'),
   password: tr('Palavra-passe'),
   send: tr('Enviar para a TV'),
-  done: tr('Pronto! Veja a TV: a conta está a ser ligada.'),
+  done: tr('Pronto. Veja a TV: a conta está a ser ligada.'),
   missing: tr('Preencha o servidor, o utilizador e a palavra-passe.'),
 );
 

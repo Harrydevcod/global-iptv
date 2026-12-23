@@ -1,7 +1,7 @@
 name: global_iptv
 description: Leitor IPTV para fontes fornecidas pelo utilizador.
 publish_to: none
-version: 0.28.0+1
+version: 0.29.0+1
 environment:
   sdk: ^3.10.0
 dependencies:
@@ -36,6 +36,17 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+  fonts:
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-700.ttf
+          weight: 700
 
 # Correção do vídeo a piscar no Windows (ver third_party/media_kit_video/PATCHED.md).
 dependency_overrides:

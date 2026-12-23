@@ -77,7 +77,7 @@ class CatalogErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 40, color: Color(0xffff9800)),
+          const Icon(Icons.cloud_off, size: 40, color: Color(0xfff59942)),
           const SizedBox(height: 12),
           Text(
             tr(message),

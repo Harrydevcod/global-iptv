@@ -55,10 +55,27 @@ ThemeData tvTheme(ThemeData base) {
     // Listas (canais, episódios): escolhido em laranja, como a barra lateral.
     listTileTheme: base.listTileTheme.copyWith(
       selectedColor: Colors.white,
-      selectedTileColor: const Color(0x29ff9800),
+      selectedTileColor: const Color(0x29f59942),
     ),
+    // Botão principal azul; com o foco passa a laranja (assinatura da marca).
     filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(side: _focusSide(null)),
+      style: ButtonStyle(
+        side: _focusSide(null),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? null
+              : states.contains(WidgetState.focused)
+              ? const Color(0xfff59942)
+              : const Color(0xff5aa1f2),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.focused) &&
+                  !states.contains(WidgetState.disabled)
+              ? const Color(0xff1a0c00)
+              : null,
+        ),
+      ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: ButtonStyle(side: _focusSide(outline)),
@@ -78,9 +95,9 @@ ThemeData tvTheme(ThemeData base) {
           (states) => !states.contains(WidgetState.focused)
               ? null
               : states.contains(WidgetState.selected)
-              // Já escolhido (fundo verde-água): só clarear.
+              // Já escolhido: só clarear.
               ? Colors.white.withValues(alpha: 0.3)
-              : const Color(0x73ff9800),
+              : const Color(0x73f59942),
         ),
       ),
     ),

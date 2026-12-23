@@ -75,7 +75,7 @@ class _NavButtonState extends State<_NavButton> {
   @override
   Widget build(BuildContext context) {
     final active = widget.selected || focused;
-    final color = active ? Colors.white : const Color(0xffb6bfd3);
+    final color = active ? Colors.white : const Color(0xffb2bfd2);
     final child = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -103,7 +103,7 @@ class _NavButtonState extends State<_NavButton> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           decoration: BoxDecoration(
             color: widget.selected
-                ? const Color(0x33a77cff)
+                ? const Color(0x3389bcf5)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(

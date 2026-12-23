@@ -184,7 +184,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         : null;
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xff10172a),
+      backgroundColor: const Color(0xff172238),
       builder: (context) {
         final shift = library.epgShiftFor(channel.entry);
         return Padding(
@@ -202,7 +202,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${channel.entry.title} · ${formatLocalTime(program.start)}'
+                '${channel.entry.title}   ${formatLocalTime(program.start)}'
                 '–${formatLocalTime(program.end)}',
               ),
               if (program.description.isNotEmpty) ...[
@@ -530,7 +530,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                               child: Text(
                                 formatLocalTime(t),
                                 style: const TextStyle(
-                                  color: Color(0xffff9800),
+                                  color: Color(0xfff59942),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

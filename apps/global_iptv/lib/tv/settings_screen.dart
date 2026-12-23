@@ -32,7 +32,7 @@ import '../core/error_log.dart';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.28.0',
+  defaultValue: '0.29.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -282,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 tr(title),
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xffff9800),
+                  color: Color(0xfff59942),
                 ),
               ),
             ),
@@ -822,7 +822,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         title: const Text('GLOBAL IPTV'),
                         subtitle: Text(
                           tr(
-                            'Versão {0} · Leitor para Android TV, telemóvel e PC',
+                            'Versão {0}   Leitor para Android TV, telemóvel e PC',
                             [appVersionLabel],
                           ),
                         ),

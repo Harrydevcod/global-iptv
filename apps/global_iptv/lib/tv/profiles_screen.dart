@@ -176,13 +176,13 @@ class _ProfileTileState extends State<_ProfileTile> {
               fontWeight: widget.active ? FontWeight.w800 : FontWeight.w500,
               color: focused || widget.active
                   ? Colors.white
-                  : const Color(0xffb6bfd3),
+                  : const Color(0xffb2bfd2),
             ),
           ),
           if (widget.profile.kids)
             Text(
               tr('Crianças'),
-              style: TextStyle(fontSize: 12, color: Color(0xffb6bfd3)),
+              style: TextStyle(fontSize: 12, color: Color(0xffb2bfd2)),
             ),
         ],
       ),

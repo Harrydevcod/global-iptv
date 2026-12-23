@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.text('Séries').first);
     await tester.pumpAndSettle();
     // Séries abrem com destaque e filas; a barra lateral escolhe a categoria.
-    expect(find.textContaining('EM DESTAQUE'), findsOneWidget);
+    expect(find.textContaining('Em destaque'), findsOneWidget);
     await tester.tap(find.text('|PT| Notícias').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Canal Um').first);

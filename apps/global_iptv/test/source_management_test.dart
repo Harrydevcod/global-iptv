@@ -130,8 +130,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sala'));
     await tester.pumpAndSettle();
-    expect(find.text('Fonte ativa: Sala · a.example'), findsOneWidget);
-    expect(find.textContaining('Ligada · resposta em'), findsOneWidget);
+    expect(find.text('Fonte ativa: Sala   a.example'), findsOneWidget);
+    expect(find.textContaining('Ligada   resposta em'), findsOneWidget);
     expect(find.textContaining('conta ativa até 12/03/2030'), findsOneWidget);
     expect(find.textContaining('1 de 2 ligações em uso'), findsOneWidget);
     // Nunca a palavra-passe.

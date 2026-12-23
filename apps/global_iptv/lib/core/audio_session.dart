@@ -196,7 +196,7 @@ class AudioSession extends ChangeNotifier {
   String get subtitle {
     final artist = tags['artist'];
     final album = tags['album'];
-    if (artist != null && album != null) return '$artist · $album';
+    if (artist != null && album != null) return '$artist   $album';
     return artist ?? current?.subtitle ?? '';
   }
 

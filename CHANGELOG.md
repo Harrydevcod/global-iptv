@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.29.0 — 2026-12-23
+
+Novo visual (o mesmo da app Samsung):
+- Cores da marca azul + laranja em toda a app, fundos azul-ardósia (nunca preto puro). O laranja fica só para o foco, o progresso e o botão com foco.
+- Letra Noto Sans, escolhida por medição entre 20 letras: maior altura das minúsculas, "I", "l" e "1" e "0"/"O" mais fáceis de distinguir ao longe, números de largura fixa.
+- Cores afinadas para TV: menos saturadas (as TVs exageram a cor), texto secundário mais claro e azul do texto com contraste suficiente para ler a 3 m (APCA Lc 60). Azul e laranja continuam distinguíveis para daltónicos.
+- Texto pequeno ligeiramente maior. Cores dos perfis menos vivas e sem violeta.
+- Sem gradientes decorativos, sem roxo, sem estrelas em texto (★), sem separadores "·" e sem etiquetas em maiúsculas.
+- Textos revistos: tratamento por "você" em toda a app e menos frases feitas.
+
 ## 0.28.0 — 2026-12-23
 
 Novidades:

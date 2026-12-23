@@ -33,7 +33,7 @@ class HomeTile extends StatefulWidget {
     this.height = 118,
     this.progress,
     this.badge,
-    this.accent = const Color(0xffa77cff),
+    this.accent = const Color(0xff89bcf5),
     this.focusNode,
     this.autofocus = false,
   });
@@ -79,7 +79,7 @@ class _HomeTileState extends State<HomeTile> {
           boxShadow: focused ? tvFocusGlow : null,
         ),
         child: Material(
-          color: focused ? const Color(0xff222b45) : const Color(0xff151b2d),
+          color: focused ? const Color(0xff2a3a58) : const Color(0xff1e2a42),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
@@ -109,7 +109,7 @@ class _HomeTileState extends State<HomeTile> {
                         Icon(
                           widget.badge,
                           size: 18,
-                          color: const Color(0xffffb74d),
+                          color: const Color(0xffffb26b),
                         ),
                     ],
                   ),
@@ -130,7 +130,7 @@ class _HomeTileState extends State<HomeTile> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 13,
-                        color: Color(0xffb6bfd3),
+                        color: Color(0xffb2bfd2),
                       ),
                     ),
                   if (widget.progress != null) ...[
@@ -139,7 +139,7 @@ class _HomeTileState extends State<HomeTile> {
                       value: widget.progress,
                       minHeight: 4,
                       borderRadius: BorderRadius.circular(2),
-                      color: const Color(0xffff9800),
+                      color: const Color(0xfff59942),
                       backgroundColor: const Color(0x33ffffff),
                     ),
                   ],
@@ -201,7 +201,7 @@ class HomeGrid extends StatelessWidget {
             tr(title),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              color: const Color(0xffdfe4ee),
+              color: const Color(0xffe8edf5),
             ),
           ),
         ),
@@ -301,22 +301,17 @@ class HomeHero extends StatelessWidget {
           : const EdgeInsets.fromLTRB(32, 26, 32, 26),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff2a1f55), Color(0xff10172a), Color(0xff0d2a3a)],
-        ),
-        border: Border.all(color: const Color(0x22ffffff)),
+        color: const Color(0xff1e2a42),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr(label).toUpperCase(),
+            tr(label),
             style: const TextStyle(
-              color: Color(0xffff9800),
-              letterSpacing: 1.4,
-              fontWeight: FontWeight.w700,
+              color: Color(0xffb2bfd2),
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 8),
@@ -333,14 +328,14 @@ class HomeHero extends StatelessWidget {
               subtitle!,
               style: TextStyle(
                 fontSize: narrow ? 15 : 17,
-                color: const Color(0xffb6bfd3),
+                color: const Color(0xffb2bfd2),
               ),
             ),
           ],
           if (p != null) ...[
             const SizedBox(height: 12),
             Text(
-              tr('Agora: {0} · {1}–{2}', [
+              tr('Agora: {0}   {1}–{2}', [
                 p.title,
                 formatLocalTime(p.start),
                 formatLocalTime(p.end),
@@ -356,7 +351,7 @@ class HomeHero extends StatelessWidget {
                 value: p.progress(now ?? DateTime.now()),
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(3),
-                color: const Color(0xffff9800),
+                color: const Color(0xfff59942),
                 backgroundColor: const Color(0x33ffffff),
               ),
             ),

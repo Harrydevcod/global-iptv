@@ -39,7 +39,7 @@ const enStrings = <String, String>{
   'Não foi possível guardar o favorito.': 'Could not save the favorite.',
   'Rádio indisponível no perfil Crianças.':
       'Radio is unavailable in the Kids profile.',
-  '\nEm pausa enquanto vês outro título (a conta só permite 1 ligação).':
+  '\nEm pausa enquanto vê outro título (a conta só permite 1 ligação).':
       '\nPaused while you watch another title (the account only allows 1 connection).',
   '"A minha lista" apagada.': '"My list" cleared.',
   '"Continuar a ver" apagado.': '"Continue watching" cleared.',
@@ -73,7 +73,7 @@ const enStrings = <String, String>{
       'The source will be validated and stored securely on this device.',
   'A gravar "{0}" até ao fim.': 'Recording "{0}" until the end.',
   'A gravar até às {0}:{1}': 'Recording until {0}:{1}',
-  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixa a gravar e vê mais tarde.':
+  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixe a gravar e veja mais tarde.':
       'Recording. The account only allows 1 connection: if the picture stops, let it record and watch later.',
   'A gravar. Fica em Transferências.': 'Recording. It goes to Downloads.',
   'A gravação agendada é cancelada.': 'The scheduled recording is cancelled.',
@@ -87,9 +87,9 @@ const enStrings = <String, String>{
   'A receber': 'Receiving',
   'A receber o catálogo: {0}\nFica guardado: na próxima visita abre logo.':
       'Receiving the catalogue: {0}\nIt is saved: next time it opens straight away.',
-  'A rede não está a chegar para este canal. Liga por cabo ou Wi-Fi de 5 GHz.':
+  'A rede não está a chegar para este canal. Ligue por cabo ou Wi-Fi de 5 GHz.':
       'The network is not fast enough for this channel. Use a cable or 5 GHz Wi-Fi.',
-  'A rede não está a chegar para {0}. Liga por cabo, Wi-Fi de 5 GHz ou escolhe Poupar dados em Definições.':
+  'A rede não está a chegar para {0}. Ligue por cabo, Wi-Fi de 5 GHz ou escolha Poupar dados em Definições.':
       'The network is not fast enough for {0}. Use a cable, 5 GHz Wi-Fi or choose Save data in Settings.',
   'A resposta do servidor é demasiado grande.':
       'The server response is too large.',
@@ -119,9 +119,9 @@ const enStrings = <String, String>{
   'Adicionar perfil': 'Add profile',
   'Agendar gravação': 'Schedule recording',
   'Agora  {0}–{1}  {2}': 'Now  {0}–{1}  {2}',
-  'Agora: {0} · {1}–{2}': 'Now: {0} · {1}–{2}',
+  'Agora: {0}   {1}–{2}': 'Now: {0}   {1}–{2}',
   'Ainda não há contas Xtream guardadas.': 'No Xtream accounts saved yet.',
-  'Ainda não há nada aqui.\n\nEm filmes e episódios, toca em "Descarregar" para ver sem internet. No leitor de TV ou no guia, usa "Gravar".':
+  'Ainda não há nada aqui.\n\nEm filmes e episódios, toque em "Descarregar" para ver sem internet. No leitor de TV ou no guia, use "Gravar".':
       'Nothing here yet.\n\nOn movies and episodes, tap "Download" to watch offline. In the TV player or the guide, use "Record".',
   'Ainda não tem favoritos. Use ☆ ao lado de um canal.':
       'No favourites yet. Use ☆ next to a channel.',
@@ -320,7 +320,7 @@ const enStrings = <String, String>{
   'Fixe os grupos que mais vê no topo e oculte os que não quer ver. Os ocultos deixam de aparecer na lista de categorias.':
       'Pin the groups you watch most to the top and hide the ones you do not want. Hidden groups no longer appear in the category list.',
   'Fonte Xtream': 'Xtream source',
-  'Fonte ativa: {0} · {1}': 'Active source: {0} · {1}',
+  'Fonte ativa: {0}   {1}': 'Active source: {0}   {1}',
   'Fonte de reserva': 'Backup source',
   'Fontes Xtream': 'Xtream sources',
   'Francês': 'French',
@@ -371,7 +371,7 @@ const enStrings = <String, String>{
   'Legendas': 'Subtitles',
   'Lembrar-me': 'Remind me',
   'Lembrete cancelado.': 'Reminder cancelled.',
-  'Liga a TV e confirma que está na mesma rede Wi-Fi. Nas Samsung/LG ativa a partilha de ecrã/DLNA.':
+  'Ligue a TV e confirme que está na mesma rede Wi-Fi. Nas Samsung/LG ative a partilha de ecrã/DLNA.':
       'Turn on the TV and check it is on the same Wi-Fi network. On Samsung/LG, turn on screen sharing/DLNA.',
   'Ligada': 'On',
   'Ligar': 'Connect',
@@ -423,7 +423,7 @@ const enStrings = <String, String>{
   'Nenhum canal encontrado.': 'No channel found.',
   'Nenhuma TV encontrada': 'No TV found',
   'Nenhuma legenda encontrada.': 'No subtitles found.',
-  'No Windows: carrega Win + K e escolhe a TV.':
+  'No Windows: carregue em Win + K e escolha a TV.':
       'On Windows: press Win + K and choose the TV.',
   'Nome': 'Name',
   'Nome da fonte (opcional)': 'Source name (optional)',
@@ -653,7 +653,7 @@ const enStrings = <String, String>{
   'Traduzir para português': 'Translate to Portuguese',
   'Tradução cancelada.': 'Translation cancelled.',
   'Tradução por IA': 'AI translation',
-  'Trailer · {0} (pesquisa no YouTube)': 'Trailer · {0} (YouTube search)',
+  'Trailer   {0} (pesquisa no YouTube)': 'Trailer   {0} (YouTube search)',
   'Transferências': 'Downloads',
   'Transferências e gravações': 'Downloads and recordings',
   'Trocar canal': 'Change channel',
@@ -686,8 +686,8 @@ const enStrings = <String, String>{
   'Verifique o router ou o cabo de rede e tente outra vez.':
       'Check the router or network cable and try again.',
   'Versão dos canais': 'Channel version',
-  'Versão {0} · Leitor para Android TV, telemóvel e PC':
-      'Version {0} · Player for Android TV, phone and PC',
+  'Versão {0}   Leitor para Android TV, telemóvel e PC':
+      'Version {0}   Player for Android TV, phone and PC',
   'Vistos recentemente': 'Recently watched',
   'Vistos recentemente apagados.': 'Recently watched cleared.',
   'Voltar': 'Back',
@@ -731,7 +731,7 @@ const enStrings = <String, String>{
   '{0} recusou a chave. Confirme-a nas definições.':
       '{0} refused the key. Check it in the settings.',
   '{0} s de vídeo': '{0} s of video',
-  '{0} {1} · {2} episódios': '{0} {1} · {2} episodes',
+  '{0} {1}   {2} episódios': '{0} {1}   {2} episodes',
   '{0}: abrir uma categoria': '{0}: open one category',
   '{0}: categorias': '{0}: categories',
   '{0}: catálogo completo': '{0}: full catalogue',
@@ -814,7 +814,7 @@ const enStrings = <String, String>{
   'Até às {0}:{1}. Pode fechar a app.': 'Until {0}:{1}. You can close the app.',
   'A descarregar: {0}': 'Downloading: {0}',
   'Pode fechar a app.': 'You can close the app.',
-  '{0}% · Pode fechar a app.': '{0}% · You can close the app.',
+  '{0}%   Pode fechar a app.': '{0}%   You can close the app.',
   'Gravação agendada: {0}': 'Scheduled recording: {0}',
   'Começa às {0}:{1}. Pode fechar a app.':
       'Starts at {0}:{1}. You can close the app.',
@@ -826,7 +826,7 @@ const enStrings = <String, String>{
   'Entrar na GLOBAL IPTV': 'Sign in to GLOBAL IPTV',
   'Escreva os dados da conta. Vão diretamente para a TV, pela sua rede Wi-Fi.':
       'Type your account details. They go straight to the TV over your Wi-Fi network.',
-  'Pronto! Veja a TV: a conta está a ser ligada.':
+  'Pronto. Veja a TV: a conta está a ser ligada.':
       'Done! Look at the TV: the account is being connected.',
   'Sem rede local: ligue a TV ao Wi-Fi ou ao cabo e tente outra vez.':
       'No local network: connect the TV to Wi-Fi or cable and try again.',
@@ -1044,8 +1044,8 @@ const enStrings = <String, String>{
   '{0} vídeos sem legenda na sua língua.':
       '{0} videos without a subtitle in your language.',
   '"{0}" juntado a "{1}".': '"{0}" merged into "{1}".',
-  'A OUVIR': 'LISTENING',
-  'A TOCAR DE': 'PLAYING FROM',
+  'A ouvir': 'Listening',
+  'A tocar de': 'Playing from',
   'A seguir': 'Up next',
   'A tocar: {0}': 'Playing: {0}',
   'Aleatório': 'Shuffle',
@@ -1080,7 +1080,7 @@ const enStrings = <String, String>{
   'Tocar': 'Play',
   'fim': 'end',
   '{0} min': '{0} min',
-  '{0} vídeos · {1}': '{0} videos · {1}',
+  '{0} vídeos   {1}': '{0} videos   {1}',
   'Noite': 'Night',
   'Filmes em 5.1: os graves do canal de efeitos (LFE) entram sempre na mistura para 2 colunas ou auscultadores.':
       '5.1 movies: the bass from the effects channel (LFE) is always mixed in for 2 speakers or headphones.',
@@ -1153,4 +1153,7 @@ const enStrings = <String, String>{
   'Fuso horário': 'Time zone',
   'Localização': 'Location',
   'Escolhido por si': 'Chosen by you',
+  'Nota': 'Rating',
+  'com PIN': 'PIN',
+  'Pasta: ': 'Folder: ',
 };

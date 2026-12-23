@@ -26,13 +26,7 @@ class AudioCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff2b3a67), Color(0xff111827)],
-        ),
-      ),
+      color: const Color(0xff24324d),
       child: Icon(
         Icons.music_note,
         color: Colors.white54,
@@ -246,7 +240,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     } catch (_) {}
   }
 
-  Color get tint => _colors[s.current?.cover ?? ''] ?? const Color(0xff2b3a67);
+  Color get tint => _colors[s.current?.cover ?? ''] ?? const Color(0xff24324d);
 
   Future<void> chooseSpeed() async {
     final v = await showDialog<double>(
@@ -374,7 +368,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   Widget controls() {
-    const accent = Color(0xffff9800);
+    const accent = Color(0xfff59942);
     final book = s.audiobook;
     final live = s.current?.live == true;
     return Row(
@@ -655,8 +649,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               title: Column(
                 children: [
                   Text(
-                    s.audiobook ? tr('A OUVIR') : tr('A TOCAR DE'),
-                    style: const TextStyle(fontSize: 11, letterSpacing: 1.2),
+                    s.audiobook ? tr('A ouvir') : tr('A tocar de'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xffb2bfd2),
+                    ),
                   ),
                   Text(
                     track.group,
@@ -673,13 +670,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             extendBodyBehindAppBar: true,
             body: AnimatedContainer(
               duration: const Duration(milliseconds: 600),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [tint, const Color(0xff0b0f19)],
-                ),
-              ),
+              // Fundo liso no tom da capa, escurecido (sem gradiente).
+              color: Color.lerp(tint, const Color(0xff141d2e), 0.55),
               child: SafeArea(
                 child: wide
                     ? Padding(
