@@ -4,7 +4,10 @@ import 'dart:math';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'channel_library.dart';
+import 'audio_session.dart';
 import 'profile_scope.dart';
+import 'radio.dart';
+import 'podcasts.dart';
 import 'watch_progress.dart';
 import 'playback_prefs.dart';
 import '../l10n/strings.dart';
@@ -69,14 +72,17 @@ class ProfileStore {
     FlutterSecureStorage? storage,
     ChannelLibrary? library,
     WatchProgress? progress,
+    AudioSession? audio,
   }) : _storage = storage ?? const FlutterSecureStorage(),
        _library = library,
-       _progress = progress;
+       _progress = progress,
+       _audio = audio;
   static const _key = 'global_iptv_profiles_v1';
   static const maxProfiles = 6;
   final FlutterSecureStorage _storage;
   final ChannelLibrary? _library;
   final WatchProgress? _progress;
+  final AudioSession? _audio;
   ChannelLibrary get library => _library ?? channelLibrary;
   WatchProgress get progress => _progress ?? watchProgress;
 
@@ -144,8 +150,14 @@ class ProfileStore {
     if (!_profiles.any((p) => p.id == id)) return;
     _chosen = true;
     if (id != _active) {
+      final audio = _audio ?? audioSession;
+      if (audio.current?.restricted == true) await audio.stop();
       _active = id;
       _apply();
+      if (kidsProfileActive &&
+          (audio.current?.live == true || audio.current?.restricted == true)) {
+        await audio.stop();
+      }
       library.reset();
       progress.reset();
       playbackPrefs.reset();
@@ -177,7 +189,14 @@ class ProfileStore {
   Future<void> update(Profile profile) async {
     await load();
     _profiles = [for (final p in _profiles) p.id == profile.id ? profile : p];
-    if (profile.id == _active) _apply();
+    if (profile.id == _active) {
+      _apply();
+      final audio = _audio ?? audioSession;
+      if (kidsProfileActive &&
+          (audio.current?.live == true || audio.current?.restricted == true)) {
+        await audio.stop();
+      }
+    }
     await _save();
   }
 
@@ -189,7 +208,12 @@ class ProfileStore {
     // Apaga os dados com as chaves desse perfil.
     final previous = activeProfileId;
     activeProfileId = id;
-    await Future.wait([library.wipe(), progress.wipe()]);
+    await Future.wait([
+      library.wipe(),
+      progress.wipe(),
+      RadioStore(storage: _storage).wipe(),
+      PodcastStore(storage: _storage).wipe(),
+    ]);
     activeProfileId = previous;
     _profiles = [
       for (final p in _profiles)

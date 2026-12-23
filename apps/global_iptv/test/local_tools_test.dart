@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:global_iptv/core/local_library.dart';
 import 'package:global_iptv/core/local_metadata.dart';
 import 'package:global_iptv/core/local_thumbs.dart';
 import 'package:global_iptv/core/m3u.dart';
+import 'package:global_iptv/core/profile_scope.dart';
 import 'package:global_iptv/tv/local_tools.dart';
 
 void main() {
@@ -31,6 +33,31 @@ void main() {
 
   PlaylistEntry entry(String path) =>
       PlaylistEntry(title: 'x', url: Uri.file(path));
+
+  test(
+    'histórico antigo com separadores diferentes mantém o mais recente e cada perfil',
+    () async {
+      addTearDown(() => activeProfileId = 'default');
+      final file = File(
+        '${data.path}${Platform.pathSeparator}local_library.json',
+      );
+      await file.writeAsString(
+        jsonEncode({
+          'watch': {
+            r'w|C:/Videos/Filme.mp4': {'pos': 40, 'dur': 100, 'at': 100},
+            r'w|c:\videos\filme.mp4': {'pos': 60, 'dur': 100, 'at': 200},
+            r'w@outro|C:/Videos/Filme.mp4': {'pos': 20, 'dur': 100, 'at': 150},
+          },
+        }),
+      );
+      final lib = LocalLibrary(directory: () async => data);
+      await lib.load();
+      expect(lib.watchOf(r'C:\Videos\Filme.mp4')?.position.inSeconds, 60);
+      activeProfileId = 'outro';
+      expect(lib.watchOf('C:/Videos/Filme.mp4')?.position.inSeconds, 20);
+      activeProfileId = 'default';
+    },
+  );
 
   test('continuar a ver, vistos e próximo episódio', () async {
     touch('disco/Filmes/Free Solo (2018)/Free Solo (2018).mp4');
@@ -95,13 +122,20 @@ void main() {
     expect(lib.catalog.byKey(xy.key)!.needsReview, isFalse);
 
     final folder = '${tmp.path}/disco/Coisas';
-    expect(lib.foldersOf(xy.videos.single.path), contains(folder));
+    expect(
+      lib
+          .foldersOf(xy.videos.single.path)
+          .any((p) => contextFor(p).equals(p, folder)),
+      isTrue,
+    );
     await lib.setFolderRule(
       folder,
       const TitleOverride(category: LocalCategory.documentary),
     );
     for (final t in lib.catalog.titles) {
-      final inside = t.videos.single.path.startsWith(folder);
+      final inside = contextFor(
+        t.videos.single.path,
+      ).isWithin(folder, t.videos.single.path);
       expect(t.documentary, inside, reason: t.title);
     }
     // Fica guardada e um título novo na pasta também segue a regra.

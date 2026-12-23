@@ -42,6 +42,8 @@ import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
+import 'tv/radio_screen.dart';
+import 'tv/podcasts_screen.dart';
 import 'tv/sound_settings.dart';
 import 'tv/local_screen.dart';
 import 'tv/epg_grid.dart';
@@ -850,6 +852,32 @@ class _HomeScreenState extends State<HomeScreen> {
             accent: const Color(0xff4fc3f7),
             onPressed: openLocal,
           ),
+          if (!kidsProfileActive)
+            HomeTile(
+              key: const Key('inicio-radio'),
+              width: double.infinity,
+              title: tr('Rádio'),
+              subtitle: tr('Estações de Cabo Verde e do mundo'),
+              icon: Icons.radio,
+              accent: const Color(0xffa78bfa),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
+              ),
+            ),
+          if (!kidsProfileActive)
+            HomeTile(
+              key: const Key('inicio-podcasts'),
+              width: double.infinity,
+              title: tr('Podcasts'),
+              subtitle: tr('Programas e episódios por RSS'),
+              icon: Icons.podcasts,
+              accent: const Color(0xffa78bfa),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
+              ),
+            ),
           HomeTile(
             width: double.infinity,
             title: tr('As minhas contas'),
