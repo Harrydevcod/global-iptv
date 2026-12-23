@@ -36,6 +36,7 @@ export function useTv<E extends HTMLElement = HTMLDivElement, P = object>(cfg: U
         const el = layout.node as HTMLElement | undefined;
         try {
           el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          if (el) keepClear(el);
         } catch {
           // segue
         }
@@ -44,6 +45,21 @@ export function useTv<E extends HTMLElement = HTMLDivElement, P = object>(cfg: U
     },
   });
   return r;
+}
+
+/** Folga lateral (px) entre o cartão em foco e a ponta da fila que desliza
+ * para o lado, para a escala e o contorno não serem cortados. O Chromium das
+ * TVs de 2020 não tem scroll-padding, por isso é feito à mão. */
+const EDGE = 18;
+
+function keepClear(el: HTMLElement): void {
+  let row = el.parentElement;
+  while (row && !(row.scrollWidth > row.clientWidth + 1 && getComputedStyle(row).overflowX !== 'visible')) row = row.parentElement;
+  if (!row) return;
+  const a = el.getBoundingClientRect();
+  const b = row.getBoundingClientRect();
+  if (a.right > b.right - EDGE) row.scrollLeft += a.right - (b.right - EDGE);
+  else if (a.left < b.left + EDGE) row.scrollLeft -= b.left + EDGE - a.left;
 }
 
 /** Foca [key] quando o ecrã abre (depois de os elementos existirem). */

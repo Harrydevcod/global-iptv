@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.31.1
+
+- Filas que deslizam para o lado (Vistos recentemente, Continuar a ver, Continuar a ouvir, filas de Filmes e Séries): o cartão escolhido já não fica cortado nas pontas, e as capas aparecem inteiras.
+
 ## 0.31.0
 
 - "Continuar a ouvir" no Início: as rádios e os episódios de podcast ouvidos há pouco. OK volta a tocar, e o episódio continua onde parou.

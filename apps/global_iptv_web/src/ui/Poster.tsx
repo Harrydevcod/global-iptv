@@ -87,8 +87,10 @@ export function PosterRow({ title, children, onMore, id }: { title: string; chil
             </div>
           )}
         </div>
-        <div ref={ref} className="flex overflow-hidden px-2 py-3 space-x-[14px]">
+        {/* Folga para o cartão em foco crescer sem ser cortado nas pontas. */}
+        <div ref={ref} className="flex items-start overflow-hidden space-x-[14px]" style={{ padding: '14px 16px', margin: '0 -8px' }}>
           {children}
+          <div className="flex-none w-[2px]" />
         </div>
       </div>
     </FocusContext.Provider>

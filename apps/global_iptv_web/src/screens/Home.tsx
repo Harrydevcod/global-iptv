@@ -155,8 +155,11 @@ function HomeRow({ title, count, children, action }: { title: string; count: num
           <span className="text-[22px] font-bold">{title}</span>
           {action && <div className="ml-3">{action}</div>}
         </div>
-        <div ref={ref} className="flex overflow-x-auto py-2" style={{ height: 130 + 16 }}>
+        {/* Altura pela fila mais alta e folga à volta: o cartão em foco cresce
+            (escala + contorno) sem ser cortado nas pontas nem em cima/baixo. */}
+        <div ref={ref} className="flex items-start overflow-x-auto overflow-y-hidden" style={{ padding: '12px 14px 14px', margin: '0 -14px' }}>
           {children}
+          <div className="flex-none w-[14px]" />
         </div>
       </div>
     </FocusContext.Provider>
