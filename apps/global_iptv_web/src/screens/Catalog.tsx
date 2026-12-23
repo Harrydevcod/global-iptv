@@ -1,4 +1,5 @@
 import { ReceivedNote } from '../ui/ReceivedNote';
+import { liveReturn } from '../core/liveReturn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pickVersion } from '../core/quality';
 import { logError } from '../core/errorLog';
@@ -410,7 +411,21 @@ function LiveTab() {
     setFocus('channel-list');
   };
 
-  const fullScreen = (i: number) => app.push({ name: 'player', channels: items, index: i });
+  const fullScreen = (i: number) => {
+    liveReturn.pending = true;
+    liveReturn.id = items[i]?.id ?? null;
+    app.push({ name: 'player', channels: items, index: i });
+  };
+
+  // De volta do ecrã inteiro: cursor e pré-visualização no canal que estava a dar.
+  useEffect(() => {
+    if (loading || !liveReturn.pending) return;
+    liveReturn.pending = false;
+    const i = items.findIndex((c) => c.id === liveReturn.id);
+    if (i < 0) return;
+    setCursor(i);
+    setPreview(items[i]);
+  }, [loading, items]);
 
   const onOk = (i: number) => {
     const ch = items[i];

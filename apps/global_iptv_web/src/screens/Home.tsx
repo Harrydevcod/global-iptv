@@ -95,7 +95,7 @@ export function HomeTile({
           background: focused ? 'var(--c-surface-focus)' : 'var(--c-surface)',
           border: focused ? '3px solid var(--c-white)' : '1px solid var(--c-white-13)',
           padding: focused ? 12 : 14,
-          boxShadow: focused ? '0 12px 28px -8px var(--c-accent-70)' : undefined,
+          boxShadow: focused ? '0 0 0 3px var(--c-accent)' : undefined,
         }}
       >
         <div className="flex items-start">
@@ -131,7 +131,7 @@ function LogoTile({ name, logo, last, favorite, onPress }: { name: string; logo?
           transition: 'transform 120ms',
           background: focused ? 'var(--c-surface-focus)' : 'var(--c-surface)',
           border: focused ? '3px solid var(--c-white)' : '1px solid var(--c-white-13)',
-          boxShadow: focused ? '0 12px 28px -8px var(--c-accent-70)' : undefined,
+          boxShadow: focused ? '0 0 0 3px var(--c-accent)' : undefined,
         }}
       >
         <ChannelLogo url={logo} name={name} size={76} />

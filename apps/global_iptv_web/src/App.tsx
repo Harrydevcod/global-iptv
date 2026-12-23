@@ -1,4 +1,6 @@
 import { clearLists } from './core/catalogStore';
+import { loadLive } from './core/liveCache';
+import { filterAllowed } from './app/state';
 import { onRestartPhase, restartApp } from './core/restartApp';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { avplayLast, onVideoDebug, videoDebug } from './core/videoDebug';
@@ -82,7 +84,7 @@ function Backdrop() {
       ) : (
         <div className="absolute left-0 top-0 w-full h-full bg-bg" />
       )}
-      <div ref={host} className="absolute left-0 top-0 w-full h-full overflow-hidden" style={{ visibility: s.active ? 'visible' : 'hidden' }} />
+      <div ref={host} className="absolute left-0 top-0 w-full h-full overflow-hidden" style={{ visibility: s.active ? 'visible' : 'hidden', zIndex: 0 }} />
       {debug && s.active && (
         <div className="absolute px-2 py-1 text-[12px] leading-snug" style={{ left: r.x + 6, top: r.y + 6, zIndex: 60, background: 'rgba(0,0,0,0.6)', color: '#7CFC00', pointerEvents: 'none' }}>
           <div>{`ecrã ${screen.width}x${screen.height} · janela ${window.innerWidth}x${window.innerHeight} · dpr ${window.devicePixelRatio} · escala ${uiScale.toFixed(3)}`}</div>
@@ -239,6 +241,33 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [back]);
 
+  // Tecla Guia do comando: abre o Guia de TV de qualquer ecrã (no leitor em
+  // direto já abre no canal que está a dar). Começa no último canal visto.
+  const stRef = useRef(state);
+  stRef.current = state;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keyOf(e) !== 'guide') return;
+      const st = stRef.current;
+      const c = st.client;
+      if (!c || ['guide', 'player', 'login', 'vod'].includes(st.route.name)) return;
+      e.preventDefault();
+      void loadLive(c)
+        .then((d) => {
+          const now = stRef.current;
+          if (now.route.name === 'guide') return;
+          const list = filterAllowed(now, d.channels, d.categories).items;
+          if (!list.length) return;
+          const lastId = now.library?.recents[0]?.id;
+          const i = Math.max(0, list.findIndex((ch) => ch.id === lastId));
+          now.push({ name: 'guide', channels: list, index: i });
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const route = state.route;
   let screen: JSX.Element;
   if (route.name === 'login') screen = <Login fresh={route.fresh} />;
@@ -259,7 +288,9 @@ export function App() {
   return (
     <AppContext.Provider value={state}>
       <Backdrop />
-      <div className="absolute left-0 top-0 w-full h-full">{screen}</div>
+      {/* Camada própria acima do vídeo: sem isto, na Samsung o vídeo (plano de
+          hardware) às vezes ficava por cima das opções e dos menus. */}
+      <div className="absolute left-0 top-0 w-full h-full" style={{ zIndex: 1, transform: 'translateZ(0)' }}>{screen}</div>
       <SubtitleOverlay />
       <RestartOverlay />
       {/* Nunca por cima do vídeo em ecrã inteiro: espera que saia do leitor. */}

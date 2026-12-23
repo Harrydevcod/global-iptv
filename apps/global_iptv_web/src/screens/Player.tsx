@@ -8,6 +8,8 @@ import { useApp, useLibraryVersion } from '../app/state';
 import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
 import type { Channel } from '../core/xtream';
 import { useKeys } from '../keys';
+import { handleBack } from '../app/back';
+import { liveReturn } from '../core/liveReturn';
 import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
 import { loadAspect } from '../core/aspectPrefs';
@@ -96,6 +98,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   // Versão mais leve deste canal, depois de a escolhida falhar (rede fraca).
   const [lower, setLower] = useState<Channel | null>(null);
   const zapStart = useRef(0);
+  const lastOk = useRef(0);
   // Religar sozinho: esperas de 2, 5, 10 e 20 s; a contagem recomeça quando a imagem volta.
   const attempts = useRef(0);
   const [reconnectIn, setReconnectIn] = useState<number | null>(null);
@@ -130,6 +133,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     setBuffering(true);
     showGuide();
     app.library?.watched(channel, app.privateMode);
+    liveReturn.id = channel.id;
     if (app.settings.lastChannel !== channel.id) app.setSettings({ ...app.settings, lastChannel: channel.id });
     const started = zapStart.current;
     const target = lower ?? pickVersion(channel, channels, app.settings.quality);
@@ -242,6 +246,17 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         video.stop();
         return setRetry((r) => r + 1);
       }
+      // OK duas vezes seguidas = minimizar (volta à lista com a pré-visualização,
+      // para escolher outro canal), o contrário do OK duplo que maximiza.
+      const now = performance.now();
+      if (key === 'ok' && now - lastOk.current < 700) {
+        lastOk.current = 0;
+        clearTimeout(guideTimer.current);
+        setGuide(false);
+        if (!handleBack()) app.back();
+        return;
+      }
+      if (key === 'ok') lastOk.current = now;
       if (guide) {
         clearTimeout(guideTimer.current);
         return setGuide(false);

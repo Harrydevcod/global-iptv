@@ -3,6 +3,13 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.4
+
+- As opções dos canais, filmes e séries e os menus ficam sempre à frente do vídeo (às vezes ficavam por trás).
+- No ecrã inteiro, OK duas vezes minimiza: volta à lista com a pré-visualização do canal que estava a dar, para escolher outro. Return faz o mesmo.
+- Botão Guia do comando abre o Guia de TV em qualquer ecrã, no último canal visto.
+- Foco das capas mais leve para a TV (navegação mais fluida).
+
 ## 0.28.3
 
 - "Atualizar agora" já não deixa a app presa: fecha primeiro o vídeo, mostra "A atualizar…" e reabre sozinha. Se a TV não reabrir em 8 segundos, aparece "Atualização concluída" e OK fecha a app para a voltar a abrir.

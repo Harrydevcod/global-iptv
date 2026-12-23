@@ -49,7 +49,7 @@ export function focusFrame(focused: boolean): React.CSSProperties {
     transform: focused ? 'scale(1.06)' : undefined,
     transition: 'transform 120ms',
     borderRadius: 14,
-    boxShadow: focused ? '0 0 0 3px var(--c-white), 0 12px 28px -8px var(--c-accent-70)' : undefined,
+    boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined,
   };
 }
 
