@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Pede um PIN de 4 algarismos com teclado no ecrã (funciona com o comando,
 /// com as teclas numéricas do comando e com toque). Devolve null se cancelar.
@@ -88,7 +89,7 @@ class _PinDialogState extends State<PinDialog> {
                     child: Icon(
                       i < digits.length ? Icons.circle : Icons.circle_outlined,
                       size: 18,
-                      color: const Color(0xfff59942),
+                      color: Brand.accent,
                     ),
                   ),
               ],

@@ -195,12 +195,12 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    colors: [Color(0xff141d2e), Color(0x66141d2e)],
+                    colors: [Brand.bg, Brand.bg.withAlpha(0x66)],
                   ),
                 ),
               ),

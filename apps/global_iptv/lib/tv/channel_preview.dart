@@ -10,6 +10,7 @@ import '../core/player_factory.dart';
 import 'epg_rows.dart';
 import 'poster_grid.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Constrói o vídeo da pré-visualização (nos testes troca-se por um falso).
 typedef PreviewVideoBuilder = Widget Function(PlaylistEntry channel);
@@ -111,7 +112,7 @@ class ChannelPreview extends StatelessWidget {
         ),
         if (extra != null && extra.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(extra, style: const TextStyle(color: Color(0xffb2bfd2))),
+          Text(extra, style: TextStyle(color: Brand.muted)),
         ],
         if (rows != null && live) ...[
           const SizedBox(height: 8),
@@ -145,7 +146,7 @@ class ChannelPreview extends StatelessWidget {
               : tr(
                   'OK de novo no mesmo título continua em ecrã inteiro, no mesmo ponto.',
                 ),
-          style: const TextStyle(color: Color(0xffb2bfd2), fontSize: 13),
+          style: TextStyle(color: Brand.muted, fontSize: 13),
         ),
       ],
     );
@@ -278,8 +279,8 @@ class PreviewPlaceholder extends StatelessWidget {
       AspectRatio(
         aspectRatio: 16 / 9,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xff1e2a42),
+          decoration: BoxDecoration(
+            color: Brand.surface,
             borderRadius: BorderRadius.all(Radius.circular(14)),
           ),
           child: Center(

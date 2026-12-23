@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../subtitles/subtitle_file.dart';
 import '../core/audio_prefs.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Proporção da imagem escolhida pelo cliente (guardada por canal).
 enum AspectMode {
@@ -144,10 +145,10 @@ class PlayerOptionsPanel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         tr(text),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: Color(0xfff59942),
+          color: Brand.accent,
         ),
       ),
     );
@@ -366,7 +367,7 @@ class PlayerOptionsPanel extends StatelessWidget {
             // vídeo que está por trás.
             child: RepaintBoundary(
               child: Material(
-                color: const Color(0xff141d2e),
+                color: Brand.bg,
                 child: SizedBox(
                   width: 340,
                   // Escopo próprio: o foco entra na 1.ª opção mesmo com o leitor

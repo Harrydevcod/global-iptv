@@ -1156,4 +1156,9 @@ const enStrings = <String, String>{
   'Nota': 'Rating',
   'com PIN': 'PIN',
   'Pasta: ': 'Folder: ',
+  'Cores mais escuras e quentes para ver às escuras.':
+      'Darker, warmer colours for watching in the dark.',
+  '19h–7h': '7 pm–7 am',
+  'Sempre': 'Always',
+  'Nunca': 'Never',
 };

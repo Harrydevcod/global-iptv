@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// "1:02:05" ou "12:34".
 String formatPosition(Duration d) {
@@ -27,9 +28,9 @@ class NextEpisodeCard extends StatelessWidget {
     width: 420,
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: const Color(0xf0141d2e),
+      color: Brand.bg.withAlpha(0xf0),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xfff59942)),
+      border: Border.all(color: Brand.accent),
     ),
     child: FocusScope(
       autofocus: true,
@@ -39,7 +40,7 @@ class NextEpisodeCard extends StatelessWidget {
         children: [
           Text(
             tr('Próximo episódio em {0} s', [seconds]),
-            style: const TextStyle(color: Color(0xfff59942)),
+            style: TextStyle(color: Brand.accent),
           ),
           const SizedBox(height: 6),
           Text(

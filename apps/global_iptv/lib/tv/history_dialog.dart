@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Linha do histórico que se pode tirar.
 class HistoryItem {
@@ -110,13 +111,13 @@ class PrivateModeBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     decoration: BoxDecoration(
-      color: const Color(0x33f59942),
+      color: Brand.accent.withAlpha(0x33),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xfff59942)),
+      border: Border.all(color: Brand.accent),
     ),
     child: Row(
       children: [
-        Icon(Icons.visibility_off, color: Color(0xfff59942)),
+        Icon(Icons.visibility_off, color: Brand.accent),
         SizedBox(width: 12),
         Expanded(
           child: Text(

@@ -149,7 +149,7 @@ class _PosterCardState extends State<PosterCard> {
   }) => Tooltip(
     message: tooltip,
     child: Material(
-      color: primary ? Colors.white : const Color(0xcc1e2a42),
+      color: primary ? Colors.white : Brand.surface.withAlpha(0xcc),
       shape: CircleBorder(
         side: BorderSide(
           color: primary ? Colors.white : const Color(0xaaffffff),
@@ -162,11 +162,7 @@ class _PosterCardState extends State<PosterCard> {
         onTap: onPressed,
         child: Padding(
           padding: const EdgeInsets.all(6),
-          child: Icon(
-            icon,
-            size: 18,
-            color: primary ? const Color(0xff141d2e) : Colors.white,
-          ),
+          child: Icon(icon, size: 18, color: primary ? Brand.bg : Colors.white),
         ),
       ),
     ),
@@ -180,11 +176,11 @@ class _PosterCardState extends State<PosterCard> {
     child: Container(
       key: const ValueKey('acoes-rapidas'),
       padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x00141d2e), Color(0xee141d2e)],
+          colors: [Brand.bg.withAlpha(0x00), Brand.bg.withAlpha(0xee)],
         ),
       ),
       // Só rato e toque: com o comando, OK abre e "segurar OK" dá a lista.
@@ -228,14 +224,14 @@ class _PosterCardState extends State<PosterCard> {
   );
 
   Widget fallback() => Container(
-    color: const Color(0xff24324d),
+    color: Brand.poster,
     alignment: Alignment.center,
     child: Text(
       posterInitials(widget.title),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 30,
         fontWeight: FontWeight.w700,
-        color: Color(0xffaebacb),
+        color: Brand.dim,
       ),
     ),
   );
@@ -256,14 +252,14 @@ class _PosterCardState extends State<PosterCard> {
           boxShadow: focused ? tvFocusGlow : null,
         ),
         child: Material(
-          color: const Color(0xff1e2a42),
+          color: Brand.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(
               color: focused
                   ? tvFocusColor
                   : widget.selected
-                  ? const Color(0xfff59942)
+                  ? Brand.accent
                   : const Color(0x22ffffff),
               width: focused || widget.selected ? 3 : 1,
             ),
@@ -300,7 +296,7 @@ class _PosterCardState extends State<PosterCard> {
                           right: 6,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: const Color(0xdd141d2e),
+                              color: Brand.bg.withAlpha(0xdd),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Padding(
@@ -498,11 +494,7 @@ class ChannelLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = posterUrl(url);
-    final icon = Icon(
-      fallback,
-      size: size * 0.6,
-      color: const Color(0xff89bcf5),
-    );
+    final icon = Icon(fallback, size: size * 0.6, color: Brand.primary);
     return SizedBox(
       width: size,
       height: size,

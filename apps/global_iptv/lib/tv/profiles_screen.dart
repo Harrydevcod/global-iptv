@@ -5,6 +5,7 @@ import '../core/profiles.dart';
 import 'home_nav.dart';
 import 'tv_navigation.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// "Quem está a ver?": escolher, criar, editar e remover perfis.
 class ProfilesScreen extends StatefulWidget {
@@ -174,15 +175,13 @@ class _ProfileTileState extends State<_ProfileTile> {
             widget.profile.name,
             style: TextStyle(
               fontWeight: widget.active ? FontWeight.w800 : FontWeight.w500,
-              color: focused || widget.active
-                  ? Colors.white
-                  : const Color(0xffb2bfd2),
+              color: focused || widget.active ? Colors.white : Brand.muted,
             ),
           ),
           if (widget.profile.kids)
             Text(
               tr('Crianças'),
-              style: TextStyle(fontSize: 12, color: Color(0xffb2bfd2)),
+              style: TextStyle(fontSize: 12, color: Brand.muted),
             ),
         ],
       ),

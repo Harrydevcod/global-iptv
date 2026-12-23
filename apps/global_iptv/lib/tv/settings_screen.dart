@@ -28,11 +28,13 @@ import 'sound_settings.dart';
 import '../core/app_update.dart';
 import 'update_dialog.dart';
 import '../core/error_log.dart';
+import 'brand.dart';
+import '../core/night_mode.dart';
 
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.29.0',
+  defaultValue: '0.30.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -280,9 +282,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(
                 tr(title),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: Color(0xfff59942),
+                  color: Brand.accent,
                 ),
               ),
             ),
@@ -422,6 +424,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ]),
                     section(tr('Aparência'), [
+                      choiceTile(
+                        leading: const Icon(Icons.nightlight_outlined),
+                        title: Text(tr('Modo noite')),
+                        subtitle: Text(
+                          tr(
+                            'Cores mais escuras e quentes para ver às escuras.',
+                          ),
+                        ),
+                        control: SegmentedButton<NightSetting>(
+                          key: const ValueKey('modo-noite'),
+                          segments: [
+                            ButtonSegment(
+                              value: NightSetting.auto,
+                              label: Text(tr('19h–7h')),
+                            ),
+                            ButtonSegment(
+                              value: NightSetting.on,
+                              label: Text(tr('Sempre')),
+                            ),
+                            ButtonSegment(
+                              value: NightSetting.off,
+                              label: Text(tr('Nunca')),
+                            ),
+                          ],
+                          selected: {nightMode.setting},
+                          onSelectionChanged: (s) async {
+                            await nightMode.choose(s.first);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
                       choiceTile(
                         leading: const Icon(Icons.grid_view),
                         title: Text(tr('Filmes e séries')),

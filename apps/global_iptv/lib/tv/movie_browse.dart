@@ -529,26 +529,26 @@ class FeaturedHero extends StatelessWidget {
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    Color(0xf2141d2e),
-                    Color(0x99141d2e),
-                    Color(0x00141d2e),
+                    Brand.bg.withAlpha(0xf2),
+                    Brand.bg.withAlpha(0x99),
+                    Brand.bg.withAlpha(0x00),
                   ],
                   stops: [0, 0.45, 0.85],
                 ),
               ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.center,
-                  colors: [Color(0xff141d2e), Color(0x00141d2e)],
+                  colors: [Brand.bg, Brand.bg.withAlpha(0x00)],
                 ),
               ),
             ),
@@ -569,8 +569,8 @@ class FeaturedHero extends StatelessWidget {
                             ? tr(label)
                             : '${tr(label)}   '
                                   '${position!.$1 + 1} / ${position!.$2}',
-                        style: const TextStyle(
-                          color: Color(0xffb2bfd2),
+                        style: TextStyle(
+                          color: Brand.muted,
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                           fontFeatures: [FontFeature.tabularFigures()],
@@ -596,10 +596,7 @@ class FeaturedHero extends StatelessWidget {
                           info!.plot,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xffc9d3e2),
-                            height: 1.35,
-                          ),
+                          style: TextStyle(color: Brand.ink2, height: 1.35),
                         ),
                       ],
                       const SizedBox(height: 18),

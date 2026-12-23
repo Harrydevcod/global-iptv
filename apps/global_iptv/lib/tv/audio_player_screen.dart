@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../core/audio_session.dart';
 import '../l10n/strings.dart';
 import 'sound_settings.dart';
+import 'brand.dart';
 
 String _time(Duration d) {
   final h = d.inHours;
@@ -26,7 +27,7 @@ class AudioCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
-      color: const Color(0xff24324d),
+      color: Brand.poster,
       child: Icon(
         Icons.music_note,
         color: Colors.white54,
@@ -240,7 +241,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     } catch (_) {}
   }
 
-  Color get tint => _colors[s.current?.cover ?? ''] ?? const Color(0xff24324d);
+  Color get tint => _colors[s.current?.cover ?? ''] ?? Brand.poster;
 
   Future<void> chooseSpeed() async {
     final v = await showDialog<double>(
@@ -368,7 +369,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   Widget controls() {
-    const accent = Color(0xfff59942);
+    final accent = Brand.accent;
     final book = s.audiobook;
     final live = s.current?.live == true;
     return Row(
@@ -650,10 +651,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 children: [
                   Text(
                     s.audiobook ? tr('A ouvir') : tr('A tocar de'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xffb2bfd2),
-                    ),
+                    style: TextStyle(fontSize: 12, color: Brand.muted),
                   ),
                   Text(
                     track.group,
@@ -671,7 +669,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             body: AnimatedContainer(
               duration: const Duration(milliseconds: 600),
               // Fundo liso no tom da capa, escurecido (sem gradiente).
-              color: Color.lerp(tint, const Color(0xff141d2e), 0.55),
+              color: Color.lerp(tint, Brand.bg, 0.55),
               child: SafeArea(
                 child: wide
                     ? Padding(

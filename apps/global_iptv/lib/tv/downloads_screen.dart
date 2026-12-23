@@ -8,6 +8,7 @@ import '../core/downloads.dart';
 import '../core/m3u.dart';
 import 'download_button.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Abre o leitor com [entries] a começar em [index] (episódios seguidos).
 typedef PlayDownloads =
@@ -107,7 +108,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           borderRadius: BorderRadius.circular(6),
           child: item.cover.isEmpty
               ? ColoredBox(
-                  color: const Color(0xff2a3a58),
+                  color: Brand.surfaceFocus,
                   child: Icon(
                     item.isRecording ? Icons.fiber_manual_record : Icons.movie,
                     color: item.isRecording ? Colors.redAccent : null,
@@ -117,7 +118,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   item.cover,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) =>
-                      const ColoredBox(color: Color(0xff2a3a58)),
+                      ColoredBox(color: Brand.surfaceFocus),
                 ),
         ),
       ),
@@ -235,7 +236,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         )
                       : '',
                 ]),
-                style: const TextStyle(color: Color(0xffb2bfd2)),
+                style: TextStyle(color: Brand.muted),
               ),
             ),
             if (recordings.isNotEmpty) ...[

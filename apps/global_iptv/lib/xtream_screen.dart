@@ -43,6 +43,7 @@ import 'tv/trailer_screen.dart';
 import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
 import 'l10n/strings.dart';
+import 'tv/brand.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -249,7 +250,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           item.kind == XtreamKind.movie
                               ? Icons.movie_outlined
                               : Icons.video_library_outlined,
-                          color: const Color(0xff89bcf5),
+                          color: Brand.primary,
                         ),
                 ),
                 const SizedBox(width: 12),
@@ -304,7 +305,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       tooltip: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
       icon: Icon(
         favorite ? Icons.star : Icons.star_border,
-        color: favorite ? const Color(0xffffb26b) : null,
+        color: favorite ? Brand.accentSoft : null,
       ),
       onPressed: () async {
         await library.toggleFavorite(entry);
@@ -401,7 +402,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final account = active.account;
     final now = DateTime.now();
     final (icon, color, state) = switch (connected) {
-      null => (Icons.sync, const Color(0xffb2bfd2), 'A verificar a ligação…'),
+      null => (Icons.sync, Brand.muted, 'A verificar a ligação…'),
       true => (Icons.check_circle, const Color(0xff4caf50), 'Ligada'),
       false => (Icons.cloud_off, const Color(0xffff7043), tr('Sem ligação')),
     };
@@ -1837,7 +1838,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                             visible.length == 1 ? kindOne : kindWord,
                             query,
                           ]),
-                    style: const TextStyle(color: Color(0xffb2bfd2)),
+                    style: TextStyle(color: Brand.muted),
                   ),
               ],
             ),
@@ -2097,10 +2098,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (phone) ...[
-                          const Icon(
+                          Icon(
                             Icons.category_outlined,
                             size: 48,
-                            color: Color(0xff89bcf5),
+                            color: Brand.primary,
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -2478,10 +2479,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         padding: EdgeInsets.fromLTRB(16, 24, 16, 4),
         child: Text(
           tr('Continuar a ver'),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: Color(0xfff59942),
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, color: Brand.accent),
         ),
       ),
       for (final w in items)
@@ -3026,7 +3024,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
             seasons.length == 1 ? tr('temporada') : tr('temporadas'),
             ordered.length,
           ]),
-          style: const TextStyle(color: Color(0xffb2bfd2)),
+          style: TextStyle(color: Brand.muted),
         ),
         if (!widget.screen.sensitive) ...[
           const SizedBox(height: 12),
@@ -3091,7 +3089,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                             item.cover,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              color: const Color(0xff2a3a58),
+                              color: Brand.surfaceFocus,
                               alignment: Alignment.center,
                               child: Text('$number'),
                             ),
@@ -3099,7 +3097,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         ),
                       )
                     : CircleAvatar(
-                        backgroundColor: const Color(0xff2a3a58),
+                        backgroundColor: Brand.surfaceFocus,
                         child: Text('$number'),
                       ),
                 title: Text(title),
@@ -3109,7 +3107,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         plot,
                         maxLines: phone ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xffb2bfd2)),
+                        style: TextStyle(color: Brand.muted),
                       ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

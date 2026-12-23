@@ -2,6 +2,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'brand.dart';
 
 /// Cor do contorno do elemento focado (visível a 3 metros da TV).
 const tvFocusColor = Color(0xffffffff);
@@ -55,7 +56,7 @@ ThemeData tvTheme(ThemeData base) {
     // Listas (canais, episódios): escolhido em laranja, como a barra lateral.
     listTileTheme: base.listTileTheme.copyWith(
       selectedColor: Colors.white,
-      selectedTileColor: const Color(0x29f59942),
+      selectedTileColor: Brand.accent.withAlpha(0x29),
     ),
     // Botão principal azul; com o foco passa a laranja (assinatura da marca).
     filledButtonTheme: FilledButtonThemeData(
@@ -65,8 +66,8 @@ ThemeData tvTheme(ThemeData base) {
           (states) => states.contains(WidgetState.disabled)
               ? null
               : states.contains(WidgetState.focused)
-              ? const Color(0xfff59942)
-              : const Color(0xff5aa1f2),
+              ? Brand.accent
+              : Brand.primaryFill,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) =>
@@ -97,7 +98,7 @@ ThemeData tvTheme(ThemeData base) {
               : states.contains(WidgetState.selected)
               // Já escolhido: só clarear.
               ? Colors.white.withValues(alpha: 0.3)
-              : const Color(0x73f59942),
+              : Brand.accent.withAlpha(0x73),
         ),
       ),
     ),

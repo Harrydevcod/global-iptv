@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.30.0 — 2026-12-23
+
+Novidades:
+- Modo noite: das 19h às 7h a app passa a cores mais escuras e quentes, com menos luz azul, como na app Samsung. Em Definições > Aparência pode escolher "19h–7h", "Sempre" ou "Nunca".
+- Menu do topo (Início, TV, Filmes…) numa linha própria em ecrãs até 1500 px, com letra maior e sempre com os nomes. Na TV deixou de encolher.
+
 ## 0.29.0 — 2026-12-23
 
 Novo visual (o mesmo da app Samsung):

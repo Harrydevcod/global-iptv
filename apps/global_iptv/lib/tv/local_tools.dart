@@ -12,6 +12,7 @@ import '../subtitles/subtitle_file.dart';
 import '../subtitles/subtitle_providers.dart';
 import '../subtitles/subtitle_search.dart';
 import '../subtitles/subtitle_settings.dart';
+import 'brand.dart';
 
 String _join(List<String?> parts) =>
     parts.where((s) => s != null && s.isNotEmpty).join('   ');
@@ -128,10 +129,7 @@ class LocalDuplicatesScreen extends StatelessWidget {
                             ]),
                           ]),
                         ),
-                        leading: const Icon(
-                          Icons.star,
-                          color: Color(0xfff59942),
-                        ),
+                        leading: Icon(Icons.star, color: Brand.accent),
                       ),
                       for (final (j, v) in g.extra.indexed)
                         ListTile(

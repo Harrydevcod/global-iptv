@@ -3,6 +3,7 @@ import 'dart:io';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Verifica se há internet resolvendo o nome do servidor da emissão (sem
 /// contactar terceiros). Com um IP no URL, resolve um nome público.
@@ -59,9 +60,9 @@ class PlaybackErrorCard extends StatelessWidget {
       margin: const EdgeInsets.all(24),
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: const Color(0xf0141d2e),
+        color: Brand.bg.withAlpha(0xf0),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xfff59942)),
+        border: Border.all(color: Brand.accent),
       ),
       child: FocusScope(
         autofocus: true,
@@ -71,7 +72,7 @@ class PlaybackErrorCard extends StatelessWidget {
             Icon(
               offline == true ? Icons.wifi_off : Icons.tv_off,
               size: 56,
-              color: const Color(0xfff59942),
+              color: Brand.accent,
             ),
             const SizedBox(height: 12),
             Text(

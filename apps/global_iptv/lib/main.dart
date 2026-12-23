@@ -43,6 +43,7 @@ import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
 import 'core/category_info.dart';
+import 'core/night_mode.dart';
 import 'core/user_country.dart';
 import 'tv/brand.dart';
 import 'tv/country_settings.dart';
@@ -97,6 +98,8 @@ Future<void> main(List<String> args) async {
   );
   preferredCountry = userCountry.code;
   userCountry.addListener(() => preferredCountry = userCountry.code);
+  // Modo noite (19h–7h por omissão): cores mais escuras e quentes.
+  await nightMode.load().timeout(const Duration(seconds: 2), onTimeout: () {});
   await loadAppLanguage();
   // Procura versões novas (uma vez por dia, só na janela principal).
   autoUpdateChecks = true;
@@ -178,6 +181,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
   void initState() {
     super.initState();
     appLanguage.addListener(_languageChanged);
+    nightMode.addListener(_nightChanged);
     if (autoUpdateChecks && widget.home == null && appUpdater.supported) {
       unawaited(_checkUpdates());
     }
@@ -196,6 +200,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
   @override
   void dispose() {
     appLanguage.removeListener(_languageChanged);
+    nightMode.removeListener(_nightChanged);
     super.dispose();
   }
 
@@ -207,6 +212,13 @@ class _GlobalIptvState extends State<GlobalIptv> {
     }
 
     if (mounted) (context as Element).visitChildren(visit);
+  }
+
+  /// Modo noite mudou: novo tema e todas as cores da marca redesenhadas.
+  void _nightChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _languageChanged();
   }
 
   @override
@@ -241,7 +253,7 @@ ThemeData appTheme() => tvTheme(
       labelMedium: TextStyle(fontSize: 13),
     ),
     scaffoldBackgroundColor: Brand.bg,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: Brand.primary,
       onPrimary: Brand.onPrimary,
       primaryContainer: Brand.primaryContainer,
@@ -262,7 +274,7 @@ ThemeData appTheme() => tvTheme(
       surfaceContainerHigh: Brand.surface,
       surfaceContainerHighest: Brand.surfaceFocus,
       outline: Brand.outline,
-      outlineVariant: Color(0xff34435e),
+      outlineVariant: Brand.outlineVariant,
     ),
   ),
 );
@@ -560,7 +572,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget header(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 600;
-    final compactNav = width < 900;
+    // Menu na sua própria linha abaixo de 1500 px: assim não encolhe e
+    // continua legível a 3 m (TV a 1280x720).
+    final compactNav = width < 1500;
     final profile = profileStore.active;
     final bar = Row(
       children: [
@@ -591,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xff89bcf5),
+                      color: Brand.primary,
                     ),
                   ),
                   if (!compactNav) ...[
@@ -624,7 +638,7 @@ class _HomeScreenState extends State<HomeScreen> {
           tooltip: privateMode ? 'Modo anónimo ligado' : tr('Modo anónimo'),
           onPressed: togglePrivate,
           isSelected: privateMode,
-          color: privateMode ? const Color(0xfff59942) : null,
+          color: privateMode ? Brand.accent : null,
           icon: Icon(
             privateMode ? Icons.visibility_off : Icons.visibility_off_outlined,
           ),
@@ -900,7 +914,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: tr('Rádio'),
               subtitle: tr('Estações de Cabo Verde e do mundo'),
               icon: Icons.radio,
-              accent: const Color(0xff89bcf5),
+              accent: Brand.primary,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
@@ -913,7 +927,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: tr('Podcasts'),
               subtitle: tr('Programas e episódios por RSS'),
               icon: Icons.podcasts,
-              accent: const Color(0xff89bcf5),
+              accent: Brand.primary,
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
@@ -924,7 +938,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: tr('As minhas contas'),
             subtitle: tr('Xtream guardadas'),
             icon: Icons.manage_accounts_outlined,
-            accent: const Color(0xfff59942),
+            accent: Brand.accent,
             onPressed: openXtream,
           ),
         ],
@@ -2305,7 +2319,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   size: 64,
                   color: castError != null
                       ? theme.colorScheme.error
-                      : const Color(0xfff59942),
+                      : Brand.accent,
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -2698,7 +2712,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         duration: const Duration(milliseconds: 250),
         child: AppBar(
           title: Text(current.title),
-          backgroundColor: const Color(0xb3141d2e),
+          backgroundColor: Brand.bg.withAlpha(0xb3),
           elevation: 0,
           scrolledUnderElevation: 0,
           // Toque (telemóvel/PC): enviar para a TV e opções à vista. Fora
@@ -2710,7 +2724,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 tooltip: casting == null
                     ? tr('Enviar para a TV')
                     : tr('A enviar para {0}', [casting!.name]),
-                color: casting == null ? null : const Color(0xfff59942),
+                color: casting == null ? null : Brand.accent,
                 icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
                 onPressed: () => unawaited(startCast()),
               ),
@@ -2785,9 +2799,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xdd141d2e),
+                  color: Brand.bg.withAlpha(0xdd),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xfff59942)),
+                  border: Border.all(color: Brand.accent),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -2838,7 +2852,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xdd141d2e),
+                color: Brand.bg.withAlpha(0xdd),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Padding(

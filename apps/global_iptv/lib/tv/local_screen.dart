@@ -620,7 +620,7 @@ class LocalLibraryScreenState extends State<LocalLibraryScreen>
                   ]),
                 if (t.collections.isNotEmpty) t.collections.join(', '),
               ]),
-              style: const TextStyle(color: Color(0xffb2bfd2)),
+              style: TextStyle(color: Brand.muted),
             ),
           ),
           ListTile(
@@ -1821,7 +1821,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(9),
                   child: Material(
-                    color: const Color(0xff1e2a42),
+                    color: Brand.surface,
                     child: CallbackShortcuts(
                       bindings: {
                         const SingleActivator(LogicalKeyboardKey.contextMenu):
@@ -1849,7 +1849,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
                                     QualityTag(
                                       q.label,
                                       color: q.resolution == VideoResolution.uhd
-                                          ? const Color(0xddf59942)
+                                          ? Brand.accent.withAlpha(0xdd)
                                           : const Color(0xcc000000),
                                     ),
                                   if (t.hasSubtitles) ...[
@@ -1924,7 +1924,7 @@ class _LocalPosterCardState extends State<LocalPosterCard> {
               titleCaption(t),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: Color(0xffb2bfd2)),
+              style: TextStyle(fontSize: 12, color: Brand.muted),
             ),
           ],
         ),
@@ -2153,9 +2153,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
   Widget episodeLeading(LocalEpisode e) {
     final watched = lib.watched(e.video.path);
     final avatar = CircleAvatar(
-      backgroundColor: watched
-          ? const Color(0xff2e7d32)
-          : const Color(0xff2a3a58),
+      backgroundColor: watched ? const Color(0xff2e7d32) : Brand.surfaceFocus,
       child: watched
           ? const Icon(Icons.check, color: Colors.white)
           : Text(
@@ -2250,7 +2248,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
             show.quality.label,
             if (show.genres.isNotEmpty) show.genres.take(3).map(tr).join(', '),
           ]),
-          style: const TextStyle(color: Color(0xffb2bfd2)),
+          style: TextStyle(color: Brand.muted),
         ),
         if (show.overview != null) ...[
           const SizedBox(height: 8),
@@ -2370,10 +2368,7 @@ class _LocalShowScreenState extends State<LocalShowScreen> {
                     ? tr('Episódio {0}', [e.episode])
                     : e.title,
                 style: audioSession.current?.path == e.video.path
-                    ? const TextStyle(
-                        color: tvAccent,
-                        fontWeight: FontWeight.w700,
-                      )
+                    ? TextStyle(color: tvAccent, fontWeight: FontWeight.w700)
                     : null,
               ),
               subtitle: Text(

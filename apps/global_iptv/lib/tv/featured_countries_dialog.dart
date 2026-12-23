@@ -5,6 +5,7 @@ import '../core/category_info.dart';
 import '../core/featured_prefs.dart';
 import '../core/search.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Texto curto da escolha atual ("Automático" ou "Portugal, Brasil").
 String featuredCountriesLabel(Set<String> codes) {
@@ -98,9 +99,9 @@ class _FeaturedCountriesDialogState extends State<_FeaturedCountriesDialog> {
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                         child: Text(
                           lastRegion = c.region,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: Color(0xfff59942),
+                            color: Brand.accent,
                           ),
                         ),
                       ),

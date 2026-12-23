@@ -8,6 +8,7 @@ import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'tv_navigation.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Margens seguras de TV (diretrizes Android TV: 48 dp nos lados, 27 dp em
 /// cima e em baixo), para nada ficar cortado pelo overscan.
@@ -33,7 +34,7 @@ class HomeTile extends StatefulWidget {
     this.height = 118,
     this.progress,
     this.badge,
-    this.accent = const Color(0xff89bcf5),
+    this.accent,
     this.focusNode,
     this.autofocus = false,
   });
@@ -52,7 +53,7 @@ class HomeTile extends StatefulWidget {
 
   /// Ícone pequeno no canto (ex.: estrela de favorito).
   final IconData? badge;
-  final Color accent;
+  final Color? accent;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -79,7 +80,7 @@ class _HomeTileState extends State<HomeTile> {
           boxShadow: focused ? tvFocusGlow : null,
         ),
         child: Material(
-          color: focused ? const Color(0xff2a3a58) : const Color(0xff1e2a42),
+          color: focused ? Brand.surfaceFocus : Brand.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
@@ -103,14 +104,14 @@ class _HomeTileState extends State<HomeTile> {
                       if (widget.logo.isNotEmpty)
                         ChannelLogo(url: widget.logo, size: 40)
                       else if (widget.icon != null)
-                        Icon(widget.icon, color: widget.accent, size: 28),
+                        Icon(
+                          widget.icon,
+                          color: widget.accent ?? Brand.primary,
+                          size: 28,
+                        ),
                       const Spacer(),
                       if (widget.badge != null)
-                        Icon(
-                          widget.badge,
-                          size: 18,
-                          color: const Color(0xffffb26b),
-                        ),
+                        Icon(widget.badge, size: 18, color: Brand.accentSoft),
                     ],
                   ),
                   const Spacer(),
@@ -128,10 +129,7 @@ class _HomeTileState extends State<HomeTile> {
                       widget.subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xffb2bfd2),
-                      ),
+                      style: TextStyle(fontSize: 13, color: Brand.muted),
                     ),
                   if (widget.progress != null) ...[
                     const SizedBox(height: 8),
@@ -139,7 +137,7 @@ class _HomeTileState extends State<HomeTile> {
                       value: widget.progress,
                       minHeight: 4,
                       borderRadius: BorderRadius.circular(2),
-                      color: const Color(0xfff59942),
+                      color: Brand.accent,
                       backgroundColor: const Color(0x33ffffff),
                     ),
                   ],
@@ -201,7 +199,7 @@ class HomeGrid extends StatelessWidget {
             tr(title),
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              color: const Color(0xffe8edf5),
+              color: Brand.ink,
             ),
           ),
         ),
@@ -301,15 +299,15 @@ class HomeHero extends StatelessWidget {
           : const EdgeInsets.fromLTRB(32, 26, 32, 26),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        color: const Color(0xff1e2a42),
+        color: Brand.surface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             tr(label),
-            style: const TextStyle(
-              color: Color(0xffb2bfd2),
+            style: TextStyle(
+              color: Brand.muted,
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -326,10 +324,7 @@ class HomeHero extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               subtitle!,
-              style: TextStyle(
-                fontSize: narrow ? 15 : 17,
-                color: const Color(0xffb2bfd2),
-              ),
+              style: TextStyle(fontSize: narrow ? 15 : 17, color: Brand.muted),
             ),
           ],
           if (p != null) ...[
@@ -351,7 +346,7 @@ class HomeHero extends StatelessWidget {
                 value: p.progress(now ?? DateTime.now()),
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(3),
-                color: const Color(0xfff59942),
+                color: Brand.accent,
                 backgroundColor: const Color(0x33ffffff),
               ),
             ),

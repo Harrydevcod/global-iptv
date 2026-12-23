@@ -4,15 +4,16 @@ import 'package:flutter/material.dart';
 import '../core/category_info.dart';
 import 'tv_navigation.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Cor de destaque da marca (laranja): item escolhido, fila ativa, brilho.
-const tvAccent = Color(0xfff59942);
+Color get tvAccent => Brand.accent;
 
 /// Brilho à volta do cartão focado (vê-se bem de longe, na TV).
 /// Assinatura da marca: luz laranja por baixo do que tem o foco.
-const tvFocusGlow = [
+List<BoxShadow> get tvFocusGlow => [
   BoxShadow(
-    color: Color(0x99f59942),
+    color: Brand.accent.withAlpha(0x99),
     blurRadius: 28,
     spreadRadius: -8,
     offset: Offset(0, 12),
@@ -121,7 +122,7 @@ class ScrollRowState extends State<ScrollRow> {
         // Fora da navegação do comando: as setas são para rato e toque.
         child: ExcludeFocus(
           child: Material(
-            color: const Color(0xcc141d2e),
+            color: Brand.bg.withAlpha(0xcc),
             shape: const CircleBorder(
               side: BorderSide(color: Color(0x55ffffff)),
             ),
@@ -213,9 +214,7 @@ class ScrollRowState extends State<ScrollRow> {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: widget.titleWeight,
-                        color: rowFocused
-                            ? Colors.white
-                            : const Color(0xffe8edf5),
+                        color: rowFocused ? Colors.white : Brand.ink,
                       ),
                     ),
                   ),
@@ -224,8 +223,8 @@ class ScrollRowState extends State<ScrollRow> {
                     Text(
                       '${current + 1} / ${widget.itemCount}',
                       key: ValueKey('posicao-${widget.title}'),
-                      style: const TextStyle(
-                        color: Color(0xffb2bfd2),
+                      style: TextStyle(
+                        color: Brand.muted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -359,7 +358,7 @@ class _SideNavItemState extends State<SideNavItem> {
             color: focused
                 ? const Color(0x26ffffff)
                 : selected
-                ? const Color(0x24f59942)
+                ? Brand.accent.withAlpha(0x24)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
@@ -387,7 +386,7 @@ class _SideNavItemState extends State<SideNavItem> {
                       ? tvAccent
                       : focused
                       ? Colors.white
-                      : const Color(0xffb2bfd2),
+                      : Brand.muted,
                 ),
                 const SizedBox(width: 10),
               ],
@@ -397,7 +396,7 @@ class _SideNavItemState extends State<SideNavItem> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: strong ? Colors.white : const Color(0xffc9d3e2),
+                    color: strong ? Colors.white : Brand.ink2,
                     fontWeight: selected
                         ? FontWeight.w800
                         : focused
@@ -461,10 +460,10 @@ class RegionCaption extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w700,
-        color: Color(0xffaebacb),
+        color: Brand.dim,
       ),
     ),
   );

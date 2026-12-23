@@ -8,29 +8,35 @@
 import 'package:flutter/material.dart';
 
 abstract final class Brand {
-  static const bg = Color(0xff141d2e);
-  static const bgDeep = Color(0xff172238);
-  static const surface = Color(0xff1e2a42);
-  static const surfaceBar = Color(0xff1a2539);
-  static const surfaceFocus = Color(0xff2a3a58);
-  static const poster = Color(0xff24324d);
+  /// Modo noite (19h–7h): fundos castanho-escuros, texto creme, menos azul.
+  /// Valores iguais aos de :root[data-night] na app Samsung.
+  static bool night = false;
+  static Color _c(int day, int nightValue) => Color(night ? nightValue : day);
+
+  static Color get bg => _c(0xff141d2e, 0xff121111);
+  static Color get bgDeep => _c(0xff172238, 0xff151312);
+  static Color get surface => _c(0xff1e2a42, 0xff1c1a18);
+  static Color get surfaceBar => _c(0xff1a2539, 0xff181615);
+  static Color get surfaceFocus => _c(0xff2a3a58, 0xff2a2622);
+  static Color get poster => _c(0xff24324d, 0xff221f1c);
 
   /// Azul para texto e ícones (Lc 60 sobre surface).
-  static const primary = Color(0xff89bcf5);
+  static Color get primary => _c(0xff89bcf5, 0xffc9a46a);
 
   /// Azul de preenchimento (botão principal sem foco).
-  static const primaryFill = Color(0xff5aa1f2);
-  static const primaryDim = Color(0xff2f78d6);
-  static const primaryContainer = Color(0xff1d4378);
-  static const onPrimary = Color(0xff04101f);
-  static const accent = Color(0xfff59942);
-  static const accentSoft = Color(0xffffb26b);
+  static Color get primaryFill => _c(0xff5aa1f2, 0xffa7864f);
+  static Color get primaryDim => _c(0xff2f78d6, 0xffa7864f);
+  static Color get primaryContainer => _c(0xff1d4378, 0xff3a2f22);
+  static Color get onPrimary => _c(0xff04101f, 0xff1a140c);
+  static Color get accent => _c(0xfff59942, 0xffd9823a);
+  static Color get accentSoft => _c(0xffffb26b, 0xffd9a070);
   static const onAccent = Color(0xff1a0c00);
-  static const ink = Color(0xffe8edf5);
-  static const ink2 = Color(0xffc9d3e2);
-  static const muted = Color(0xffb2bfd2);
-  static const dim = Color(0xffaebacb);
-  static const outline = Color(0xff66768f);
+  static Color get ink => _c(0xffe8edf5, 0xffddd3c4);
+  static Color get ink2 => _c(0xffc9d3e2, 0xffc4b9a8);
+  static Color get muted => _c(0xffb2bfd2, 0xffa69b8b);
+  static Color get dim => _c(0xffaebacb, 0xff9a8f80);
+  static Color get outline => _c(0xff66768f, 0xff6b6155);
+  static Color get outlineVariant => _c(0xff34435e, 0xff3a342d);
   static const danger = Color(0xffff8a80);
   static const ok = Color(0xff9be7a5);
 
@@ -88,7 +94,7 @@ class MetaLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = style ?? const TextStyle(color: Brand.ink2);
+    final s = style ?? TextStyle(color: Brand.ink2);
     return Wrap(
       spacing: 18,
       runSpacing: 4,

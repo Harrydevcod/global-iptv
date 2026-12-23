@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/epg.dart';
 import '../core/reminders.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Vigia os lembretes enquanto a app está aberta e mostra um cartão
 /// "A começar" no canto, com "Ver agora" e "Fechar".
@@ -71,14 +72,14 @@ class _ReminderWatcherState extends State<ReminderWatcher> {
           right: 24,
           bottom: 24,
           child: Material(
-            color: const Color(0xf01e2a42),
+            color: Brand.surface.withAlpha(0xf0),
             borderRadius: BorderRadius.circular(14),
             child: Container(
               width: 380,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xfff59942)),
+                border: Border.all(color: Brand.accent),
               ),
               child: FocusScope(
                 autofocus: true,
@@ -88,7 +89,7 @@ class _ReminderWatcherState extends State<ReminderWatcher> {
                   children: [
                     Text(
                       tr('A começar'),
-                      style: TextStyle(color: Color(0xfff59942)),
+                      style: TextStyle(color: Brand.accent),
                     ),
                     const SizedBox(height: 4),
                     Text(

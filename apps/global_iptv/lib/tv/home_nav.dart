@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'focus_visuals.dart';
 import 'tv_navigation.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Destinos do menu principal.
 enum HomeNav {
@@ -20,8 +21,8 @@ enum HomeNav {
   final IconData icon;
 }
 
-/// Menu do topo: Início, TV, Filmes, Séries e Pesquisa (com texto em ecrãs
-/// largos, só ícones em ecrãs estreitos).
+/// Menu do topo: Início, TV, Filmes, Séries, Pesquisa… sempre com nomes
+/// (em ecrãs estreitos a fila desliza).
 class HomeNavBar extends StatelessWidget {
   const HomeNavBar({
     super.key,
@@ -33,10 +34,6 @@ class HomeNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Só ícones em janelas médias; no telemóvel a fila desliza, por isso
-    // cabem os nomes (só ícones era difícil de perceber).
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width >= 600 && width < 1100;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -46,7 +43,6 @@ class HomeNavBar extends StatelessWidget {
             child: _NavButton(
               item: item,
               selected: item == selected,
-              compact: compact,
               onPressed: () => onSelect(item),
             ),
           ),
@@ -59,11 +55,10 @@ class _NavButton extends StatefulWidget {
   const _NavButton({
     required this.item,
     required this.selected,
-    required this.compact,
     required this.onPressed,
   });
   final HomeNav item;
-  final bool selected, compact;
+  final bool selected;
   final VoidCallback onPressed;
   @override
   State<_NavButton> createState() => _NavButtonState();
@@ -75,18 +70,19 @@ class _NavButtonState extends State<_NavButton> {
   @override
   Widget build(BuildContext context) {
     final active = widget.selected || focused;
-    final color = active ? Colors.white : const Color(0xffb2bfd2);
+    final color = active ? Colors.white : Brand.muted;
     final child = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(widget.item.icon, size: 20, color: color),
-        if (!widget.compact) ...[
+        Icon(widget.item.icon, size: 22, color: color),
+        ...[
           const SizedBox(width: 6),
           Text(
             tr(widget.item.label),
             style: TextStyle(
               color: color,
-              fontWeight: widget.selected ? FontWeight.w800 : FontWeight.w500,
+              fontSize: 16,
+              fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ],
@@ -103,7 +99,7 @@ class _NavButtonState extends State<_NavButton> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           decoration: BoxDecoration(
             color: widget.selected
-                ? const Color(0x3389bcf5)
+                ? Brand.primary.withAlpha(0x33)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(

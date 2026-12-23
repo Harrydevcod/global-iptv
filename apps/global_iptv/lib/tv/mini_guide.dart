@@ -5,6 +5,7 @@ import '../core/epg.dart';
 import 'poster_grid.dart';
 import '../core/m3u.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Cache do guia por canal, para não pedir o EPG a cada zapping.
 /// O guia nunca bloqueia a imagem: é sempre pedido em segundo plano.
@@ -64,12 +65,12 @@ class MiniGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (current, next) = nowAndNext(programs, now);
-    const muted = TextStyle(fontSize: 17, color: Color(0xffb2bfd2));
+    final muted = TextStyle(fontSize: 17, color: Brand.muted);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xdd141d2e),
+        color: Brand.bg.withAlpha(0xdd),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xff89bcf5)),
+        border: Border.all(color: Brand.primary),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -117,7 +118,7 @@ class MiniGuide extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: current.progress(now),
                     minHeight: 4,
-                    color: const Color(0xff89bcf5),
+                    color: Brand.primary,
                     backgroundColor: const Color(0x33ffffff),
                   ),
                 ),

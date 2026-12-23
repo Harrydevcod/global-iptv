@@ -55,7 +55,7 @@ class LanguagePickScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.language, size: 56, color: tvAccent),
+                Icon(Icons.language, size: 56, color: tvAccent),
                 const SizedBox(height: 16),
                 Text(
                   'GLOBAL IPTV',
