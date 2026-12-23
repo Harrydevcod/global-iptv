@@ -4,7 +4,7 @@ name: Instalador Windows
 
 on:
   push:
-    branches: [main, feat/android-tv]
+    branches: [main, feat/android-tv, claude/project-thread-9b0nwv]
     paths:
       - 'apps/global_iptv/**'
       - '.github/workflows/windows-installer.yml'
