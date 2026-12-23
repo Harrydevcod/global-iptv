@@ -1185,4 +1185,7 @@ const enStrings = <String, String>{
   'Beta': 'Beta',
   'Copie o texto e envie-o ao suporte por WhatsApp ou e-mail.':
       'Copy the text and send it to support by WhatsApp or email.',
+  'Continuar a ouvir': 'Continue listening',
+  'Rádio em direto': 'Live radio',
+  'Não foi possível tocar.': 'Could not play this.',
 };

@@ -32,6 +32,7 @@ class PodcastEpisode {
     subtitle: show,
     group: show,
     restricted: true,
+    source: 'podcast',
     onProgress: onProgress,
   );
 }

@@ -9,6 +9,17 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.33.0 — continuar a ouvir e filas sem transbordar
+
+- Início: nova fila "Continuar a ouvir" com o rádio, os episódios de
+  podcast, a música e os audiolivros ouvidos por último. Rádio volta em
+  direto; o resto retoma no ponto onde parou. Botão "Gerir" para tirar
+  da lista. Por perfil, nada em modo anónimo, e o perfil Crianças não vê
+  rádio nem podcasts.
+- Filas horizontais (Vistos recentemente, Continuar a ver, filmes,
+  séries…): os cartões já não saem da fila para cima das margens ao
+  deslizar, em todas as plataformas (PC, telemóvel, box e Android TV).
+
 ## 0.32.0 — telemóvel com layout próprio
 
 - Início no telemóvel: o menu passa para a barra de baixo (Início, TV,

@@ -18,6 +18,7 @@ class AudioTrack {
     this.group = '',
     this.live = false,
     this.restricted = false,
+    this.source = '',
     this.onProgress,
   });
 
@@ -38,6 +39,9 @@ class AudioTrack {
 
   /// Conteúdo sem classificação adequada para o perfil Crianças.
   final bool restricted;
+
+  /// De onde veio: 'radio', 'podcast' ou vazio (conteúdo local).
+  final String source;
 
   /// Progresso próprio de conteúdos que não pertencem à biblioteca local.
   final void Function(Duration position, Duration duration, bool done)?
@@ -180,6 +184,16 @@ class AudioSession extends ChangeNotifier {
   void Function(String path, Duration position, Duration duration)? onProgress;
   DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// "Continuar a ouvir": chamado ao abrir e enquanto toca, também no rádio.
+  void Function(
+    AudioTrack track,
+    Duration position,
+    Duration duration,
+    bool done,
+    bool audiobook,
+  )?
+  onListen;
+
   /// Ao começar a tocar (a app usa para manter viva no Android).
   VoidCallback? onActive;
 
@@ -258,6 +272,7 @@ class AudioSession extends ChangeNotifier {
     await e.setRate(speed);
     await e.play();
     onActive?.call();
+    onListen?.call(track, start, Duration.zero, false, audiobook);
     try {
       final read = await e.tags();
       if (generation != _metadataGeneration) return;
@@ -422,9 +437,17 @@ class AudioSession extends ChangeNotifier {
 
   void _saveNow({bool done = false}) {
     final track = current;
-    if (track == null || track.live) return;
+    if (track == null) return;
     _lastSave = DateTime.now();
     final d = duration;
+    onListen?.call(
+      track,
+      done ? d : position,
+      d,
+      done || _currentCompleted,
+      audiobook,
+    );
+    if (track.live) return;
     if (track.onProgress != null) {
       track.onProgress!(position, d, done || _currentCompleted);
       return;

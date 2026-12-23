@@ -153,9 +153,11 @@ class ScrollRowState extends State<ScrollRow> {
         child: ListView.separated(
           controller: controller,
           scrollDirection: Axis.horizontal,
-          // Sem margem lateral: o 1.º cartão alinha com o título da fila.
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          clipBehavior: Clip.none,
+          // Margem de 6 px: o 1.º cartão alinha com o título e o brilho do
+          // foco cabe dentro da fila. Corta nas bordas: nenhum cartão sai da
+          // fila para cima das margens ou do resto do ecrã.
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          clipBehavior: Clip.hardEdge,
           itemCount: widget.itemCount,
           separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
           itemBuilder: (context, i) => Focus(

@@ -43,6 +43,8 @@ import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
+import 'core/listen_history.dart';
+import 'core/podcasts.dart' show PodcastStore;
 import 'core/category_info.dart';
 import 'core/night_mode.dart';
 import 'core/series_memory.dart';
@@ -134,6 +136,16 @@ Future<void> main(List<String> args) async {
         position,
         duration,
       );
+  // "Continuar a ouvir": rádio, podcasts, música e audiolivros.
+  audioSession.onListen = (track, position, duration, done, book) => unawaited(
+    listenHistory.record(
+      track,
+      position: position,
+      duration: duration,
+      done: done,
+      audiobook: book,
+    ),
+  );
   unawaited(localLibrary.load());
   localLibrary.startAutoScan();
   unawaited(
@@ -494,8 +506,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Programa a dar no último canal (destaque do topo).
   EpgProgram? heroProgram;
   List<WatchEntry> vodInProgress = [];
+  List<Listened> listening = [];
 
   Future<void> loadHomeExtras() async {
+    await listenHistory.load();
+    if (mounted) setState(() => listening = listenHistory.visible);
     await watchProgress.load();
     if (mounted) setState(() => vodInProgress = watchProgress.inProgress);
     final last = lastChannel;
@@ -837,6 +852,77 @@ class _HomeScreenState extends State<HomeScreen> {
     await refreshLastChannel();
   }
 
+  /// Volta a tocar o que se ouvia, no mesmo ponto (rádio: em direto).
+  Future<void> resumeListening(Listened item) async {
+    PodcastStore? podcasts;
+    if (item.kind == ListenKind.podcast) {
+      podcasts = PodcastStore();
+      await podcasts.load();
+    }
+    var resume = item.live ? Duration.zero : item.position;
+    final saved = podcasts?.resumeFor(item.path) ?? Duration.zero;
+    if (saved > resume) resume = saved;
+    try {
+      await audioSession.playQueue(
+        [
+          item.toTrack(
+            onProgress: podcasts == null
+                ? null
+                : (position, duration, done) =>
+                      podcasts!.record(item.path, position, duration, done),
+          ),
+        ],
+        0,
+        audiobook: item.audiobook,
+        resume: resume,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('Não foi possível tocar.'))));
+      }
+      return;
+    }
+    if (mounted) await NowPlayingScreen.open(context);
+    await refreshLastChannel();
+  }
+
+  static IconData listenIcon(Listened item) => switch (item.kind) {
+    ListenKind.radio => Icons.radio,
+    ListenKind.podcast => Icons.podcasts,
+    ListenKind.local =>
+      item.audiobook ? Icons.menu_book_outlined : Icons.music_note,
+  };
+
+  String listenSubtitle(Listened item) {
+    if (item.live) return tr('Rádio em direto');
+    if (item.duration > Duration.zero) {
+      return tr('Faltam {0}', [formatPosition(item.remaining)]);
+    }
+    return item.subtitle;
+  }
+
+  /// Tirar rádios, episódios e faixas do "Continuar a ouvir".
+  Future<void> manageListening() async {
+    final items = listening.take(12).toList();
+    await showHistoryDialog(
+      context,
+      title: tr('Continuar a ouvir'),
+      items: [
+        for (final l in items)
+          HistoryItem(
+            title: l.title,
+            subtitle: listenSubtitle(l),
+            icon: listenIcon(l),
+          ),
+      ],
+      onRemove: (i) => listenHistory.remove(items[i].path),
+      onClearAll: listenHistory.clear,
+    );
+    await refreshLastChannel();
+  }
+
   /// Tirar filmes/episódios do "Continuar a ver".
   Future<void> manageProgress() async {
     final items = vodInProgress.take(12).toList();
@@ -979,6 +1065,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.movie_outlined,
                 progress: item.fraction,
                 onPressed: () => resumeVod(item),
+              ),
+          ],
+        ),
+      if (listening.isNotEmpty)
+        HomeRow(
+          title: tr('Continuar a ouvir'),
+          action: manageButton('ouvir', manageListening),
+          children: [
+            for (final item in listening.take(12))
+              HomeTile(
+                key: ValueKey('ouvir-${item.path.hashCode}'),
+                width: 268,
+                title: item.title,
+                subtitle: listenSubtitle(item),
+                icon: listenIcon(item),
+                logo: item.cover != null && item.cover!.startsWith('http')
+                    ? item.cover!
+                    : '',
+                progress: item.fraction,
+                onPressed: () => resumeListening(item),
               ),
           ],
         ),

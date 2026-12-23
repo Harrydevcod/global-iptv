@@ -66,6 +66,7 @@ class RadioStation {
     cover: image.isEmpty ? null : image,
     group: 'Rádio',
     live: true,
+    source: 'radio',
   );
 }
 

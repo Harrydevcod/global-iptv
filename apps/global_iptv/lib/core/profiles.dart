@@ -1,3 +1,4 @@
+import 'listen_history.dart';
 import 'dart:convert';
 import 'dart:math';
 
@@ -215,6 +216,7 @@ class ProfileStore {
       RadioStore(storage: _storage).wipe(),
       PodcastStore(storage: _storage).wipe(),
       WatchHistory(storage: _storage).clear(),
+      ListenHistory(storage: _storage).clear(),
       _storage.delete(key: scopedKey('global_iptv_series_v1')),
     ]);
     activeProfileId = previous;
