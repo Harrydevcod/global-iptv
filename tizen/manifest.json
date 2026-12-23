@@ -1,12 +1,14 @@
 {
-  "build": 1798025861,
-  "version": "0.29.2",
-  "commit": "1a3f186",
-  "file": "app-1798025861.js",
-  "size": 1577878,
-  "sig": "EqykecBgEparFfizpJTxXDXP/WTbki+W7J3+pJ/aicFMu+qTq5Fg5cpXijzqG5p0+lDzlBRr56PycrRPZsrFCA==",
+  "build": 1798027423,
+  "version": "0.30.0",
+  "commit": "2c0bd13",
+  "file": "app-1798027423.js",
+  "size": 1605972,
+  "sig": "hAqAc2r4kP/lfjc6Yb+suWfmnXDp+nMf7/njp4JPU/ibKild5bHaq0Xmlc6HEKni3P5Ij8+Q0S4xi1P3VTeUDA==",
   "shell": 1,
   "notes": [
-    "Letra nova (Noto Sans) e cores da marca afinadas, iguais às da app de PC e Android: letras e números mais fáceis de distinguir ao longe, azul e laranja mais suaves."
+    "Rádio no Início: estações de Cabo Verde, Portugal, Brasil e outros países, pesquisa pelo nome e rádios favoritas.",
+    "Podcasts no Início: pesquisa, \"Seguir\" e episódios que continuam onde parou.",
+    "Lembretes no Guia de TV: OK num programa que ainda não começou liga o lembrete, e a app avisa quando começar, com \"Ver agora\"."
   ]
 }
