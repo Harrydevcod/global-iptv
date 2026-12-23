@@ -62,6 +62,11 @@ import i47 from '@material-design-icons/svg/filled/fast_forward.svg?raw';
 import i48 from '@material-design-icons/svg/filled/fast_rewind.svg?raw';
 import i49 from '@material-design-icons/svg/filled/skip_next.svg?raw';
 import i62 from '@material-design-icons/svg/filled/auto_awesome.svg?raw';
+import i63 from '@material-design-icons/svg/outlined/radio.svg?raw';
+import i64 from '@material-design-icons/svg/outlined/podcasts.svg?raw';
+import i65 from '@material-design-icons/svg/outlined/notifications_active.svg?raw';
+import i66 from '@material-design-icons/svg/outlined/notifications_none.svg?raw';
+import i67 from '@material-design-icons/svg/filled/stop.svg?raw';
 
 export const icons = {
   home: i0,
@@ -127,6 +132,11 @@ export const icons = {
   bug_report: i60,
   palette: i61,
   auto_awesome: i62,
+  radio: i63,
+  podcasts: i64,
+  notifications_active: i65,
+  notifications_none: i66,
+  stop: i67,
 };
 
 export type IconName = keyof typeof icons;

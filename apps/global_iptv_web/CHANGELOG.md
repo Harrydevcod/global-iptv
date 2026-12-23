@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.30.0
+
+- Rádio no Início: estações de Cabo Verde, Portugal, Brasil e outros países, pesquisa pelo nome e rádios favoritas.
+- Podcasts no Início: pesquisa, "Seguir" e episódios que continuam onde parou.
+- Lembretes no Guia de TV: OK num programa que ainda não começou liga o lembrete, e a app avisa quando começar, com "Ver agora".
+
 ## 0.29.2
 
 - Letra nova (Noto Sans) e cores da marca afinadas, iguais às da app de PC e Android: letras e números mais fáceis de distinguir ao longe, azul e laranja mais suaves.

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/state';
 import { cachedEpg, formatTime, peekEpg, type EpgProgram } from '../core/epg';
 import { canCatchUp } from '../core/catchup';
+import { reminders } from '../core/reminders';
 import { Icon } from '../ui/Icon';
 import type { Channel } from '../core/xtream';
 import { AppBar } from '../ui/AppBar';
@@ -46,6 +47,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   const [winStart, setWinStart] = useState(nowMin);
   const [row, setRow] = useState(Math.max(0, Math.min(start, channels.length - 1)));
   const [time, setTime] = useState(Date.now());
+  const [, setMarks] = useState(0);
   const [height, setHeight] = useState(560);
   const [width, setWidth] = useState(1100);
   const [top, setTop] = useState(Math.max(0, row - 2));
@@ -109,7 +111,10 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
         return;
       }
       if (!p || p.start.getTime() <= t) return app.push({ name: 'player', channels, index: st.current.row });
-      app.toast(tr('{0} começa às {1} em {2}.', p.title, formatTime(p.start), c.name));
+      // Programa futuro: OK liga/desliga o lembrete.
+      const on = reminders.toggle({ account: client.accountKey, channel: c, title: p.title, start: p.start.getTime() });
+      setMarks((n) => n + 1);
+      app.toast(on ? tr('Lembrete: {0} às {1} em {2}. A app avisa quando começar.', p.title, formatTime(p.start), c.name) : tr('Lembrete de {0} desligado.', p.title));
     },
   });
   useInitialFocus('guide-grid');
@@ -142,7 +147,8 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
           title={tr('Guia de TV')}
           onBack={app.back}
           actions={
-            <div className="flex pr-2">
+            <div className="flex items-center pr-2">
+              <span className="mr-4 text-[13px] text-muted">{tr('OK num programa futuro: lembrete')}</span>
               <IconButton icon="chevron_left" title={tr('Mais cedo')} onPress={() => shift(-1)} />
               <IconButton icon="chevron_right" title={tr('Mais tarde')} onPress={() => shift(1)} />
             </div>
@@ -186,6 +192,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
                           onAir={p.start.getTime() <= now && p.end.getTime() > now}
                           past={p.end.getTime() <= now}
                           replay={canCatchUp(p, new Date(now), c.archiveDays ?? 0)}
+                          reminder={p.start.getTime() > now && reminders.has(client.accountKey, c, p.start.getTime())}
                           focused={sel === p}
                         />
                       );
@@ -202,7 +209,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   );
 }
 
-function Cell({ left, width, title, onAir, focused, dim, past, replay }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean; past?: boolean; replay?: boolean }) {
+function Cell({ left, width, title, onAir, focused, dim, past, replay, reminder }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean; past?: boolean; replay?: boolean; reminder?: boolean }) {
   return (
     <div className="absolute top-0 h-full p-[2px]" style={{ left, width }}>
       <div
@@ -216,6 +223,7 @@ function Cell({ left, width, title, onAir, focused, dim, past, replay }: { left:
       >
         <div className="flex items-start">
           {replay && <Icon name="replay" size={15} className="mr-1 flex-none text-accent" />}
+          {reminder && <Icon name="notifications_active" size={15} className="mr-1 flex-none text-accent" />}
           <div style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{title}</div>
         </div>
       </div>

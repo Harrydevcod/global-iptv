@@ -301,9 +301,11 @@ export function Home() {
           <div className="pt-4">
             <div className="pl-[6px] text-[22px] font-bold">{tr('Explorar')}</div>
             <div className="flex py-3">
-              <div style={{ flex: 1.6 }}><HomeTile title={tr('TV em direto')} subtitle={tr('Canais e guia')} icon="live_tv" onPress={() => openCatalog(0)} /></div>
+              <div style={{ flex: 1.3 }}><HomeTile title={tr('TV em direto')} subtitle={tr('Canais e guia')} icon="live_tv" onPress={() => openCatalog(0)} /></div>
               <div className="flex-1"><HomeTile title={tr('Filmes')} subtitle={tr('Por categoria')} icon="movie" onPress={() => openCatalog(1)} /></div>
               <div className="flex-1"><HomeTile title={tr('Séries')} subtitle={tr('Temporadas e episódios')} icon="video_library" onPress={() => openCatalog(2)} /></div>
+              <div className="flex-1"><HomeTile title={tr('Rádio')} subtitle={tr('Estações em direto')} icon="radio" onPress={() => app.push({ name: 'radio' })} /></div>
+              <div className="flex-1"><HomeTile title={tr('Podcasts')} subtitle={tr('Pesquisa e episódios')} icon="podcasts" onPress={() => app.push({ name: 'podcasts' })} /></div>
               <div className="flex-1">
                 <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="var(--c-accent)" onPress={() => app.push({ name: 'accounts' })} />
               </div>

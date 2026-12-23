@@ -18,6 +18,8 @@ import { GroupsEditor } from './screens/GroupsEditor';
 import { loadGuide } from './core/xmltvSource';
 import { applyNight, isNight } from './core/night';
 import { logError } from './core/errorLog';
+import { Radio } from './screens/Radio';
+import { Podcasts } from './screens/Podcasts';
 import { Profiles } from './screens/Profiles';
 import { loadAccount, loadSettings, saveAccount, saveSettings, type Settings } from './core/storage';
 import { XtreamClient, type XtreamAccount } from './core/xtream';
@@ -36,6 +38,9 @@ import { Guide } from './screens/Guide';
 import { lang, onLangChange, tr } from './i18n';
 import { markBooted, pendingNotes, postpone, postponed, takeSeenVersion, updater } from './core/appUpdate';
 import { newer, releasesSince, type Release } from './core/changelog';
+import { ReminderAlert } from './ui/ReminderAlert';
+import { doesFocusableExist, getCurrentFocusKey, setFocus } from './ui/focus';
+import { reminders, type Reminder } from './core/reminders';
 import { UpdateDialog } from './ui/UpdateDialog';
 import { SubtitleOverlay } from './ui/PlayerOptions';
 
@@ -142,6 +147,32 @@ export function App() {
   const progress = useMemo(() => (client ? new WatchProgress(profiles.scoped(client.accountKey)) : null), [client, profile.id]);
 
   useEffect(() => video.setEngine(settings.engine), [settings.engine]);
+
+  // Lembretes do Guia: vê a cada 20 s. No leitor só avisa (não rouba as teclas).
+  const [alert, setAlert] = useState<{ r: Reminder; back: string } | null>(null);
+  const live = useRef({ stack, client });
+  live.current = { stack, client };
+  useEffect(() => {
+    const tick = () => {
+      const { stack: st, client: cl } = live.current;
+      if (!cl) return;
+      const due = reminders.takeDue(Date.now()).filter((r) => r.account === cl.accountKey);
+      const r = due[0];
+      if (!r) return;
+      const top = st[st.length - 1]?.name;
+      if (top === 'player' || top === 'vod') {
+        setToastText(tr('Lembrete: {0} começa agora em {1}.', r.title, r.channel.name));
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToastText(''), 12000);
+      } else setAlert({ r, back: getCurrentFocusKey() });
+    };
+    const t = setInterval(tick, 20000);
+    const first = setTimeout(tick, 3000);
+    return () => {
+      clearInterval(t);
+      clearTimeout(first);
+    };
+  }, []);
 
   const toast = useCallback((text: string) => {
     setToastText(text);
@@ -278,6 +309,8 @@ export function App() {
   else if (route.name === 'settings') screen = <SettingsScreen />;
   else if (route.name === 'search' && client) screen = <Search />;
   else if (route.name === 'profiles') screen = <Profiles />;
+  else if (route.name === 'radio') screen = <Radio />;
+  else if (route.name === 'podcasts') screen = <Podcasts />;
   else if (route.name === 'groups' && client) screen = <GroupsEditor />;
   else if (route.name === 'guide' && client) screen = <Guide key="guide" channels={route.channels} start={route.index} />;
   else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;
@@ -320,6 +353,21 @@ export function App() {
             onClose={() => setDialog(null)}
           />
         )
+      )}
+      {alert && (
+        <ReminderAlert
+          r={alert.r}
+          onWatch={() => {
+            const r = alert.r;
+            setAlert(null);
+            setStack((st) => [...st, { name: 'player', channels: [r.channel], index: 0 }]);
+          }}
+          onClose={() => {
+            const back = alert.back;
+            setAlert(null);
+            setTimeout(() => back && doesFocusableExist(back) && setFocus(back), 0);
+          }}
+        />
       )}
       {toastText && <Toast text={toastText} />}
     </AppContext.Provider>
