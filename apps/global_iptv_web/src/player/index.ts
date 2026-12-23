@@ -339,6 +339,14 @@ class VideoController {
     return this.player?.stats() ?? [];
   }
 
+  /** Fecha já (sem esperar pelo ecrã): antes de recarregar a app. */
+  stopNow(): void {
+    this.stop();
+    this.openToken++;
+    const p = this.player;
+    if (p) p.stop();
+  }
+
   stop(): void {
     clearInterval(this.autoTimer);
     clearInterval(this.audioTimer);

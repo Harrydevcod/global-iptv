@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.3
+
+- "Atualizar agora" já não deixa a app presa: fecha primeiro o vídeo, mostra "A atualizar…" e reabre sozinha. Se a TV não reabrir em 8 segundos, aparece "Atualização concluída" e OK fecha a app para a voltar a abrir.
+
 ## 0.28.2
 
 - Menos memória ocupada, para acabar com as paragens de vários segundos a navegar nas listas:

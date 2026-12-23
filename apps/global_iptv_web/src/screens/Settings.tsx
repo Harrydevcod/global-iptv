@@ -26,6 +26,7 @@ import { setVideoDebug, videoDebug } from '../core/videoDebug';
 import { loadRemoteLog, remoteLogStats, setRemoteLog } from '../core/remoteLog';
 import { releases } from '../core/changelog';
 import { UpdateDialog } from '../ui/UpdateDialog';
+import { restartApp } from '../core/restartApp';
 import { contentLanguages, loadContentSettings, saveContentSettings } from '../core/contentLang';
 import { loadVodCountries, saveVodCountries, VOD_COUNTRY_CHOICES } from '../core/vodCountries';
 import { countryByCode } from '../core/categories';
@@ -460,7 +461,7 @@ function UpdateRow() {
   return (
     <Row icon="system_update" title={tr('Atualizações')} subtitle={withTime(updateText(up))}>
       {up.status === 'ready' ? (
-        <Button focusKey="update-restart" label={tr('Abrir já a versão nova')} onPress={() => up.restart()} />
+        <Button focusKey="update-restart" label={tr('Abrir já a versão nova')} onPress={() => restartApp()} />
       ) : (
         <Button
           focusKey="update-check"

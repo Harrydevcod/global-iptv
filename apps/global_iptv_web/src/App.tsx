@@ -1,4 +1,5 @@
 import { clearLists } from './core/catalogStore';
+import { onRestartPhase, restartApp } from './core/restartApp';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { avplayLast, onVideoDebug, videoDebug } from './core/videoDebug';
 import { uiScale } from './ui/scale';
@@ -260,6 +261,7 @@ export function App() {
       <Backdrop />
       <div className="absolute left-0 top-0 w-full h-full">{screen}</div>
       <SubtitleOverlay />
+      <RestartOverlay />
       {/* Nunca por cima do vídeo em ecrã inteiro: espera que saia do leitor. */}
       {dialog && route.name !== 'player' && route.name !== 'vod' && (
         dialog.kind === 'ready' ? (
@@ -267,7 +269,7 @@ export function App() {
             title={tr('Nova versão {0}', dialog.version)}
             text={tr('Já está descarregada e verificada. Atualizar fecha e abre a app (2 segundos).')}
             releases={dialog.releases}
-            primary={{ label: tr('Atualizar agora'), onPress: () => updater()?.restart() }}
+            primary={{ label: tr('Atualizar agora'), onPress: () => restartApp() }}
             secondary={{
               label: tr('Depois'),
               onPress: () => {
@@ -290,5 +292,41 @@ export function App() {
       )}
       {toastText && <Toast text={toastText} />}
     </AppContext.Provider>
+  );
+}
+
+/** "A atualizar…" por cima de tudo; se a TV não recarregar, pede para reabrir. */
+function RestartOverlay() {
+  const [phase, setPhase] = useState<'restarting' | 'manual' | null>(null);
+  useEffect(() => onRestartPhase(setPhase), []);
+  useEffect(() => {
+    if (!phase) return;
+    // Bloqueia as teclas enquanto recarrega (menos Return/Exit no aviso final).
+    const stop = (e: KeyboardEvent) => {
+      if (phase === 'manual' && (e.keyCode === 10009 || e.keyCode === 10182 || e.keyCode === 27 || e.keyCode === 13)) {
+        exitApp();
+        return;
+      }
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', stop, true);
+    return () => window.removeEventListener('keydown', stop, true);
+  }, [phase]);
+  if (!phase) return null;
+  return (
+    <div className="absolute left-0 top-0 w-full h-full flex flex-col items-center justify-center" style={{ background: 'var(--c-bg)', zIndex: 100 }}>
+      {phase === 'restarting' ? (
+        <>
+          <div className="text-[28px] font-extrabold">{tr('A atualizar…')}</div>
+          <div className="mt-3 text-[17px] text-muted">{tr('A app vai fechar e abrir sozinha.')}</div>
+        </>
+      ) : (
+        <>
+          <div className="text-[28px] font-extrabold">{tr('Atualização concluída')}</div>
+          <div className="mt-3 text-[17px] text-muted">{tr('Esta TV não reabriu a app sozinha. Carregue em OK para fechar e volte a abri-la.')}</div>
+        </>
+      )}
+    </div>
   );
 }
