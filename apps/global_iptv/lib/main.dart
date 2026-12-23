@@ -671,7 +671,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!narrow) ...[const SizedBox(width: 12), const HomeClock()],
       ],
     );
-    if (!compactNav) return bar;
+    // Telemóvel: o menu vai para a barra de baixo (homePhoneNav).
+    if (!compactNav || narrow) return bar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -995,10 +996,56 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Telemóvel: menu na barra de baixo, ao alcance do polegar (como nas
+  /// apps de streaming), em vez da fila do topo pensada para a TV.
+  Widget homePhoneNav() => NavigationBar(
+    key: const ValueKey('nav-inicio-telemovel'),
+    height: 64,
+    selectedIndex: 0,
+    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    onDestinationSelected: (i) => onNav(
+      const [
+        HomeNav.home,
+        HomeNav.live,
+        HomeNav.movies,
+        HomeNav.series,
+        HomeNav.search,
+      ][i],
+    ),
+    destinations: [
+      NavigationDestination(
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: const Icon(Icons.home),
+        label: tr('Início'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.live_tv_outlined),
+        label: tr('TV'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.movie_outlined),
+        label: tr('Filmes'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.video_library_outlined),
+        label: tr('Séries'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.search),
+        label: tr('Pesquisa'),
+      ),
+    ],
+  );
+
   Widget homeScaffold(List<PlaylistEntry> visible) {
     final best = bestTiers(visible.map((e) => e.title));
     return Scaffold(
-      bottomNavigationBar: const AudioMiniBar(),
+      bottomNavigationBar: MediaQuery.sizeOf(context).width < 600
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [const AudioMiniBar(), homePhoneNav()],
+            )
+          : const AudioMiniBar(),
       floatingActionButton: ListenableBuilder(
         listenable: homeScroll,
         builder: (context, _) =>
@@ -3099,8 +3146,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         if (skipVisible && nextCountdown == null && !showOptions)
           Positioned(
-            right: 32,
-            bottom: 96,
+            right: MediaQuery.sizeOf(context).shortestSide < 600 ? 16 : 32,
+            bottom: MediaQuery.sizeOf(context).shortestSide < 600 ? 72 : 96,
             child: FilledButton.icon(
               key: const ValueKey('saltar-generico'),
               onPressed: skipIntro,

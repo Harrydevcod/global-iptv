@@ -3017,7 +3017,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
       builder: (context) => AlertDialog(
         title: Text(tr('Resumo até {0}', [request.upTo])),
         content: SizedBox(
-          width: 560,
+          width: (MediaQuery.sizeOf(context).width - 80).clamp(260.0, 560.0),
           child: FutureBuilder<String>(
             future: text,
             builder: (context, snap) => snap.hasData

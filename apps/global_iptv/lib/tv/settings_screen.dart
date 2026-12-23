@@ -37,7 +37,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.31.0',
+  defaultValue: '0.32.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -325,47 +325,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr('Enviar ao suporte')),
-        content: SizedBox(
-          width: 640,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(10),
-                child: QrImageView(
-                  data: text,
-                  size: 240,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      tr(
-                        'Aponte a câmara do telemóvel, copie o texto e envie-o ao suporte por WhatsApp ou e-mail.',
+        // Telemóvel: o QR não serve (é o próprio telemóvel); fica só o
+        // texto para copiar e enviar.
+        content: MediaQuery.sizeOf(context).width < 600
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'Copie o texto e envie-o ao suporte por WhatsApp ou e-mail.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        text,
+                        style: TextStyle(fontSize: 12, color: Brand.muted),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 180,
-                      child: SingleChildScrollView(
-                        child: SelectableText(
-                          text,
-                          style: TextStyle(fontSize: 12, color: Brand.muted),
-                        ),
+                  ),
+                ],
+              )
+            : SizedBox(
+                width: 640,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.all(10),
+                      child: QrImageView(
+                        data: text,
+                        size: 240,
+                        backgroundColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr(
+                              'Aponte a câmara do telemóvel, copie o texto e envie-o ao suporte por WhatsApp ou e-mail.',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 180,
+                            child: SingleChildScrollView(
+                              child: SelectableText(
+                                text,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Brand.muted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
         actions: [
           TextButton(
             onPressed: () async {

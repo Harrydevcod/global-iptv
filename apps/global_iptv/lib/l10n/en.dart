@@ -1183,4 +1183,6 @@ const enStrings = <String, String>{
   'Estável: só versões aprovadas.': 'Stable: approved versions only.',
   'Estável': 'Stable',
   'Beta': 'Beta',
+  'Copie o texto e envie-o ao suporte por WhatsApp ou e-mail.':
+      'Copy the text and send it to support by WhatsApp or email.',
 };

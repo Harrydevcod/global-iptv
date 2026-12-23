@@ -41,9 +41,23 @@ Map<ShortcutActivator, VoidCallback> searchShortcuts(VoidCallback open) => {
   const SingleActivator(LogicalKeyboardKey.f3): open,
 };
 
+/// Foco vindo do comando ou do teclado. No telemóvel (toque) o foco não se
+/// desenha: o botão escolhido sozinho ao abrir não deve parecer carregado.
+bool remoteFocus(Set<WidgetState> states) =>
+    states.contains(WidgetState.focused) &&
+    (FocusManager.instance.highlightMode == FocusHighlightMode.traditional ||
+        !_phoneScreen());
+
+bool _phoneScreen() {
+  final views = WidgetsBinding.instance.platformDispatcher.views;
+  if (views.isEmpty) return false;
+  final v = views.first;
+  return v.physicalSize.shortestSide / v.devicePixelRatio < 600;
+}
+
 WidgetStateProperty<BorderSide?> _focusSide(BorderSide? normal) =>
     WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.focused)
+      (states) => remoteFocus(states)
           ? const BorderSide(color: tvFocusColor, width: 3)
           : normal,
     );
@@ -65,14 +79,13 @@ ThemeData tvTheme(ThemeData base) {
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
               ? null
-              : states.contains(WidgetState.focused)
+              : remoteFocus(states)
               ? Brand.accent
               : Brand.primaryFill,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) =>
-              states.contains(WidgetState.focused) &&
-                  !states.contains(WidgetState.disabled)
+              remoteFocus(states) && !states.contains(WidgetState.disabled)
               ? const Color(0xff1a0c00)
               : null,
         ),

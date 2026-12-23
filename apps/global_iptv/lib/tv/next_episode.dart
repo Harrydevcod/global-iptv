@@ -91,7 +91,10 @@ class StillWatchingCard extends StatelessWidget {
             Text(
               tr('Ainda está a ver?'),
               key: const ValueKey('ainda-a-ver'),
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: MediaQuery.sizeOf(context).width < 600 ? 22 : 28,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 20),
             Wrap(

@@ -9,6 +9,18 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.32.0 — telemóvel com layout próprio
+
+- Início no telemóvel: o menu passa para a barra de baixo (Início, TV,
+  Filmes, Séries, Pesquisa), ao alcance do polegar; a fila do topo fica
+  só para TV e PC.
+- No telemóvel (toque) os botões já não aparecem laranja nem com contorno
+  ao abrir o ecrã; o foco laranja só se mostra com comando ou teclado.
+- "Enviar ao suporte" no telemóvel mostra só o texto para copiar (o QR
+  servia para ler com outro aparelho).
+- "Resumo até aqui" e "Ainda está a ver?" ajustados à largura do ecrã;
+  botão "Saltar genérico" mais junto ao canto.
+
 ## 0.31.0 — 2026-12-23
 
 Iguala a app da TV Samsung:
