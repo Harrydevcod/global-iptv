@@ -3,6 +3,13 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.2
+
+- Menos memória ocupada, para acabar com as paragens de vários segundos a navegar nas listas:
+  - capas e logótipos só carregam perto do ecrã e saem da memória quando se afastam;
+  - imagens do TMDB pedidas no tamanho que a TV mostra (antes vinham em tamanho original);
+  - a pré-visualização dos canais deixa de guardar todo o vídeo já visto.
+
 ## 0.28.1
 
 - Abrir um filme ou canal (OK) e sair com Return já não deixam o comando preso: o ecrã muda logo e só depois a TV abre ou fecha o vídeo.

@@ -1,4 +1,5 @@
 import { ReceivedNote } from '../ui/ReceivedNote';
+import { sizedImage } from '../core/imageSize';
 import { becauseYouWatched, categoryAffinity, pickedForYou, sortByAffinity } from '../core/recommend';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
@@ -176,7 +177,7 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
         {/* Área da imagem; com o destaque a tocar fica transparente (o vídeo está por baixo). */}
         {live && <div className="absolute left-0 top-0 h-full bg-[var(--c-bg-deep)]" style={{ width: '30%' }} />}
         <div ref={art} className="absolute right-0 top-0 h-full" style={{ width: '70%' }}>
-          {image && !live && <img key={image} src={image} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
+          {image && !live && <img key={image} src={sizedImage(image, 1280)} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
         </div>
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep-95) 0%, var(--c-bg-deep-60) 45%, var(--c-bg-deep-00) 85%)' }} />
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 50%)' }} />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { sizedImage } from '../core/imageSize';
 import { localizeInfo } from '../core/contentLang';
 import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import { loadInfo, peekVod } from '../core/vodCache';
@@ -69,7 +70,7 @@ export function Details({ item }: { item: VodItem }) {
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="relative w-full h-full overflow-hidden">
-        {backdrop && <img src={backdrop} alt="" className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover', opacity: 0.45 }} />}
+        {backdrop && <img src={sizedImage(backdrop, 1280)} alt="" className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover', opacity: 0.45 }} />}
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-40) 100%)' }} />
         <div className="absolute left-0 top-0 w-full h-full overflow-y-auto">
           <div className="h-14 flex items-center px-1">

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useNear } from './LazyImg';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 
@@ -54,7 +55,18 @@ export function ChannelLogo({ url, size = 40, fallback = 'live_tv', name }: { ur
   }
   return (
     <span className="flex-none flex items-center justify-center overflow-hidden rounded-md" style={{ width: size, height: size }}>
-      <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} style={{ maxWidth: size, maxHeight: size }} />
+      <LazyLogo url={url} size={size} onError={() => setFailed(true)} />
+    </span>
+  );
+}
+
+/** Logótipo só perto do ecrã (listas de canais com centenas de linhas). */
+function LazyLogo({ url, size, onError }: { url: string; size: number; onError(): void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const near = useNear(box);
+  return (
+    <span ref={box} className="flex items-center justify-center" style={{ width: size, height: size }}>
+      {near && <img src={url} alt="" onError={onError} style={{ maxWidth: size, maxHeight: size }} />}
     </span>
   );
 }

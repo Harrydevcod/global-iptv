@@ -4,6 +4,7 @@ import { Button } from './Button';
 import { FocusContext, useTv } from './focus';
 import { Icon } from './Icon';
 import { tr } from '../i18n';
+import { LazyImg } from './LazyImg';
 
 // Capas de filmes/séries (lib/tv/poster_grid.dart) e filas horizontais.
 
@@ -16,7 +17,7 @@ export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress 
   return (
     <div className="relative overflow-hidden rounded-xl" style={{ width, height, background: 'var(--c-poster)' }}>
       {item.cover && !failed ? (
-        <img src={item.cover} alt="" loading="lazy" onError={() => setFailed(true)} className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover' }} />
+        <LazyImg src={item.cover} width={width} onError={() => setFailed(true)} className="absolute left-0 top-0 w-full h-full" />
       ) : (
         <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center text-[34px] font-extrabold text-[var(--c-faint)]">
           {item.name.trim().charAt(0).toUpperCase()}

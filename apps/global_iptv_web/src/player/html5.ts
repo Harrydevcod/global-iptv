@@ -72,8 +72,8 @@ export class Html5Player implements Player {
       const low = options.latency === 'low';
       const hls = new Hls(
         low
-          ? { lowLatencyMode: true, maxBufferLength: 6, liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.05 }
-          : { lowLatencyMode: false, maxBufferLength: 10 },
+          ? { lowLatencyMode: true, maxBufferLength: 6, backBufferLength: 10, liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.05 }
+          : { lowLatencyMode: false, maxBufferLength: 10, backBufferLength: 10 },
       );
       hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && fail(tr('O canal não abriu ({0}).', `HLS: ${d.details}`)));
       hls.loadSource(url);
@@ -83,11 +83,14 @@ export class Html5Player implements Player {
       // Sem MSE: HLS do próprio navegador (sem escolha de faixas).
       v.src = url;
     } else if (!isHls && mpegts.isSupported()) {
+      // Sem limpeza o vídeo guardava todo o direto já visto: na pré-visualização
+      // a memória da TV de 2020 esgotava-se e a navegação parava segundos.
+      const clean = { autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 20, autoCleanupMinBackwardDuration: 10 };
       const p = mpegts.createPlayer(
         { type: 'mpegts', isLive: true, url },
         options.latency === 'low'
-          ? { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 3, liveBufferLatencyMinRemain: 0.5 }
-          : { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1 },
+          ? { ...clean, enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 3, liveBufferLatencyMinRemain: 0.5 }
+          : { ...clean, enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1 },
       );
       p.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(tr('O canal não abriu ({0}).', `${type}: ${detail}`)));
       p.attachMediaElement(v);
