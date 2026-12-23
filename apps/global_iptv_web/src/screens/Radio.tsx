@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../app/state';
 import { audio } from '../audio/player';
 import { loadRadio, radioCountries, saveRadio, searchStations, toggleFavorite, type RadioStation } from '../audio/radio';
+import { recordListening, type Listened } from '../audio/listening';
 import { AppBar } from '../ui/AppBar';
 import { Button, IconButton } from '../ui/Button';
 import { FocusContext, useInitialFocus, useTv } from '../ui/focus';
@@ -56,7 +57,7 @@ function StationRow({ s, playing, favorite, onPlay, onFavorite, focusKey }: { s:
 
 type Mode = { kind: 'favorites' } | { kind: 'country'; code: string } | { kind: 'search'; text: string };
 
-export function Radio() {
+export function Radio({ play: resume }: { play?: Listened } = {}) {
   const app = useApp();
   const pid = app.profile.id;
   const [prefs, setPrefs] = useState(() => loadRadio(pid));
@@ -102,7 +103,15 @@ export function Radio() {
     update({ ...prefs, country: code });
     setMode({ kind: 'country', code });
   };
-  const play = (s: RadioStation) => audio.play({ url: s.url, title: s.name, subtitle: s.country, image: s.image, live: true });
+  const play = (s: RadioStation) => {
+    audio.play({ url: s.url, title: s.name, subtitle: s.country, image: s.image, live: true });
+    recordListening(pid, { kind: 'radio', url: s.url, title: s.name, subtitle: s.country, image: s.image, ref: s.id });
+  };
+  // Vindo de "Continuar a ouvir": toca já.
+  useEffect(() => {
+    if (resume) play({ id: resume.ref, name: resume.title, url: resume.url, country: resume.subtitle, tags: '', image: resume.image });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <FocusContext.Provider value={focusKey}>

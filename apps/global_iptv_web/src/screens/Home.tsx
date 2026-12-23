@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import logo from '../assets/logo.png';
 import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { ChannelLogo } from '../ui/ChannelLogo';
 import { PosterCard, POSTER_W } from '../ui/Poster';
+import { loadListening } from '../audio/listening';
 import { episodeTitle } from '../core/episodeTitle';
 import { loadVod, peekVod } from '../core/vodCache';
 import { filterAllowed } from '../app/state';
@@ -187,6 +188,7 @@ export function Home() {
   const recents = app.library?.recents ?? [];
   const myList = useMyList();
   const expiry = useExpiry();
+  const listening = useMemo(() => loadListening(app.profile.id), [app.profile.id]);
   const watching = (app.progress?.entries ?? []).filter((e) => e.duration && e.position / e.duration < 0.95).slice(0, 12);
   const last = recents[0] ?? null;
   const [program, setProgram] = useState<EpgProgram | null>(null);
@@ -344,6 +346,21 @@ export function Home() {
                       : tr('Faltam {0} min', Math.max(1, Math.round((e.duration - e.position) / 60000)))}
                   </div>
                 </div>
+              ))}
+            </HomeRow>
+          )}
+          {listening.length > 0 && (
+            <HomeRow title={tr('Continuar a ouvir')} count={listening.length}>
+              {listening.map((l) => (
+                <HomeTile
+                  key={l.url}
+                  width={220}
+                  title={l.title}
+                  subtitle={l.kind === 'radio' ? tr('Rádio · {0}', l.subtitle) : l.position && l.duration ? tr('{0} · faltam {1} min', l.subtitle, Math.max(1, Math.round((l.duration - l.position) / 60))) : l.subtitle}
+                  icon={l.kind === 'radio' ? 'radio' : 'podcasts'}
+                  progress={l.kind === 'podcast' && l.position && l.duration ? l.position / l.duration : undefined}
+                  onPress={() => app.push(l.kind === 'radio' ? { name: 'radio', play: l } : { name: 'podcasts', resume: l })}
+                />
               ))}
             </HomeRow>
           )}

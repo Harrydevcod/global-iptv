@@ -6,6 +6,7 @@ import type { ParentalControl } from '../core/parental';
 import type { Profile, ProfileStore } from '../core/profiles';
 import type { Category, Channel, VodItem, XtreamAccount, XtreamClient } from '../core/xtream';
 
+import type { Listened } from '../audio/listening';
 export type Route =
   | { name: 'home' }
   | { name: 'login'; fresh?: boolean }
@@ -17,8 +18,8 @@ export type Route =
   | { name: 'search' }
   | { name: 'profiles' }
   | { name: 'groups' }
-  | { name: 'radio' }
-  | { name: 'podcasts' }
+  | { name: 'radio'; play?: Listened }
+  | { name: 'podcasts'; resume?: Listened }
   | { name: 'guide'; channels: Channel[]; index: number }
   | { name: 'details'; item: VodItem }
   | { name: 'episodes'; series: VodItem }

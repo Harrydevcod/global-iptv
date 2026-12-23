@@ -309,8 +309,8 @@ export function App() {
   else if (route.name === 'settings') screen = <SettingsScreen />;
   else if (route.name === 'search' && client) screen = <Search />;
   else if (route.name === 'profiles') screen = <Profiles />;
-  else if (route.name === 'radio') screen = <Radio />;
-  else if (route.name === 'podcasts') screen = <Podcasts />;
+  else if (route.name === 'radio') screen = <Radio key="radio" play={route.play} />;
+  else if (route.name === 'podcasts') screen = <Podcasts key="podcasts" resume={route.resume} />;
   else if (route.name === 'groups' && client) screen = <GroupsEditor />;
   else if (route.name === 'guide' && client) screen = <Guide key="guide" channels={route.channels} start={route.index} />;
   else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;

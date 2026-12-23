@@ -4,6 +4,7 @@ import { useBack } from '../app/back';
 import { audio } from '../audio/player';
 import { deviceCountry } from '../audio/radio';
 import { fetchFeed, loadPodcasts, recordProgress, savePodcasts, searchPodcasts, type PodcastFeed, type PodcastResult } from '../audio/podcasts';
+import { recordListening, removeListening, type Listened } from '../audio/listening';
 import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
 import { FocusContext, setFocus, useInitialFocus, useTv } from '../ui/focus';
@@ -46,7 +47,7 @@ function clockLabel(sec: number): string {
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 }
 
-export function Podcasts() {
+export function Podcasts({ resume }: { resume?: Listened } = {}) {
   const app = useApp();
   const pid = app.profile.id;
   const prefs = useRef(loadPodcasts(pid));
@@ -119,18 +120,36 @@ export function Podcasts() {
 
   function playEpisode(feed: PodcastFeed, i: number) {
     const ep = feed.episodes[i];
+    playAudio({ url: ep.url, title: ep.title, show: feed.title, image: feed.image, feedUrl: feed.url });
+  }
+
+  function playAudio(ep: { url: string; title: string; show: string; image: string; feedUrl: string }) {
+    const startAt = prefs.current.progress[ep.url] ?? 0;
+    const entry = { kind: 'podcast' as const, url: ep.url, title: ep.title, subtitle: ep.show, image: ep.image, ref: ep.feedUrl };
+    recordListening(pid, { ...entry, position: startAt });
     audio.play({
       url: ep.url,
       title: ep.title,
-      subtitle: feed.title,
-      image: feed.image,
-      startAt: prefs.current.progress[ep.url] ?? 0,
+      subtitle: ep.show,
+      image: ep.image,
+      startAt,
       onProgress: (pos, dur, done) => {
         recordProgress(prefs.current, ep.url, pos, dur, done);
         persist();
+        if (done || !prefs.current.progress[ep.url]) {
+          if (done || (dur > 0 && dur - pos < 30)) removeListening(pid, ep.url);
+        } else recordListening(pid, { ...entry, position: pos, duration: dur }, true);
       },
     });
   }
+
+  // Vindo de "Continuar a ouvir": toca já e abre a lista de episódios.
+  useEffect(() => {
+    if (!resume) return;
+    playAudio({ url: resume.url, title: resume.title, show: resume.subtitle, image: resume.image, feedUrl: resume.ref });
+    if (resume.ref) void open(resume.ref, 'home');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const title = view.kind === 'feed' ? view.feed.title : view.kind === 'results' ? tr('Resultados: {0}', view.term) : tr('Podcasts');
 

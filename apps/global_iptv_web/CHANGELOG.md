@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.31.0
+
+- "Continuar a ouvir" no Início: as rádios e os episódios de podcast ouvidos há pouco. OK volta a tocar, e o episódio continua onde parou.
+
 ## 0.30.0
 
 - Rádio no Início: estações de Cabo Verde, Portugal, Brasil e outros países, pesquisa pelo nome e rádios favoritas.

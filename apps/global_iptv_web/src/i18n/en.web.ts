@@ -405,4 +405,7 @@ export const enWeb: Record<string, string> = {
   "Sem ligação ao catálogo de podcasts. Tente outra vez.": "Can't reach the podcast catalogue. Try again.",
   "Sem ligação ao diretório de rádios. Tente outra vez.": "Can't reach the station directory. Try again.",
   "Tirar dos favoritos": "Remove from favourites",
+  "Continuar a ouvir": "Continue listening",
+  "Rádio · {0}": "Radio · {0}",
+  "{0} · faltam {1} min": "{0} · {1} min left",
 };
