@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.29.1
+
+- "Entrar com o telemóvel" passa a usar o endereço da marca iptv.novatech.cv.
+
 ## 0.29.0
 
 - Contas e palavras-passe guardadas cifradas na TV (as já guardadas são cifradas ao abrir a app).
