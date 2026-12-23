@@ -1,12 +1,12 @@
 {
-  "build": 1798022066,
-  "version": "0.29.1",
-  "commit": "03b9cf7",
-  "file": "app-1798022066.js",
-  "size": 1672881,
-  "sig": "OuChY/UVca+ncbRTJ4+wyMdm6HwSG7mbxjdlmp8BUSoGTIGJbqCxB/zSf2nSmikfDa3QvJF11V7HM4VXf7BLAQ==",
+  "build": 1798025861,
+  "version": "0.29.2",
+  "commit": "1a3f186",
+  "file": "app-1798025861.js",
+  "size": 1577878,
+  "sig": "EqykecBgEparFfizpJTxXDXP/WTbki+W7J3+pJ/aicFMu+qTq5Fg5cpXijzqG5p0+lDzlBRr56PycrRPZsrFCA==",
   "shell": 1,
   "notes": [
-    "\"Entrar com o telemóvel\" passa a usar o endereço da marca iptv.novatech.cv."
+    "Letra nova (Noto Sans) e cores da marca afinadas, iguais às da app de PC e Android: letras e números mais fáceis de distinguir ao longe, azul e laranja mais suaves."
   ]
 }
