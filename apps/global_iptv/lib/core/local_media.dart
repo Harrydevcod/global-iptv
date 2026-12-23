@@ -128,6 +128,13 @@ bool isWindowsPath(String path) =>
 
 p.Context contextFor(String path) => isWindowsPath(path) ? p.windows : p.posix;
 
+/// Chave de comparação para caminhos de ficheiros, sem mudar o caminho
+/// apresentado ou passado ao sistema. O Windows aceita ambos os separadores.
+String localPathKey(String path) {
+  final normalized = contextFor(path).normalize(path);
+  return isWindowsPath(path) ? normalized.toLowerCase() : normalized;
+}
+
 /// Ordem "natural": "Aula 2" antes de "Aula 10".
 int naturalCompare(String a, String b) {
   final re = RegExp(r'(\d+)|(\D+)');

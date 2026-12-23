@@ -251,6 +251,10 @@ void main() {
     await settleIo(tester);
     await tester.tap(find.byKey(const Key('local-usar-pasta')));
     await tester.pumpAndSettle();
-    expect(chosen, '${tmp.path}/disco/Filmes');
+    expect(chosen, isNotNull);
+    expect(
+      contextFor(chosen!).equals(chosen!, '${tmp.path}/disco/Filmes'),
+      isTrue,
+    );
   });
 }

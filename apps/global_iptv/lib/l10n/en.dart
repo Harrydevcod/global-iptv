@@ -2,6 +2,43 @@
 // Gerado e revisto à mão; acrescente aqui os textos novos.
 
 const enStrings = <String, String>{
+  'Podcasts': 'Podcasts',
+  'Pesquisar podcasts': 'Search podcasts',
+  'Pesquisa no catálogo Apple Podcasts (Portugal).':
+      'Search the Apple Podcasts catalogue (Portugal).',
+  'Não foi possível pesquisar podcasts.': 'Could not search podcasts.',
+  'Nenhum podcast encontrado.': 'No podcasts found.',
+  'Retomar em {0} min': 'Resume at {0} min',
+  'Programas e episódios por RSS': 'Shows and episodes via RSS',
+  'Os seus podcasts': 'Your podcasts',
+  'Endereço RSS do podcast': 'Podcast RSS address',
+  'Adicione o endereço RSS de um podcast.': 'Add a podcast RSS address.',
+  'Nenhum episódio encontrado.': 'No episodes found.',
+  'Podcasts indisponíveis no perfil Crianças.':
+      'Podcasts are unavailable in the Kids profile.',
+  'Não foi possível abrir o podcast. Verifique o endereço RSS.':
+      'Could not open the podcast. Check the RSS address.',
+  'Não foi possível reproduzir o episódio.': 'Could not play the episode.',
+  'Não foi possível guardar a alteração.': 'Could not save the change.',
+  'Rádio': 'Radio',
+  'EM DIRETO': 'LIVE',
+  'Estações de Cabo Verde e do mundo':
+      'Stations from Cape Verde and around the world',
+  'Rádios do mundo': 'Radio stations around the world',
+  'Cabo Verde': 'Cape Verde',
+  'Portugal': 'Portugal',
+  'Brasil': 'Brazil',
+  'Angola': 'Angola',
+  'Moçambique': 'Mozambique',
+  'Pesquisar rádio': 'Search radio stations',
+  'Favoritas': 'Favorites',
+  'Diretório indisponível. A mostrar resultados guardados, se existirem.':
+      'Directory unavailable. Showing saved results when available.',
+  'Nenhuma rádio encontrada.': 'No stations found.',
+  'Não foi possível abrir esta rádio.': 'Could not open this station.',
+  'Não foi possível guardar o favorito.': 'Could not save the favorite.',
+  'Rádio indisponível no perfil Crianças.':
+      'Radio is unavailable in the Kids profile.',
   '\nEm pausa enquanto vês outro título (a conta só permite 1 ligação).':
       '\nPaused while you watch another title (the account only allows 1 connection).',
   '"A minha lista" apagada.': '"My list" cleared.',
