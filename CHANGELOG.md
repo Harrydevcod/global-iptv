@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.28.0 — 2026-12-23
+
+Novidades:
+- País do utilizador: no 1.º arranque a app pergunta se pode usar a localização aproximada. Só guarda o país, nunca a posição. Sem autorização, usa o fuso horário do aparelho (não pede nada).
+- Com o país: os canais desse país aparecem primeiro na lista, a rádio abre nas estações desse país e os podcasts pesquisam no catálogo desse país (com Portugal como alternativa).
+- Língua: a interface e os títulos/descrições são sugeridos pelo país (ex.: Brasil → português do Brasil, França → francês).
+- Definições > País: ver o país e a origem, usar a localização, voltar ao fuso horário ou escolher à mão.
+
 ## 0.27.0 — 2026-12-23
 
 Novidades:

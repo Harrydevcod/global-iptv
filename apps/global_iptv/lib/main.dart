@@ -42,6 +42,9 @@ import 'subtitles/subtitle_translate_dialog.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
+import 'core/category_info.dart';
+import 'core/user_country.dart';
+import 'tv/country_settings.dart';
 import 'tv/radio_screen.dart';
 import 'tv/podcasts_screen.dart';
 import 'tv/sound_settings.dart';
@@ -86,6 +89,13 @@ Future<void> main(List<String> args) async {
   errorLog.install(version: appVersion);
   await initMiniWindow();
   // Língua da interface (ou a escolhida no instalador do Windows).
+  // País (fuso horário já; localização só se o utilizador deixar).
+  await userCountry.load().timeout(
+    const Duration(seconds: 4),
+    onTimeout: () {},
+  );
+  preferredCountry = userCountry.code;
+  userCountry.addListener(() => preferredCountry = userCountry.code);
   await loadAppLanguage();
   // Procura versões novas (uma vez por dia, só na janela principal).
   autoUpdateChecks = true;
@@ -322,6 +332,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     if (mounted) await refreshLastChannel(focus: true);
+    if (mounted && userCountry.ready && !userCountry.asked) {
+      await askForCountry(context);
+    }
   }
 
   @override

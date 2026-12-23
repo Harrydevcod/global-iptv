@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../core/audio_session.dart';
 import '../core/profile_scope.dart';
+import '../core/category_info.dart';
 import '../core/radio.dart';
+import '../core/user_country.dart';
 import '../l10n/strings.dart';
 import 'audio_player_screen.dart';
 
@@ -23,7 +25,7 @@ class _RadioScreenState extends State<RadioScreen> {
   late final RadioStore store = widget.store ?? RadioStore();
   final name = TextEditingController();
   final tag = TextEditingController();
-  String country = 'CV';
+  String country = userCountry.or('CV');
   bool favoritesOnly = false, loading = true, offline = false;
   List<RadioStation> stations = [];
   int generation = 0;
@@ -157,6 +159,16 @@ class _RadioScreenState extends State<RadioScreen> {
                               value: 'MZ',
                               child: Text(tr('Moçambique')),
                             ),
+                            if (!const [
+                              'CV', 'PT', 'BR', 'AO', 'MZ', '', //
+                            ].contains(userCountry.code))
+                              DropdownMenuItem(
+                                value: userCountry.code,
+                                child: Text(
+                                  countryByCode(userCountry.code)?.name ??
+                                      userCountry.code,
+                                ),
+                              ),
                             DropdownMenuItem(
                               value: '',
                               child: Text(tr('Todos os países')),

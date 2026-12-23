@@ -1126,4 +1126,31 @@ const enStrings = <String, String>{
       "The phone's details could not be read. Please try again.",
   'O código expirou. Abra outra vez o código QR.':
       'The code expired. Open the QR code again.',
+  'Desconhecido': 'Unknown',
+  'Sem autorização para a localização. Ficou o país do fuso horário.':
+      'No location permission. Using the country from the time zone.',
+  'A localização está desligada neste aparelho. Ficou o país do fuso horário.':
+      'Location is off on this device. Using the country from the time zone.',
+  'Não foi possível saber o país pela localização. Ficou o país do fuso horário.':
+      "Couldn't find the country from your location. Using the country from the time zone.",
+  'Mostrar os títulos e descrições dos filmes e séries em {0}?':
+      'Show movie and series titles and descriptions in {0}?',
+  'Manter': 'Keep',
+  'Mudar': 'Change',
+  'País: {0}. Os conteúdos deste país aparecem primeiro.':
+      'Country: {0}. Content from this country is shown first.',
+  'Conteúdos do seu país': 'Content from your country',
+  'Pode usar a localização aproximada para mostrar primeiro os canais, rádios e podcasts do seu país? Só guardamos o país, nunca a posição.':
+      "Can we use your approximate location to show your country's channels, radio and podcasts first? We only keep the country, never your position.",
+  'Agora não': 'Not now',
+  'Usar localização': 'Use location',
+  'Os conteúdos do seu país aparecem primeiro.':
+      'Content from your country is shown first.',
+  'Origem: {0}. Os conteúdos deste país aparecem primeiro.':
+      'Source: {0}. Content from this country is shown first.',
+  'Pelo fuso horário': 'From time zone',
+  'Escolher país': 'Choose country',
+  'Fuso horário': 'Time zone',
+  'Localização': 'Location',
+  'Escolhido por si': 'Chosen by you',
 };

@@ -7,6 +7,7 @@ import 'package:xml/xml.dart';
 
 import 'audio_session.dart';
 import 'profile_scope.dart';
+import 'user_country.dart';
 
 Uri? podcastHttpUri(String value) {
   final uri = Uri.tryParse(value.trim());
@@ -101,18 +102,32 @@ class PodcastFeed {
 }
 
 class PodcastDirectory {
-  PodcastDirectory({HttpClient Function()? client})
-    : _client = client ?? HttpClient.new;
+  PodcastDirectory({HttpClient Function()? client, String Function()? country})
+    : _client = client ?? HttpClient.new,
+      _country = country ?? (() => userCountry.or('PT'));
   final HttpClient Function() _client;
+  final String Function() _country;
 
+  /// Pesquisa no catálogo do país do utilizador; se esse catálogo não
+  /// existir ou não tiver nada, tenta o de Portugal.
   Future<List<PodcastSearchResult>> search(String term) async {
+    final country = _country();
+    if (country == 'PT') return _search(term, 'PT');
+    try {
+      final found = await _search(term, country);
+      if (found.isNotEmpty) return found;
+    } catch (_) {}
+    return _search(term, 'PT');
+  }
+
+  Future<List<PodcastSearchResult>> _search(String term, String country) async {
     final query = term.trim();
     if (query.isEmpty) return [];
     final uri = Uri.https('itunes.apple.com', '/search', {
       'term': query,
       'media': 'podcast',
       'entity': 'podcast',
-      'country': 'PT',
+      'country': country,
       'limit': '50',
     });
     final client = _client()..connectionTimeout = const Duration(seconds: 8);
