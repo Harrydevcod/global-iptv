@@ -19,3 +19,14 @@ class_name = "Pairing"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Pairing"]
+
+# Estatísticas anónimas da app PC/Android (um objeto por dia, apaga-se aos 90 dias).
+# Ler os totais: GET /api/stats?day=AAAA-MM-DD com o cabeçalho x-stats-token
+# (segredo: npx wrangler secret put STATS_TOKEN).
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "StatsDay"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StatsDay"]

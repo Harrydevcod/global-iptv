@@ -8,6 +8,9 @@
 //    Recebe { iv, ct } uma única vez; o registo é apagado logo a seguir.
 // Tudo expira ao fim de 10 minutos. Este serviço nunca vê nada em claro.
 import { phonePage } from './page';
+import { handleStats, StatsDay, type StatsEnv } from './stats';
+
+export { StatsDay };
 
 interface DurableObjectStorage {
   get<T>(key: string): Promise<T | undefined>;
@@ -25,7 +28,7 @@ interface DurableObjectNamespace {
   idFromName(name: string): unknown;
   get(id: unknown): DurableObjectStub;
 }
-export interface Env {
+export interface Env extends StatsEnv {
   PAIRS: DurableObjectNamespace;
 }
 
@@ -77,6 +80,9 @@ export default {
         },
       });
     }
+
+    const stats = await handleStats(req, env);
+    if (stats) return stats;
 
     if (url.pathname === '/api/pair' && req.method === 'POST') {
       const ip = req.headers.get('cf-connecting-ip') ?? 'local';
