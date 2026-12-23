@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  # Não cancelar: cada versão nova tem de chegar à release (0.27.0 e 0.29.0 perderam-se assim).
+  cancel-in-progress: false
 
 jobs:
   windows:
