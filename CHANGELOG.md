@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.31.0 — 2026-12-23
+
+Iguala a app da TV Samsung:
+- Séries: a app aprende onde está o genérico de abertura quando o salta para a frente e passa a mostrar "Saltar genérico" (OK salta). O áudio e as legendas escolhidos ficam para os outros episódios da mesma série.
+- "Ainda está a ver?": depois de 3 episódios seguidos sem tocar no comando, a app pára e pergunta.
+- Filmes: filas "Escolhidos para si" (as categorias que mais vê) e "Porque viu…" (parecidos com o último que abriu, ainda por ver).
+- Séries: "Resumo até aqui" com IA (a chave Gemini/Groq das legendas). Só conta o que já viu, sem estragar surpresas.
+- Definições > Sobre > "Enviar ao suporte": código QR com a versão e os últimos erros, sem contas nem palavras-passe.
+- Definições > Sobre > "Canal de atualizações": Estável (só versões aprovadas) ou Beta (cada versão nova). Enquanto não houver versões aprovadas, o Estável recebe a última.
+
 ## 0.30.0 — 2026-12-23
 
 Novidades:

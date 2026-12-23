@@ -11,6 +11,7 @@ import 'podcasts.dart';
 import 'watch_progress.dart';
 import 'playback_prefs.dart';
 import '../l10n/strings.dart';
+import 'recommend.dart';
 
 /// Cores dos perfis (índice guardado).
 const profileColors = [
@@ -213,6 +214,8 @@ class ProfileStore {
       progress.wipe(),
       RadioStore(storage: _storage).wipe(),
       PodcastStore(storage: _storage).wipe(),
+      WatchHistory(storage: _storage).clear(),
+      _storage.delete(key: scopedKey('global_iptv_series_v1')),
     ]);
     activeProfileId = previous;
     _profiles = [

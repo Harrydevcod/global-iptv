@@ -30,11 +30,14 @@ import 'update_dialog.dart';
 import '../core/error_log.dart';
 import 'brand.dart';
 import '../core/night_mode.dart';
+import '../core/diagnostic.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'dart:io';
 
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.30.0',
+  defaultValue: '0.31.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -307,6 +310,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
     trailing: const Icon(Icons.chevron_right),
     onTap: on,
   );
+
+  /// QR para o telemóvel: o cliente copia e envia ao suporte.
+  Future<void> showSupportQr() async {
+    final text = buildDiagnostic(
+      version: appVersionLabel,
+      device: '${Platform.operatingSystem} ${Platform.operatingSystemVersion}'
+          .trim(),
+      language: appLanguage.value,
+      log: await errorLog.read(),
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Enviar ao suporte')),
+        content: SizedBox(
+          width: 640,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.all(10),
+                child: QrImageView(
+                  data: text,
+                  size: 240,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tr(
+                        'Aponte a câmara do telemóvel, copie o texto e envie-o ao suporte por WhatsApp ou e-mail.',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 180,
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          text,
+                          style: TextStyle(fontSize: 12, color: Brand.muted),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (context.mounted) Navigator.of(context).pop();
+            },
+            child: Text(tr('Copiar')),
+          ),
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Fechar')),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> showErrorLog() async {
     final text = await errorLog.read();
@@ -861,6 +937,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       ListTile(
+                        key: const ValueKey('enviar-suporte'),
+                        leading: const Icon(Icons.qr_code_2),
+                        title: Text(tr('Enviar ao suporte')),
+                        subtitle: Text(
+                          tr(
+                            'Código QR com a versão e os últimos erros, sem contas nem palavras-passe.',
+                          ),
+                        ),
+                        onTap: showSupportQr,
+                      ),
+                      ListTile(
                         key: const ValueKey('registo-erros'),
                         leading: const Icon(Icons.bug_report_outlined),
                         title: Text(tr('Registo de erros')),
@@ -882,6 +969,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           onTap: () => checkForUpdatesNow(context, appVersion),
+                        ),
+                      if (appUpdater.supported)
+                        FutureBuilder<void>(
+                          future: appUpdater.loadChannel(),
+                          builder: (context, _) => choiceTile(
+                            leading: const Icon(Icons.alt_route),
+                            title: Text(tr('Canal de atualizações')),
+                            subtitle: Text(
+                              appUpdater.channel == UpdateChannel.beta
+                                  ? tr(
+                                      'Beta: recebe cada versão nova logo que sai.',
+                                    )
+                                  : tr('Estável: só versões aprovadas.'),
+                            ),
+                            control: SegmentedButton<UpdateChannel>(
+                              key: const ValueKey('canal-atualizacoes'),
+                              segments: [
+                                ButtonSegment(
+                                  value: UpdateChannel.stable,
+                                  label: Text(tr('Estável')),
+                                ),
+                                ButtonSegment(
+                                  value: UpdateChannel.beta,
+                                  label: Text(tr('Beta')),
+                                ),
+                              ],
+                              selected: {appUpdater.channel},
+                              onSelectionChanged: (s) async {
+                                await appUpdater.setChannel(s.first);
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                          ),
                         ),
                     ]),
                   ],

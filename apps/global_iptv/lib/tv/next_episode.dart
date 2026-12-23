@@ -68,3 +68,49 @@ class NextEpisodeCard extends StatelessWidget {
     ),
   );
 }
+
+/// Depois de 3 episódios seguidos sem tocar no comando: pausa e pergunta
+/// (não gasta dados nem a conta com a TV a falar para ninguém).
+class StillWatchingCard extends StatelessWidget {
+  const StillWatchingCard({
+    super.key,
+    required this.onContinue,
+    required this.onExit,
+  });
+  final VoidCallback onContinue, onExit;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Brand.bg.withAlpha(0xe6),
+    child: Center(
+      child: FocusScope(
+        autofocus: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr('Ainda está a ver?'),
+              key: const ValueKey('ainda-a-ver'),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.icon(
+                  autofocus: true,
+                  onPressed: onContinue,
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text(tr('Continuar a ver')),
+                ),
+                OutlinedButton(onPressed: onExit, child: Text(tr('Sair'))),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

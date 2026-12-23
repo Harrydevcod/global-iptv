@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 // media_kit_video ainda usa os widgets Material do SDK; migrar em conjunto.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:media_kit/media_kit.dart';
@@ -44,6 +45,7 @@ import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
 import 'core/category_info.dart';
 import 'core/night_mode.dart';
+import 'core/series_memory.dart';
 import 'core/user_country.dart';
 import 'tv/brand.dart';
 import 'tv/country_settings.dart';
@@ -1401,9 +1403,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!mounted) return;
     final target = current;
     final saved = playbackPrefs.forTitle(target, live: widget.live);
+    // Série: áudio e legendas como ficaram nos outros episódios.
+    final series = seriesKey.isEmpty ? null : await seriesMemory.get(seriesKey);
+    if (!mounted || !identical(current, target)) return;
     final audio = audioTracks, subtitles = subtitleTracks;
     final wantAudio =
         saved?.audio ??
+        (series?.audio == null ? null : TrackChoice(language: series!.audio)) ??
         (playbackPrefs.audioLanguage == null
             ? null
             : TrackChoice(language: playbackPrefs.audioLanguage));
@@ -1430,12 +1436,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
         );
       }
     } else if (saved?.subtitlesOff ??
+        (series?.text == 'off' ? true : null) ??
         (playbackPrefs.subtitlesOffByDefault &&
             player.state.track.subtitle.id != 'no')) {
       await player.setSubtitleTrack(SubtitleTrack.no());
     } else {
       final wantSub =
           saved?.subtitle ??
+          (series?.text == null || series!.text == 'off'
+              ? null
+              : TrackChoice(language: series.text)) ??
           (playbackPrefs.subtitleLanguage == null
               ? null
               : TrackChoice(language: playbackPrefs.subtitleLanguage));
@@ -1549,6 +1559,75 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool get hasNextEpisode =>
       widget.episodes.isNotEmpty && episode + 1 < widget.episodes.length;
 
+  // --- Memória da série: genérico, áudio e legendas; "Ainda está a ver?" ---
+  late final String seriesKey = widget.episodes.length > 1
+      ? seriesKeyFor(widget.episodes)
+      : '';
+  IntroSpan? intro;
+  bool skipVisible = false;
+  Duration? skipFrom, skipTo;
+  Timer? skipLearnTimer;
+
+  /// Episódios seguidos que começaram sozinhos (sem tocar no comando).
+  int autoRuns = 0;
+  bool askStill = false;
+
+  void loadSeriesMemory() {
+    if (seriesKey.isEmpty) return;
+    unawaited(
+      seriesMemory.get(seriesKey).then((m) {
+        if (mounted) setState(() => intro = m.intro);
+      }),
+    );
+  }
+
+  void onSeriesPosition(Duration position) {
+    final show = offerSkip(intro, position) && !askStill;
+    if (show != skipVisible && mounted) setState(() => skipVisible = show);
+  }
+
+  void skipIntro() {
+    final to = intro?.to;
+    if (to == null) return;
+    unawaited(player.seek(to));
+    setState(() => skipVisible = false);
+  }
+
+  /// Saltos para a frente seguidos no início do episódio = genérico.
+  void learnFromSeek(Duration from, Duration to) {
+    if (seriesKey.isEmpty) return;
+    if (to <= from) {
+      skipLearnTimer?.cancel();
+      skipFrom = null;
+      return;
+    }
+    skipFrom ??= from;
+    skipTo = to;
+    skipLearnTimer?.cancel();
+    skipLearnTimer = Timer(const Duration(seconds: 3), () {
+      final a = skipFrom, b = skipTo;
+      skipFrom = null;
+      if (a == null || b == null) return;
+      final learned = learnIntro(intro, a, b);
+      if (learned == null) return;
+      intro = learned;
+      unawaited(
+        seriesMemory.update(seriesKey, (m) => m.copyWith(intro: learned)),
+      );
+    });
+  }
+
+  bool onAnyKey(KeyEvent event) {
+    if (event is KeyDownEvent) autoRuns = 0;
+    return false;
+  }
+
+  void keepWatching() {
+    autoRuns = 0;
+    setState(() => askStill = false);
+    playNextEpisode();
+  }
+
   void saveProgress({bool force = false}) {
     // Programas vistos de novo não entram em "Continuar a ver".
     if (widget.live || isCatchupUrl(current.url)) return;
@@ -1571,6 +1650,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (!mounted) return timer.cancel();
       final left = (nextCountdown ?? 0) - 1;
       if (left <= 0) {
+        // 3.º episódio seguido sem tocar no comando: pergunta primeiro.
+        if (++autoRuns >= 3) {
+          timer.cancel();
+          setState(() {
+            nextCountdown = null;
+            askStill = true;
+          });
+          return;
+        }
         playNextEpisode();
       } else {
         setState(() => nextCountdown = left);
@@ -1914,9 +2002,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void seekBy(Duration step) {
     final duration = player.state.duration;
-    var target = player.state.position + step;
+    final from = player.state.position;
+    var target = from + step;
     if (target < Duration.zero) target = Duration.zero;
     if (duration > Duration.zero && target > duration) target = duration;
+    learnFromSeek(from, target);
     unawaited(player.seek(target));
     seekHintTimer?.cancel();
     setState(() => seekHint = step.isNegative ? '−10 s' : '+10 s');
@@ -1979,6 +2069,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       audioSelected: audio.indexWhere((t) => t.id == track.audio.id),
       onAudio: (i) async {
         await player.setAudioTrack(audio[i]);
+        final lang = audio[i].language;
+        if (seriesKey.isNotEmpty && lang != null && lang.isNotEmpty) {
+          unawaited(
+            seriesMemory.update(seriesKey, (m) => m.copyWith(audio: lang)),
+          );
+        }
         unawaited(
           playbackPrefs.setAudio(
             current,
@@ -2044,6 +2140,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
         );
+        final subLang = i < 0 ? 'off' : subtitles[i].language;
+        if (seriesKey.isNotEmpty && subLang != null && subLang.isNotEmpty) {
+          unawaited(
+            seriesMemory.update(seriesKey, (m) => m.copyWith(text: subLang)),
+          );
+        }
         // Escolher de novo a legenda externa já carregada: fica como está.
         final isExternal =
             i >= 0 &&
@@ -2193,6 +2295,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     if (!widget.live) {
       subscriptions.add(player.stream.position.listen((_) => saveProgress()));
+      if (seriesKey.isNotEmpty) {
+        loadSeriesMemory();
+        subscriptions.add(player.stream.position.listen(onSeriesPosition));
+        HardwareKeyboard.instance.addHandler(onAnyKey);
+      }
     } else {
       unawaited(loadBackupSources());
     }
@@ -2643,6 +2750,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
+    skipLearnTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(onAnyKey);
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -2752,7 +2861,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : SystemMouseCursors.none,
       onHover: (_) => wakeTopBar(),
       child: Listener(
-        onPointerDown: (_) => wakeTopBar(),
+        onPointerDown: (_) {
+          autoRuns = 0;
+          wakeTopBar();
+        },
         child: Stack(
           children: [
             Positioned.fill(child: playerBody()),
@@ -2768,6 +2880,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? () {}
         : widget.live
         ? onOk
+        : skipVisible
+        ? skipIntro
         : () => unawaited(player.playOrPause()),
     onFullScreen: desktopFullScreen.enabled
         ? () => unawaited(desktopFullScreen.toggle())
@@ -2787,7 +2901,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? (dir) => seekBy(Duration(seconds: 10 * dir))
         : null,
     onGuide: widget.live && currentGuideContext != null ? openGuide : null,
-    enabled: !showOptions && !failed && nextCountdown == null,
+    enabled: !showOptions && !failed && nextCountdown == null && !askStill,
     focusNode: keysFocus,
     child: Stack(
       alignment: Alignment.center,
@@ -2981,6 +3095,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   tr('A continuar de {0}', [formatPosition(resumedAt!)]),
                 ),
               ),
+            ),
+          ),
+        if (skipVisible && nextCountdown == null && !showOptions)
+          Positioned(
+            right: 32,
+            bottom: 96,
+            child: FilledButton.icon(
+              key: const ValueKey('saltar-generico'),
+              onPressed: skipIntro,
+              icon: const Icon(Icons.fast_forward_rounded),
+              label: Text(tr('Saltar genérico')),
+            ),
+          ),
+        if (askStill)
+          Positioned.fill(
+            child: StillWatchingCard(
+              onContinue: keepWatching,
+              onExit: () => Navigator.of(context).maybePop(),
             ),
           ),
         if (nextCountdown != null && hasNextEpisode)

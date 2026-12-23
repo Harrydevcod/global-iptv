@@ -1161,4 +1161,26 @@ const enStrings = <String, String>{
   '19h–7h': '7 pm–7 am',
   'Sempre': 'Always',
   'Nunca': 'Never',
+  'Saltar genérico': 'Skip intro',
+  'Ainda está a ver?': 'Are you still watching?',
+  'Sair': 'Exit',
+  'Escolhidos para si': 'Picked for you',
+  'Porque viu {0}': 'Because you watched {0}',
+  'Resumo até aqui': 'Recap so far',
+  'T{0} E{1}': 'S{0} E{1}',
+  'Não foi possível fazer o resumo ({0}).': 'Could not make the recap ({0}).',
+  'Resumo até {0}': 'Recap up to {0}',
+  'Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas.':
+      'The recap needs an AI key (Gemini or Groq, free). Add it in Settings > Subtitles.',
+  'Enviar ao suporte': 'Send to support',
+  'Código QR com a versão e os últimos erros, sem contas nem palavras-passe.':
+      'QR code with the version and recent errors, no accounts or passwords.',
+  'Aponte a câmara do telemóvel, copie o texto e envie-o ao suporte por WhatsApp ou e-mail.':
+      'Point your phone camera, copy the text and send it to support by WhatsApp or e-mail.',
+  'Canal de atualizações': 'Update channel',
+  'Beta: recebe cada versão nova logo que sai.':
+      'Beta: gets every new version as soon as it is out.',
+  'Estável: só versões aprovadas.': 'Stable: approved versions only.',
+  'Estável': 'Stable',
+  'Beta': 'Beta',
 };

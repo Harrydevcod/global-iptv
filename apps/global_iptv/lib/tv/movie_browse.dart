@@ -16,6 +16,7 @@ import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'trailer_screen.dart';
 import '../l10n/strings.dart';
+import '../core/recommend.dart';
 
 /// Filmes ao estilo das plataformas de streaming: um destaque grande no
 /// topo e filas horizontais (continuar a ver, novidades, mais bem
@@ -200,6 +201,14 @@ class _MovieBrowseState extends State<MovieBrowse> {
   @override
   void initState() {
     super.initState();
+    // Histórico para "Escolhidos para si" e "Porque viu…".
+    if (watchHistory.items.isEmpty) {
+      unawaited(
+        watchHistory.load().then((_) {
+          if (mounted && watchHistory.items.isNotEmpty) setState(() {});
+        }),
+      );
+    }
     featuredPrefs.addListener(repick);
     unawaited(load());
   }
@@ -332,6 +341,25 @@ class _MovieBrowseState extends State<MovieBrowse> {
           if (mine(i)) i,
       ];
       if (saved.isNotEmpty) out.add(_Row(tr('A minha lista'), saved));
+    }
+    // Recomendações pelo que este perfil já abriu.
+    final history = watchHistory.items;
+    if (history.isNotEmpty) {
+      final ids = {for (final i in all) i.id};
+      final seen = {for (final w in history) w.id};
+      final mineHistory = [
+        for (final w in history)
+          if (ids.contains(w.id)) w,
+      ];
+      final picked = pickedForYou(all, categoryAffinity(mineHistory), seen);
+      if (picked.length >= 4) out.add(_Row(tr('Escolhidos para si'), picked));
+      if (mineHistory.isNotEmpty) {
+        final seed = mineHistory.first;
+        final similar = becauseYouWatched(seed, all, seen);
+        if (similar.length >= 4) {
+          out.add(_Row(tr('Porque viu {0}', [seed.name]), similar));
+        }
+      }
     }
     if (all.any((i) => i.added > 0)) {
       final recent = [...all]..sort((a, b) => b.added.compareTo(a.added));

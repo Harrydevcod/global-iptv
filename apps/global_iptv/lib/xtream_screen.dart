@@ -44,6 +44,8 @@ import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
 import 'l10n/strings.dart';
 import 'tv/brand.dart';
+import 'core/recommend.dart';
+import 'core/recap.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -2440,6 +2442,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   void openItem(XtreamItem item, List<XtreamItem> visible) {
     if (item.kind == XtreamKind.series) {
+      if (!isSensitive(item) && !privateMode) unawaited(watchHistory.add(item));
       Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -2692,6 +2695,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
     markPrivate({item, ...visible});
+    if (item.kind == XtreamKind.movie && !isSensitive(item) && !privateMode) {
+      unawaited(watchHistory.add(item));
+    }
     final onPlayLive = widget.onPlayLive;
     if (item.kind == XtreamKind.live && onPlayLive != null) {
       // Lista de canais visíveis, para trocar de canal dentro do leitor.
@@ -2951,6 +2957,93 @@ class _SeasonsViewState extends State<_SeasonsView> {
     );
   }
 
+  /// Resumo com IA até ao último episódio visto (nada do que vem depois).
+  RecapRequest? recapFor(List<XtreamItem> ordered) {
+    if (widget.screen.sensitive) return null;
+    final started = {
+      for (final w in progress.inProgress) w.entry.url.toString(): w.updated,
+    };
+    var last = -1;
+    DateTime? when;
+    for (var i = 0; i < ordered.length; i++) {
+      final at = started[entryOf(ordered[i])?.url.toString()];
+      if (at != null && (when == null || at.isAfter(when))) {
+        when = at;
+        last = i;
+      }
+    }
+    if (last < 0) return null;
+    final ep = ordered[last];
+    final s = widget.groups.entries
+        .firstWhere(
+          (g) => g.value.contains(ep),
+          orElse: () => MapEntry(season, const []),
+        )
+        .key;
+    final n = ep.episode > 0
+        ? ep.episode
+        : (widget.groups[s] ?? const []).indexOf(ep) + 1;
+    final series = widget.screen.series;
+    return RecapRequest(
+      seriesId: series.id,
+      seriesName: series.name,
+      year: series.year,
+      plot: series.plot,
+      upTo: tr('T{0} E{1}', [s, n]),
+      language: appLanguage.value == 'en' ? 'English' : 'português de Portugal',
+      watched: [for (final e in ordered.take(last + 1)) (e.name, e.plot)],
+    );
+  }
+
+  Future<void> showRecap(RecapRequest request) async {
+    final hasKey =
+        await recapService.hasKey() ||
+        (await recapService.cached(request) ?? '').isNotEmpty;
+    if (!mounted) return;
+    final text = hasKey
+        ? recapService
+              .fetch(request)
+              .catchError(
+                (Object e) =>
+                    tr('Não foi possível fazer o resumo ({0}).', ['$e']),
+              )
+        : Future.value(
+            tr(
+              'Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas.',
+            ),
+          );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Resumo até {0}', [request.upTo])),
+        content: SizedBox(
+          width: 560,
+          child: FutureBuilder<String>(
+            future: text,
+            builder: (context, snap) => snap.hasData
+                ? SingleChildScrollView(
+                    child: Text(
+                      snap.data!,
+                      style: const TextStyle(fontSize: 17, height: 1.45),
+                    ),
+                  )
+                : const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Fechar')),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 1.º toque pré-visualiza; 2.º (ou "Ecrã inteiro") fecha a
   /// pré-visualização e abre o leitor no mesmo ponto.
   void tap(List<XtreamItem> ordered, XtreamItem item, bool withPreview) {
@@ -3026,6 +3119,15 @@ class _SeasonsViewState extends State<_SeasonsView> {
           ]),
           style: TextStyle(color: Brand.muted),
         ),
+        if (recapFor(ordered) case final request?) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('resumo-ia'),
+            onPressed: () => showRecap(request),
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: Text(tr('Resumo até aqui')),
+          ),
+        ],
         if (!widget.screen.sensitive) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(

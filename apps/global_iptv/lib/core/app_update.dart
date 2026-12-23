@@ -15,6 +15,37 @@ const updateFeedUrl = String.fromEnvironment(
       'https://api.github.com/repos/Harrydevcod/global-iptv/releases/latest',
 );
 
+/// Canal de atualizações, como na app Samsung: "beta" recebe cada versão
+/// publicada; "estável" só as aprovadas (release com "(estável)" no nome).
+/// Enquanto nenhuma versão estiver aprovada, o estável recebe a última.
+enum UpdateChannel { stable, beta }
+
+const defaultUpdateChannel = String.fromEnvironment(
+  'GLOBAL_UPDATE_CHANNEL',
+  defaultValue: 'stable',
+);
+
+/// Marca de aprovação no nome da release.
+const stableMark = '(estável)';
+
+/// Escolhe a release do canal numa lista de /releases (mais nova primeiro).
+Object? pickChannelRelease(List<Object?> releases, UpdateChannel channel) {
+  final published = [
+    for (final r in releases)
+      if (r is Map && r['draft'] != true) r,
+  ];
+  if (channel == UpdateChannel.beta) {
+    return published.isEmpty ? null : published.first;
+  }
+  for (final r in published) {
+    if ('${r['name'] ?? ''}'.contains(stableMark)) return r;
+  }
+  for (final r in published) {
+    if (r['prerelease'] != true) return r;
+  }
+  return null;
+}
+
 /// Ficheiro de uma versão (APK ou instalador).
 class UpdateAsset {
   const UpdateAsset(this.name, this.url, this.size);
@@ -133,6 +164,30 @@ class AppUpdater {
   final UpdateTarget? target;
 
   static const _lastCheckKey = 'global_iptv_update_check_v1';
+  static const _channelKey = 'global_iptv_update_channel_v1';
+
+  UpdateChannel channel = defaultUpdateChannel == 'beta'
+      ? UpdateChannel.beta
+      : UpdateChannel.stable;
+
+  Future<void> loadChannel() async {
+    try {
+      final raw = await _storage.read(key: _channelKey);
+      if (raw != null) {
+        channel = raw == 'beta' ? UpdateChannel.beta : UpdateChannel.stable;
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setChannel(UpdateChannel value) async {
+    channel = value;
+    try {
+      await _storage.write(key: _channelKey, value: value.name);
+    } catch (_) {}
+  }
+
+  /// Feed do GitHub: a lista de releases (para escolher pelo canal).
+  bool get _isGitHubLatest => feedUrl.endsWith('/releases/latest');
   static const _channel = MethodChannel('global_iptv/update');
 
   UpdateTarget get _target => target ?? currentUpdateTarget();
@@ -145,7 +200,11 @@ class AppUpdater {
   Future<AppRelease?> check(String current) async {
     final client = _client()..connectionTimeout = const Duration(seconds: 10);
     try {
-      final request = await client.getUrl(Uri.parse(feedUrl));
+      await loadChannel();
+      final url = _isGitHubLatest
+          ? feedUrl.replaceFirst(RegExp(r'/latest$'), '?per_page=30')
+          : feedUrl;
+      final request = await client.getUrl(Uri.parse(url));
       request.headers
         ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
         ..set(HttpHeaders.userAgentHeader, 'GlobalIPTV-app');
@@ -160,7 +219,10 @@ class AppUpdater {
           .transform(utf8.decoder)
           .join()
           .timeout(const Duration(seconds: 15));
-      final release = AppRelease.fromGitHub(jsonDecode(body));
+      final json = jsonDecode(body);
+      final release = AppRelease.fromGitHub(
+        json is List ? pickChannelRelease(json, channel) : json,
+      );
       if (release == null || !isNewerVersion(release.version, current)) {
         return null;
       }
