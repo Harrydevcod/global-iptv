@@ -1,0 +1,13 @@
+{
+  "build": 1798017610,
+  "version": "0.28.5",
+  "commit": "d6bde39",
+  "file": "app-1798017610.js",
+  "size": 1664057,
+  "sig": "iBNPNKacCwvaz0Ct+DmlNPp3X4lRTWFEYnymqh5HCvPGOmg3qqe+FTYiWsDWYmL4lehcOOG5I7CKdmQR2YDPBg==",
+  "shell": 1,
+  "notes": [
+    "Teclas: quando a TV está ocupada, só se ignoram as repetidas; a primeira (OK, seta para as opções) passa sempre.",
+    "\"Enviar registo para o PC\" fica ligado 2 horas, mesmo que a app feche ou atualize."
+  ]
+}
