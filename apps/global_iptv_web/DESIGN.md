@@ -9,8 +9,11 @@ leitura vêm primeiro; o "mundo" da marca entra só pela letra, cor, densidade
 e uma assinatura.
 
 ## Letra
-- Archivo (400, 500, 600, 700, 800), latin, embutida no app.js para chegar às
+- Noto Sans (400, 500, 600, 700, 800), latin, embutida no app.js para chegar às
   TVs pela atualização automática (vite.config.ts `assetsInlineLimit`).
+  Escolhida por medição (0.29.2, igual à app PC/Android 0.29.0): minúsculas
+  altas, I/l/1, 0/O e rn/m distintos, números de largura fixa (todo o corpo
+  usa `tabular-nums`). Relatório: https://claude.ai/artifact/9H6thjLajFysGZdvYaPvvU
 - Títulos de destaque: 36 px, 800, tracking -0,5 px. Secções: 22 px, 700.
   Corpo: 15–17 px. Dados (horas, notas, contagens): `.tabular`.
 - Nada em maiúsculas espaçadas, nada de rótulo por cima do título.
@@ -19,9 +22,9 @@ e uma assinatura.
 Todas as cores são variáveis `--c-*` no topo de `src/index.css`; o Tailwind
 (`tailwind.config.js`) e os estilos inline usam só `var(--c-…)`.
 - Fundo `--c-bg` #141d2e (azul-ardósia, mais claro desde a 0.19.0), superfícies `--c-surface` #1e2a42 / foco #2a3a58.
-- Azul `--c-primary` #4d9fff: seleção, ligações, botões secundários.
-- Laranja `--c-accent` #ff8a1f: só ação com foco, progresso, notas, IPTV.
-- Texto `--c-ink` #e8edf5, `--c-muted` #a3b1c6, `--c-dim` #8492a8.
+- Azul `--c-primary` #89bcf5: texto, ícones, contornos e seleção; `--c-primary-fill` #5aa1f2: preenchimentos (botão cheio, barras de progresso).
+- Laranja `--c-accent` #f59942: só ação com foco, progresso, notas, IPTV.
+- Texto `--c-ink` #e8edf5, `--c-muted` #a3b1c6, `--c-dim` #aebacb (texto secundário).
 - Sem gradientes decorativos. Só véus escuros por cima de imagens (legibilidade).
 
 ## Assinatura

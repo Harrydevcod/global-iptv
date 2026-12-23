@@ -13,7 +13,7 @@ export interface Profile {
   kids: boolean;
 }
 
-export const profileColors = ['#4d9fff', '#ff8a1f', '#26a69a', '#ef5350', '#42a5f5', '#ec407a'];
+export const profileColors = ['#5aa1f2', '#f59942', '#26a69a', '#ef5350', '#42a5f5', '#ec407a'];
 
 export class ProfileStore {
   private list: Profile[];

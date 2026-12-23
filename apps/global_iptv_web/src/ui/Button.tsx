@@ -17,7 +17,7 @@ interface Props {
 }
 
 const styles: Record<Variant, string> = {
-  filled: 'bg-primary text-[var(--c-on-primary)]',
+  filled: 'bg-primary-fill text-[var(--c-on-primary)]',
   outlined: 'text-ink border border-[var(--c-field)]',
   text: 'text-primary',
   tonal: 'bg-primary-container text-white',

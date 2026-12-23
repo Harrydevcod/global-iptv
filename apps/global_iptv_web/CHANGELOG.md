@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.29.2
+
+- Letra nova (Noto Sans) e cores da marca afinadas, iguais às da app de PC e Android: letras e números mais fáceis de distinguir ao longe, azul e laranja mais suaves.
+
 ## 0.29.1
 
 - "Entrar com o telemóvel" passa a usar o endereço da marca iptv.novatech.cv.

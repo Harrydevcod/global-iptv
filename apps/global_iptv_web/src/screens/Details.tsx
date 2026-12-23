@@ -85,7 +85,7 @@ export function Details({ item }: { item: VodItem }) {
               <div className="mt-2 text-[15px] text-[var(--c-ink-2)]">{meta}</div>
               {!series && started && (
                 <div className="mt-3 h-1 w-[280px] rounded-sm bg-[var(--c-white-20)]">
-                  <div className="h-1 rounded-sm bg-primary" style={{ width: `${Math.round(done * 100)}%` }} />
+                  <div className="h-1 rounded-sm bg-primary-fill" style={{ width: `${Math.round(done * 100)}%` }} />
                 </div>
               )}
               {series && last && <div className="mt-3 text-[14px] text-accent-soft">Último visto: {last.item.name}</div>}
@@ -129,7 +129,7 @@ export function Details({ item }: { item: VodItem }) {
               <div className="mt-5 max-w-[760px]">
                 {loading ? (
                   <div className="h-1 w-[240px] rounded-sm bg-[var(--c-primary-30)] overflow-hidden">
-                    <div className="h-1 w-1/3 bg-primary animate-pulse motion-reduce:animate-none" />
+                    <div className="h-1 w-1/3 bg-primary-fill animate-pulse motion-reduce:animate-none" />
                   </div>
                 ) : (
                   info?.plot && <div className="text-[16px] leading-[1.45]">{info.plot}</div>

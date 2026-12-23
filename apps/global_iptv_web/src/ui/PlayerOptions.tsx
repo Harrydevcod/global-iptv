@@ -554,7 +554,7 @@ function TranslateView({ onDone }: { onDone(): void }) {
             <span className="ml-3">{total ? tr('A traduzir {0} de {1} falas…', done, total) : tr('A traduzir…')}</span>
           </div>
           <div className="mx-3 mt-3 h-[6px] rounded bg-[var(--c-white-20)]">
-            <div className="h-[6px] rounded bg-primary" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+            <div className="h-[6px] rounded bg-primary-fill" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
           </div>
           <Note>{tr('Pode fechar o painel e continuar a ver: a legenda muda sozinha quando acabar.')}</Note>
         </>

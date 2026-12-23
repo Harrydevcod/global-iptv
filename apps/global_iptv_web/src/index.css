@@ -1,14 +1,14 @@
 /* Global IPTV (TV) — sistema visual em DESIGN.md. Todas as cores passam por
    estas variáveis: trocar a paleta é mudar só este bloco. */
 :root {
-  --c-accent: #ff8a1f;
-  --c-accent-12: rgba(255,138,31,0.12);
-  --c-accent-15: rgba(255,138,31,0.15);
-  --c-accent-16: rgba(255,138,31,0.16);
-  --c-accent-18: rgba(255,138,31,0.18);
-  --c-accent-45: rgba(255,138,31,0.45);
-  --c-accent-70: rgba(255,138,31,0.7);
-  --c-accent-soft: #ffae5c;
+  --c-accent: #f59942;
+  --c-accent-12: rgba(245,153,66,0.12);
+  --c-accent-15: rgba(245,153,66,0.15);
+  --c-accent-16: rgba(245,153,66,0.16);
+  --c-accent-18: rgba(245,153,66,0.18);
+  --c-accent-45: rgba(245,153,66,0.45);
+  --c-accent-70: rgba(245,153,66,0.7);
+  --c-accent-soft: #f8b373;
   --c-bg: #141d2e;
   --c-bg-00: rgba(20,29,46,0);
   --c-bg-70: rgba(20,29,46,0.7);
@@ -31,7 +31,7 @@
   --c-black-75: rgba(0,0,0,0.75);
   --c-danger: #ff8a80;
   --c-danger-strong: #ff5252;
-  --c-dim: #97a5bb;
+  --c-dim: #aebacb;
   --c-faint: #566a8a;
   --c-field: #4a5b76;
   --c-ink: #e8edf5;
@@ -48,11 +48,12 @@
   --c-on-primary: #04101f;
   --c-outline: #66768f;
   --c-poster: #24324d;
-  --c-primary: #4d9fff;
-  --c-primary-20: rgba(77,159,255,0.2);
-  --c-primary-30: rgba(77,159,255,0.3);
-  --c-primary-32: rgba(77,159,255,0.32);
-  --c-primary-35: rgba(77,159,255,0.35);
+  --c-primary: #89bcf5;
+  --c-primary-fill: #5aa1f2;
+  --c-primary-20: rgba(90,161,242,0.2);
+  --c-primary-30: rgba(90,161,242,0.3);
+  --c-primary-32: rgba(90,161,242,0.32);
+  --c-primary-35: rgba(90,161,242,0.35);
   --c-primary-container: #1d4378;
   --c-primary-dim: #2f78d6;
   --c-primary-dim-90: rgba(47,120,214,0.9);
@@ -113,19 +114,20 @@
   --c-accent-soft: #d9a070;
   --c-accent-70: rgba(217,130,58,0.55);
 }
-/* Tipo: Archivo (grotesca de largura técnica, legível a 3 m). Os ficheiros
-   vão embutidos no app.js para chegarem às TVs pela atualização automática. */
-@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 400; src: url('@fontsource/archivo/files/archivo-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 500; src: url('@fontsource/archivo/files/archivo-latin-500-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 600; src: url('@fontsource/archivo/files/archivo-latin-600-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 700; src: url('@fontsource/archivo/files/archivo-latin-700-normal.woff2') format('woff2'); }
-@font-face { font-family: 'Archivo'; font-style: normal; font-display: swap; font-weight: 800; src: url('@fontsource/archivo/files/archivo-latin-800-normal.woff2') format('woff2'); }
+/* Tipo: Noto Sans (minúsculas altas, I/l/1, 0/O e rn/m distintos, números de
+   largura fixa; escolhida por medição, ver DESIGN.md). Subconjunto latino
+   embutido no app.js. */
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 400; src: url('@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 500; src: url('@fontsource/noto-sans/files/noto-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 600; src: url('@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 700; src: url('@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 800; src: url('@fontsource/noto-sans/files/noto-sans-latin-800-normal.woff2') format('woff2'); }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 html, body { width: 100%; height: 100%; overflow: hidden; margin: 0; background: transparent; }
-body { color: var(--c-ink); font-family: Archivo, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+body { color: var(--c-ink); font-family: 'Noto Sans', Arial, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .tabular { font-variant-numeric: tabular-nums; }
 * { box-sizing: border-box; }
 #root { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; }
