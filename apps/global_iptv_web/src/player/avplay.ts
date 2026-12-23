@@ -136,6 +136,14 @@ export class AvPlayPlayer implements Player {
 
   private applyRect(av: AVPlay): void {
     const r = aspectRect(this.rect, this.aspect);
+    // Em várias TVs (Tizen 5.5 incluído) a imagem só aparece dentro da área do
+    // próprio <object>: com 1 px no canto, o ecrã inteiro funcionava mas a
+    // pré-visualização ficava preta só com som. O objeto segue o retângulo.
+    const st = this.obj.style;
+    st.left = `${r.x}px`;
+    st.top = `${r.y}px`;
+    st.width = `${Math.max(1, r.w)}px`;
+    st.height = `${Math.max(1, r.h)}px`;
     try {
       av.setDisplayRect(Math.round(r.x * k), Math.round(r.y * k), Math.round(r.w * k), Math.round(r.h * k));
       av.setDisplayMethod(this.aspect === 'fit' ? 'PLAYER_DISPLAY_MODE_LETTER_BOX' : 'PLAYER_DISPLAY_MODE_FULL_SCREEN');

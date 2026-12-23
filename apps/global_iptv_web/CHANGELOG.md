@@ -3,6 +3,9 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.24.1
+- Pré-visualização dos canais: nova correção para a imagem preta só com som no leitor da Samsung (a área do leitor passa a acompanhar a caixa da pré-visualização).
+
 ## 0.24.0
 - Direto religa sozinho quando a ligação cai ou o canal deixa de responder: 4 tentativas (2, 5, 10 e 20 s), com aviso no ecrã. OK religa já.
 - Corrigido: ao passar da pré-visualização ao ecrã inteiro, um canal que tinha falhado ficava preto sem aviso.
