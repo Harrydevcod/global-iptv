@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.27.3
+
+- Canais: quando o canal não volta depois das 4 tentativas, aparece o aviso de erro (antes ficava a carregar para sempre).
+- Canais: escolher outra qualidade nas opções volta a abrir o canal sempre.
+- Leitor: menos trabalho escondido ao trocar entre pré-visualização e ecrã inteiro.
+
 ## 0.27.2
 - Comando mais rápido nos filmes e episódios: o leitor consulta a TV menos vezes (hora do vídeo 1x por segundo e só quando é preciso, sem vigia do som nos filmes, faixas e legendas lidas com menos frequência) e o avanço com as setas responde mais depressa.
 

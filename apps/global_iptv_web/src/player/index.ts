@@ -251,9 +251,6 @@ class VideoController {
       } else if (lost >= 4) {
         lost = 0;
         fixed = false;
-        // Filmes e episódios não se reabrem sozinhos (cada reabertura é um
-        // corte); fica o botão "Recuperar o som" nas opções.
-        if (p.time().duration > 0) return;
         this.reopen(tr('O som falhou. A religar…'));
       }
     }, 3000);
@@ -270,10 +267,18 @@ class VideoController {
     const events = this.events;
     if (notice) events?.onNotice?.(notice);
     this.state = { ...this.state, url: null };
+    this.failed = false;
+    this.shown = false;
     this.player.open(url, {
-      onFirstFrame: () => this.events?.onFirstFrame(),
+      onFirstFrame: () => {
+        this.shown = true;
+        this.events?.onFirstFrame();
+      },
       onBuffering: (b) => this.events?.onBuffering(b),
-      onError: (m) => this.events?.onError(m),
+      onError: (m) => {
+        this.failed = true;
+        this.events?.onError(m);
+      },
       onEnded: () => this.events?.onEnded?.(),
       onNotice: (m) => this.events?.onNotice?.(m),
     }, t.duration > 0 ? { ...options, startAt: t.position } : options);

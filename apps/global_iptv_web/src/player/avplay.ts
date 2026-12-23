@@ -86,7 +86,13 @@ export class AvPlayPlayer implements Player {
     host.appendChild(this.obj);
     // Ao sair para o menu da TV e voltar, o AVPlay perde muitas vezes o som
     // (ou a imagem) se não for suspenso e reposto (guia da Samsung).
-    document.addEventListener('visibilitychange', () => {
+    document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
+  // Guardado para poder tirar em destroy() (o motor troca entre pré-visualização
+  // e ecrã inteiro; sem isto juntavam-se ouvintes a suspender o mesmo AVPlay).
+  private readonly onVisibility = (): void => {
+    {
       const av = api();
       if (!av || av.getState() === 'NONE') return;
       try {
@@ -95,8 +101,8 @@ export class AvPlayPlayer implements Player {
       } catch {
         // segue
       }
-    });
-  }
+    }
+  };
 
   private audioSig = '';
   private audioCurSeen = false;
@@ -402,6 +408,7 @@ export class AvPlayPlayer implements Player {
   }
 
   destroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.stop();
     this.obj.remove();
   }

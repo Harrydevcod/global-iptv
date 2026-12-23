@@ -149,7 +149,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         setBuffering(b);
         // Imagem parada há 15 s a carregar: trata como queda e religa.
         clearTimeout(stallTimer.current);
-        if (b) stallTimer.current = setTimeout(() => scheduleReconnect(tr('O canal parou de responder.')), 15000);
+        if (b) stallTimer.current = setTimeout(() => stalled(), 15000);
       },
       onNotice: (m) => app.toast(m),
       onError: (m) => {
@@ -171,7 +171,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     video.setAspect(loadAspect(`live:${channel.id}`));
     if (reused) setBuffering(false);
     // Sem imagem 20 s depois de abrir (servidor calado, sem erro): religa.
-    else stallTimer.current = setTimeout(() => scheduleReconnect(tr('O canal parou de responder.')), 20000);
+    else stallTimer.current = setTimeout(() => stalled(), 20000);
     setPrograms(null);
     let alive = true;
     void cachedEpg(channel.id, () => client.shortEpg(channel)).then((p) => alive && setPrograms(p));
@@ -193,6 +193,16 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     const t = setTimeout(() => setReconnectIn((n) => (n === null ? null : n - 1)), 1000);
     return () => clearTimeout(t);
   }, [reconnectIn]);
+
+  // Sem imagem há muito tempo: nova tentativa ou, esgotadas, o cartão de erro
+  // (antes ficava a rodar o círculo para sempre).
+  function stalled() {
+    const m = tr('O canal parou de responder.');
+    if (scheduleReconnect(m)) return;
+    setError(m);
+    setBuffering(false);
+    setGuide(true);
+  }
 
   /** Marca uma nova tentativa; false quando já se tentou 4 vezes (mostra o erro). */
   function scheduleReconnect(message: string): boolean {
@@ -290,6 +300,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
             zapStart.current = performance.now();
             video.stop();
             setLower(v);
+            setRetry((r) => r + 1);
           }}
           statsOn={stats}
           onStats={setStats}
@@ -298,7 +309,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       )}
       {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
       {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[var(--c-bg-87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid var(--c-primary)' }}>{digits}</div>}
-      {buffering && !error && (
+      {(buffering || reconnectIn !== null) && !error && (
         <div className="absolute left-0 top-0 w-full h-full flex flex-col items-center justify-center pointer-events-none">
           <Spinner size={56} />
           {reconnectIn !== null && (
