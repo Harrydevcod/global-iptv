@@ -9,6 +9,17 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.27.0 — 2026-12-23
+
+Novidades:
+- Rádio: estações de Cabo Verde e do mundo (Radio Browser), pesquisa por nome e género, favoritas por perfil. O nome da música vai-se atualizando enquanto toca.
+- Podcasts: pesquisa no catálogo de Portugal, feeds RSS, subscrições e continuar onde ficou, por perfil.
+- Ecrã de bloqueio do Android: na rádio não mostra seguinte/anterior.
+
+Correções:
+- Conteúdo local no Windows: o histórico deixa de se perder quando o mesmo caminho é escrito com outras maiúsculas ou barras.
+- Perfil Crianças sem rádio nem podcasts; "Apagar tudo" limpa também rádio e podcasts.
+
 ## 0.26.0 — 2026-12-23
 
 - **Entrar com o telemóvel em qualquer rede** (PC e Android): o código QR
