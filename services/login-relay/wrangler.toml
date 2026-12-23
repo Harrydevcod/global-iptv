@@ -5,6 +5,12 @@ name = "global-iptv-login"
 main = "src/index.ts"
 compatibility_date = "2025-06-01"
 
+# Endereço da marca (subdomínio da zona novatech.cv na mesma conta Cloudflare;
+# a Cloudflare cria o registo DNS e o certificado sozinha, o site não muda).
+# O endereço workers.dev antigo continua ativo para as TVs já instaladas.
+workers_dev = true
+routes = [{ pattern = "tv.novatech.cv", custom_domain = true }]
+
 [[durable_objects.bindings]]
 name = "PAIRS"
 class_name = "Pairing"
