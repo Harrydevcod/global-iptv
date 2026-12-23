@@ -81,6 +81,14 @@ export default {
       });
     }
 
+    // Estatísticas: o mesmo limite por IP do login (30 envios por 10 min),
+    // para ninguém inflacionar os totais.
+    if (url.pathname === '/api/stats' && req.method === 'POST') {
+      const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+      const limiter = env.PAIRS.get(env.PAIRS.idFromName('stats-ip:' + ip));
+      const ok = await limiter.fetch(new Request('https://do/limit', { method: 'POST' }));
+      if (ok.status !== 204) return json({ error: 'too_many' }, 429);
+    }
     const stats = await handleStats(req, env);
     if (stats) return stats;
 

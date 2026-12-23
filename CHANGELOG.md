@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.36.1 — estatísticas anónimas ligadas
+
+- Primeira versão compilada com GLOBAL_STATS_URL: envia uma vez por dia
+  o resumo anónimo para https://iptv.novatech.cv/api/stats (desligável
+  em Definições > Privacidade). Serviço com limite de 30 envios por IP
+  a cada 10 minutos.
+
 ## 0.36.0 — medir o zapping e estatísticas anónimas (desligadas)
 
 - Definições > Sobre > "Tempo de troca de canal": mede o zapping neste
