@@ -1,12 +1,12 @@
 {
-  "build": 1798029450,
-  "version": "0.31.0",
-  "commit": "518725e",
-  "file": "app-1798029450.js",
-  "size": 1608160,
-  "sig": "rmaxbrippIr0Cyh/eDy5CyRWf3Dkkg9Q5uCYJ8sFUlNOV0F32CjDmrwHSFuP2p0RDMQfcYtDVl1HHEOsJvJiCg==",
+  "build": 1798029816,
+  "version": "0.31.1",
+  "commit": "ce23b94",
+  "file": "app-1798029816.js",
+  "size": 1608952,
+  "sig": "pw2JMHOhk4krGV9B7bxPOrk95kWRumX1E6up48kInSGUBAcj327kUZ3kPCgcMV/CsDlO+U+yC8WiM4fc3F2xDA==",
   "shell": 1,
   "notes": [
-    "\"Continuar a ouvir\" no Início: as rádios e os episódios de podcast ouvidos há pouco. OK volta a tocar, e o episódio continua onde parou."
+    "Filas que deslizam para o lado (Vistos recentemente, Continuar a ver, Continuar a ouvir, filas de Filmes e Séries): o cartão escolhido já não fica cortado nas pontas, e as capas aparecem inteiras."
   ]
 }
