@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.28.5
+
+- Teclas: quando a TV está ocupada, só se ignoram as repetidas; a primeira (OK, seta para as opções) passa sempre.
+- "Enviar registo para o PC" fica ligado 2 horas, mesmo que a app feche ou atualize.
+
 ## 0.28.4
 
 - As opções dos canais, filmes e séries e os menus ficam sempre à frente do vídeo (às vezes ficavam por trás).

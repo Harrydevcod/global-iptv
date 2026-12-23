@@ -362,7 +362,7 @@ export const enWeb: Record<string, string> = {
   'Último': 'Last',
   "Enviar registo para o PC": "Send log to PC",
   "Ligado para {0}: {1} enviados, {2} falhas. Desliga-se em {3} min.": "On, sending to {0}: {1} sent, {2} failed. Turns off in {3} min.",
-  "Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 30 min.": "For support: sends errors, key response times and memory to a PC on your home network. No addresses or passwords. Turns off after 30 min.",
+  "Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 2 horas, mesmo que feche a app.": "For support: sends errors, key response times and memory to a PC on your home network. No addresses or passwords. Turns off after 2 hours, even if you close the app.",
   "IP do PC": "PC IP",
   "A atualizar…": "Updating\u2026",
   "A app vai fechar e abrir sozinha.": "The app will close and reopen by itself.",

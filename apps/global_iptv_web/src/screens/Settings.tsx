@@ -361,7 +361,7 @@ function RemoteLogRow() {
       subtitle={
         saved
           ? tr('Ligado para {0}: {1} enviados, {2} falhas. Desliga-se em {3} min.', saved.host, st.sent, st.failed, mins)
-          : tr('Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 30 min.')
+          : tr('Para o suporte: envia erros, tempo das teclas e memória para um PC da rede de casa. Sem endereços nem palavras-passe. Desliga-se ao fim de 2 horas, mesmo que feche a app.')
       }
     >
       <div className="w-[230px]">

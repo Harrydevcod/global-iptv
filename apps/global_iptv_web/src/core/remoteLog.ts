@@ -2,7 +2,7 @@
 // depurar na TV real quando o modo de depuração do Tizen não abre. Envia pela
 // rede de casa, para um recetor no PC (tools/log-receiver.mjs): erros com
 // stack, tempo entre tecla e reação do ecrã, memória e versão. Nunca envia
-// endereços (levam utilizador e palavra-passe). Desliga-se sozinho em 30 min.
+// endereços (levam utilizador e palavra-passe). Desliga-se sozinho em 2 h.
 import { video } from '../player';
 import { cleanText, normalizeHost } from './remoteLogText';
 import { setTraceSink } from './trace';
@@ -10,7 +10,7 @@ import { setTraceSink } from './trace';
 export { cleanText, normalizeHost };
 
 const KEY = 'giptv.remoteLog';
-const LIMIT = 30 * 60 * 1000;
+const LIMIT = 2 * 60 * 60 * 1000;
 
 interface Saved {
   host: string;
