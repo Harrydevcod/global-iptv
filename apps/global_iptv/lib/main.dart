@@ -47,6 +47,7 @@ import 'tv/audio_player_screen.dart';
 import 'core/listen_history.dart';
 import 'core/start_prefs.dart';
 import 'core/operator_config.dart';
+import 'core/usage_stats.dart';
 import 'tv/operator_messages.dart';
 import 'core/podcasts.dart' show PodcastStore;
 import 'core/category_info.dart';
@@ -213,6 +214,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
   /// Mensagens do operador: mostra-as no ecrã inicial, nunca por cima de
   /// um vídeo (ficam para a próxima abertura).
   Future<void> _checkOperator() async {
+    unawaited(usageStats.sendPending(version: appVersion));
     await operatorConfig.load();
     await Future<void>.delayed(const Duration(seconds: 5));
     await operatorConfig.refresh();
@@ -2113,7 +2115,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (watch == null || !zapLoaded) return;
     zapWatch = null;
     firstFrame = watch.elapsed;
-    if (widget.live) zapStats.record(current.title, watch.elapsed);
+    if (widget.live) {
+      zapStats.record(current.title, watch.elapsed);
+      usageStats.zap(watch.elapsed);
+    }
     if (showStats && mounted) setState(() {});
   }
 
@@ -2716,6 +2721,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     openedAt = DateTime.now();
+    watchingSince ??= openedAt;
     farChecks = 0;
     if (playbackRate != 1.0) {
       playbackRate = 1.0;
@@ -2845,6 +2851,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           failed = true;
           reconnecting = false;
         });
+        usageStats.error(live: false);
         checkConnection();
         return;
       }
@@ -2880,6 +2887,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         failed = true;
         reconnecting = false;
       });
+      usageStats.error(live: true);
       checkConnection();
       return;
     }
@@ -2998,7 +3006,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (previous != null && previous < widget.channels.length) goTo(previous);
   }
 
+  /// Minutos vistos no canal atual (estatísticas anónimas, se ligadas).
+  void countWatched() {
+    final since = watchingSince;
+    if (!widget.live || since == null) return;
+    watchingSince = null;
+    usageStats.watched(current.title, DateTime.now().difference(since));
+  }
+
+  DateTime? watchingSince;
+
   void goTo(int target) {
+    countWatched();
     retryTimer?.cancel();
     onlineTimer?.cancel();
     setState(() {
@@ -3021,6 +3040,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    countWatched();
     topBarTimer?.cancel();
     latencyTimer?.cancel();
     retryTimer?.cancel();

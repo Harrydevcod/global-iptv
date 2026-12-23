@@ -51,6 +51,7 @@ jobs:
           --build-number=${{ github.run_number }}
           --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }}
           --dart-define=GLOBAL_BUILD=${{ github.run_number }}
+          --dart-define=GLOBAL_STATS_URL=${{ vars.GLOBAL_STATS_URL }}
 
       # Runtime do Visual C++ ao lado do exe: a app abre em PCs que não o
       # têm instalado (distribuição "app-local" permitida pela Microsoft).

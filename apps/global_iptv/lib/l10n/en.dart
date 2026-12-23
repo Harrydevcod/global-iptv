@@ -1201,4 +1201,13 @@ const enStrings = <String, String>{
   'Suporte': 'Support',
   'Mensagens do operador': 'Messages from your provider',
   '{0} ativas': '{0} active',
+  'Abra um canal em direto e troque de canal umas 20 vezes; os tempos aparecem aqui.':
+      'Open a live channel and switch channels about 20 times; the times show up here.',
+  'Copiar resultado': 'Copy result',
+  'Tempo de troca de canal': 'Channel switch time',
+  'Mede o zapping neste aparelho.': 'Measures zapping on this device.',
+  'Mediana {0} em {1} trocas': 'Median {0} over {1} switches',
+  'Enviar estatísticas anónimas': 'Send anonymous statistics',
+  'Uma vez por dia: minutos por canal, erros e tempo de troca de canal. Sem conta, endereços nem identificação do aparelho.':
+      'Once a day: minutes per channel, errors and channel switch time. No account, addresses or device ID.',
 };

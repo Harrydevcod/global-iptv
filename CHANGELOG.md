@@ -9,6 +9,17 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.36.0 — medir o zapping e estatísticas anónimas (desligadas)
+
+- Definições > Sobre > "Tempo de troca de canal": mede o zapping neste
+  aparelho (mediana, percentil 90, canais mais lentos) e copia o
+  resultado para enviar ao suporte. Antes só existia em versões de teste.
+- Estatísticas anónimas preparadas (minutos por canal, erros, zapping;
+  1 envio por dia, sem conta, endereços nem identificação do aparelho,
+  nada em modo anónimo, desligável em Privacidade). Só ficam ativas
+  quando a variável do repositório GLOBAL_STATS_URL estiver definida;
+  nesta versão não recolhem nem enviam nada.
+
 ## 0.35.0 — mensagens do operador e álbum inteiro em Continuar a ouvir
 
 - Mensagens do operador: a app lê `operador/config.json` do ramo

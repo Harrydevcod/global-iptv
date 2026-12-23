@@ -1,3 +1,5 @@
+import '../core/usage_stats.dart';
+import 'zap_stats.dart';
 import '../core/operator_config.dart';
 import 'operator_messages.dart';
 import '../core/start_prefs.dart';
@@ -40,7 +42,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.35.0',
+  defaultValue: '0.36.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -101,6 +103,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         trailerFinder.load(),
         startPrefs.load(),
         operatorConfig.load(),
+        usageStats.load(),
       ]).then((_) {
         if (!mounted) return;
         tmdbKey.text = trailerFinder.tmdbKey;
@@ -901,6 +904,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           widget.onPrivacyChanged?.call();
                         },
                       ),
+                      if (usageStatsUrl.isNotEmpty)
+                        SwitchListTile(
+                          key: const ValueKey('estatisticas-anonimas'),
+                          secondary: const Icon(Icons.insights_outlined),
+                          title: Text(tr('Enviar estatísticas anónimas')),
+                          subtitle: Text(
+                            tr(
+                              'Uma vez por dia: minutos por canal, erros e tempo de troca de canal. Sem conta, endereços nem identificação do aparelho.',
+                            ),
+                          ),
+                          value: usageStats.enabled,
+                          onChanged: (on) async {
+                            await usageStats.setEnabled(on);
+                            if (mounted) setState(() {});
+                          },
+                        ),
                       ListTile(
                         leading: const Icon(Icons.history_toggle_off),
                         title: Text(tr('Apagar vistos recentemente')),
@@ -1016,6 +1035,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                           },
                         ),
+                      ListTile(
+                        key: const ValueKey('tempo-zapping'),
+                        leading: const Icon(Icons.speed),
+                        title: Text(tr('Tempo de troca de canal')),
+                        subtitle: Text(
+                          zapStats.samples.isEmpty
+                              ? tr('Mede o zapping neste aparelho.')
+                              : tr('Mediana {0} em {1} trocas', [
+                                  formatSeconds(zapStats.median),
+                                  zapStats.samples.length,
+                                ]),
+                        ),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const ZapStatsScreen(),
+                            ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      ),
                       ListTile(
                         key: const ValueKey('enviar-suporte'),
                         leading: const Icon(Icons.qr_code_2),
