@@ -145,7 +145,7 @@ void main() {
       http: (method, url, {headers = const {}, body}) async {
         final model = (body as Map)['model'] as String;
         models.add(model);
-        if (model == 'gemini-2.5-flash-lite') {
+        if (model == 'gemini-3.5-flash-lite') {
           return SubtitleHttpReply(
             404,
             Uint8List.fromList(
@@ -153,7 +153,8 @@ void main() {
                 jsonEncode([
                   {
                     'error': {
-                      'message': 'models/gemini-2.5-flash-lite is not found',
+                      'message':
+                          'This model models/gemini-3.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-9-lite for the latest features.',
                     },
                   },
                 ]),
@@ -165,12 +166,10 @@ void main() {
       },
     );
     final out = await t.translate(_doc(2));
-    expect(models.take(2), [
-      'gemini-2.5-flash-lite',
-      'gemini-flash-lite-latest',
-    ]);
+    // Segue o modelo que o próprio serviço sugere.
+    expect(models.take(2), ['gemini-3.5-flash-lite', 'gemini-9-lite']);
     expect(out.cues.first.text, 'Olá 0');
-    expect(t.model, 'gemini-flash-lite-latest');
+    expect(t.model, 'gemini-9-lite');
   });
 
   test('Gemini: chave inválida vem como 400', () async {

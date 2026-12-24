@@ -30,11 +30,13 @@ class AiEngine {
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     ),
     // "lite": muito mais rápido e chega para legendas.
-    model: 'gemini-2.5-flash-lite',
+    // Os 2.5 já não abrem para chaves novas (404 "no longer available").
+    model: 'gemini-3.5-flash-lite',
     fallbackModels: const [
       'gemini-flash-lite-latest',
-      'gemini-2.5-flash',
+      'gemini-3.1-flash-lite',
       'gemini-flash-latest',
+      'gemini-2.5-flash-lite',
     ],
     keyHelp: tr('Chave grátis em aistudio.google.com → Get API key.'),
   );
@@ -155,6 +157,25 @@ class SubtitleTranslator {
   final Duration retryWait;
   bool _cancelled = false;
   late final List<String> _models = [engine.model, ...engine.fallbackModels];
+
+  /// Lotes em paralelo agora (desce para 1 ao primeiro 429).
+  late int _lanes = parallel;
+
+  /// O modelo [used] foi recusado: passa ao seguinte, ou ao que o próprio
+  /// serviço sugere ("use models/x"). Com vários lotes ao mesmo tempo, só
+  /// o primeiro a falhar com o modelo em uso avança a lista.
+  bool _nextModel(String used, String detail) {
+    if (used != model) return true;
+    final hint = RegExp(r'use models/([A-Za-z0-9.\-]+)').firstMatch(detail);
+    final suggested = hint?.group(1)?.replaceAll(RegExp(r'\.$'), '');
+    if (suggested != null && !_models.contains(suggested)) {
+      _models.insert(_modelIndex + 1, suggested);
+    }
+    if (_modelIndex >= _models.length - 1) return false;
+    _modelIndex++;
+    return true;
+  }
+
   int _modelIndex = 0;
 
   /// Modelo em uso (muda para o seguinte da lista se o servidor o recusar).
@@ -192,8 +213,11 @@ class SubtitleTranslator {
     StackTrace? failureStack;
     // Vários lotes ao mesmo tempo: a tradução avança mais depressa e o
     // progresso mexe logo.
-    Future<void> worker() async {
-      while (!_cancelled && failure == null && next < starts.length) {
+    Future<void> worker(int lane) async {
+      while (!_cancelled &&
+          failure == null &&
+          lane < _lanes &&
+          next < starts.length) {
         final i = starts[next++];
         final end = i + batchSize < total ? i + batchSize : total;
         final batch = [for (var k = i; k < end; k++) doc.cues[k].text];
@@ -211,7 +235,7 @@ class SubtitleTranslator {
       }
     }
 
-    await Future.wait([for (var w = 0; w < parallel; w++) worker()]);
+    await Future.wait([for (var w = 0; w < parallel; w++) worker(w)]);
     final error = failure;
     if (error != null) Error.throwWithStackTrace(error, failureStack!);
     if (_cancelled) {
@@ -266,6 +290,7 @@ class SubtitleTranslator {
         );
       }
       if (reply.status == 429 || reply.status >= 500) {
+        if (reply.status == 429) _lanes = 1;
         await Future<void>.delayed(retryWait * (attempt + 1));
         continue;
       }
@@ -320,9 +345,10 @@ class SubtitleTranslator {
       // por omissão e chegava a passar o limite de tempo).
       if (_thinkLess && !model.contains('lite')) 'reasoning_effort': 'low',
     };
-    for (var attempt = 0; attempt < 3; attempt++) {
+    for (var attempt = 0; attempt < 5; attempt++) {
       if (_cancelled) return lines;
-      body['model'] = model;
+      final used = model;
+      body['model'] = used;
       if (!_thinkLess || model.contains('lite')) {
         body.remove('reasoning_effort');
       } else {
@@ -340,10 +366,7 @@ class SubtitleTranslator {
         // Bloco grande demais para o tempo: parte em dois (ver
         // _translateBatch); com uma linha só, tenta o modelo seguinte.
         if (lines.length > 1) return null;
-        if (_modelIndex < _models.length - 1) {
-          _modelIndex++;
-          continue;
-        }
+        if (_nextModel(used, '')) continue;
         rethrow;
       }
       if (reply.status == 401 || reply.status == 403) {
@@ -352,6 +375,8 @@ class SubtitleTranslator {
         );
       }
       if (reply.status == 429 || reply.status >= 500) {
+        // Limite grátis por minuto: um lote de cada vez e espera mais.
+        if (reply.status == 429) _lanes = 1;
         await Future<void>.delayed(retryWait * (attempt + 1));
         continue;
       }
@@ -375,8 +400,7 @@ class SubtitleTranslator {
       final modelGone =
           reply.status == 404 ||
           (reply.status == 400 && detail.toLowerCase().contains('model'));
-      if (modelGone && _modelIndex < _models.length - 1) {
-        _modelIndex++;
+      if (modelGone && _nextModel(used, detail)) {
         attempt--;
         continue;
       }

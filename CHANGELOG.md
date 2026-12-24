@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.43.2 — Tradução: modelos novos do Gemini e limite do Groq
+
+- Gemini: os modelos 2.5 já não abrem para chaves novas (erro 404 no
+  registo). Passa a usar o gemini-3.5-flash-lite e, se o Google recusar
+  um modelo, segue o que ele próprio sugere na resposta.
+- Com vários lotes ao mesmo tempo, um modelo recusado já não salta a
+  lista inteira de recurso.
+- Groq/DeepL ocupados (limite grátis por minuto): passa a um lote de cada
+  vez e tenta até 5 vezes, com espera crescente, em vez de desistir.
+
 ## 0.43.1 — Indicador da tradução visível
 
 - O indicador da tradução (percentagem e cancelar) ficava escondido por
