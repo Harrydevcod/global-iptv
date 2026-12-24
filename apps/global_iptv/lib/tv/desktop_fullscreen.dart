@@ -48,6 +48,32 @@ class DesktopFullScreen {
     _on = false;
   }
 
+  /// Sair do leitor sem saltos: a janela esmaece, [leave] (fechar o ecrã
+  /// do leitor) e a saída do ecrã inteiro acontecem com ela invisível, e a
+  /// lista aparece já no tamanho final. Conta como o [release] do leitor.
+  Future<void> releaseWith(Future<void> Function() leave) async {
+    if (!enabled || _holders == 0) return leave();
+    if (--_holders > 0) return leave();
+    var restore = false;
+    try {
+      restore = !_wasFullScreen && await _wm.isFullScreen();
+    } catch (_) {}
+    if (!restore) {
+      _on = false;
+      return leave();
+    }
+    await windowFade(_wm, () async {
+      await leave();
+      await _wm.setFullScreen(false);
+      if (_wasMaximized) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        await _wm.maximize();
+        _wasMaximized = false;
+      }
+    });
+    _on = false;
+  }
+
   /// F11, F ou duplo clique: alterna entre ecrã inteiro e janela.
   Future<void> toggle() async {
     if (!enabled) return;

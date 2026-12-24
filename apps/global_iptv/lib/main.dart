@@ -282,6 +282,30 @@ class _GlobalIptvState extends State<GlobalIptv> {
   );
 }
 
+/// Transição curta entre ecrãs no PC: o novo ecrã aparece por cima em
+/// esmaecimento rápido, sem mudar de tamanho nem de posição.
+class QuickFadeTransitions extends PageTransitionsBuilder {
+  const QuickFadeTransitions();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 160);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => FadeTransition(
+    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+    child: child,
+  );
+}
+
 /// Tema da app (azul + laranja da marca, letra Noto Sans).
 ThemeData appTheme() => tvTheme(
   ThemeData(
@@ -295,6 +319,16 @@ ThemeData appTheme() => tvTheme(
       labelMedium: TextStyle(fontSize: 13),
     ),
     scaffoldBackgroundColor: Brand.bg,
+    // PC: entre ecrãs só um esmaecimento curto (o "zoom" do Windows
+    // fazia saltar a imagem ao entrar e sair do leitor).
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.windows: QuickFadeTransitions(),
+        TargetPlatform.linux: QuickFadeTransitions(),
+        TargetPlatform.macOS: QuickFadeTransitions(),
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: ColorScheme.dark(
       primary: Brand.primary,
       onPrimary: Brand.onPrimary,
@@ -3081,7 +3115,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     miniWindow.active.removeListener(onMiniChanged);
     if (inMini) {
       unawaited(miniWindow.exit().then((_) => desktopFullScreen.release()));
-    } else {
+    } else if (!releasedEarly) {
       unawaited(desktopFullScreen.release());
     }
     unawaited(mobileFullScreen.release());
@@ -3108,8 +3142,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  /// PC: ao voltar à lista, o ecrã inteiro já foi largado (com a janela
+  /// invisível) e o dispose não o volta a largar.
+  bool releasedEarly = false, leaving = false;
+
+  /// Voltar do ecrã inteiro para a lista sem saltos (PC).
+  void leaveSmoothly(Object? result) {
+    if (leaving) return;
+    leaving = true;
+    releasedEarly = true;
+    final navigator = Navigator.of(context);
+    unawaited(
+      desktopFullScreen.releaseWith(() async {
+        if (!mounted) return;
+        setState(() {});
+        await Future<void>.delayed(Duration.zero);
+        if (navigator.mounted) navigator.pop(result);
+        // A lista acaba de aparecer por baixo antes de a janela voltar.
+        await Future<void>.delayed(const Duration(milliseconds: 130));
+      }),
+    );
+  }
+
+  bool get smoothLeave =>
+      desktopFullScreen.enabled && desktopFullScreen.isOn && !inMini;
+
   @override
-  Widget build(BuildContext context) => inMini
+  Widget build(BuildContext context) => PopScope(
+    canPop: leaving || !smoothLeave,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop) leaveSmoothly(result);
+    },
+    child: screenBody(),
+  );
+
+  Widget screenBody() => inMini
       ? MiniPlayerFrame(
           onRestore: () => unawaited(miniWindow.exit()),
           child: compactVideo(),

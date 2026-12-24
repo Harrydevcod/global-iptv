@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.9 — Voltar do ecrã inteiro para a lista sem saltos
+
+- PC: ao voltar do leitor para a lista, a janela esmaece, fecha o leitor e
+  sai do ecrã inteiro enquanto está invisível, e reaparece já com a lista
+  no tamanho final.
+- PC: entre ecrãs só um esmaecimento curto (160 ms), em vez do "zoom" do
+  Windows.
+
 ## 0.38.8 — Transições de janela suaves no PC
 
 - Ecrã inteiro, janela e mini-leitor: a janela esmaece, muda de tamanho e
