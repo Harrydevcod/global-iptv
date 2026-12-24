@@ -1,14 +1,12 @@
 {
-  "build": 1798083539,
-  "version": "0.34.0",
-  "commit": "7fe7151",
-  "file": "app-1798083539.js",
-  "size": 1630869,
-  "sig": "DfIv8U1wlZ8w5JK4UK+FiTMJcljOOW8N4ieXMwzhzuJxlXQ2bvjUMjKpcGyi/Wn1wFjIMWHL35H5AtYIhDsiCg==",
+  "build": 1798084522,
+  "version": "0.34.1",
+  "commit": "fb358c0",
+  "file": "app-1798084522.js",
+  "size": 1631823,
+  "sig": "GyKES4NkUk5cV5fEajvj/gyjb9xHdwgCrTdwIKqdLHFP/a6pioe14CUp1+gbeZ2ZalYL+bjH0iHyZFNZQW2kBg==",
   "shell": 1,
   "notes": [
-    "Comando mais leve nas listas: a pré-visualização dos canais usa o HLS da própria TV, que gasta muito menos memória da app. Se o canal não tiver HLS, volta ao formato de antes.",
-    "Filmes e Séries montam só as filas perto do ecrã, em vez de até 480 capas ao mesmo tempo.",
-    "Só os catálogos da conta em uso ficam em memória, e os detalhes de filmes guardados em memória têm limite."
+    "Procurar legendas: as siglas de língua ou país que vêm no título (\"EN - \", \"PT|\", \"[PT-BR]\", \"4K-FR\", \"… EN\" no fim) saem antes de procurar, para encontrar a legenda certa à primeira."
   ]
 }
