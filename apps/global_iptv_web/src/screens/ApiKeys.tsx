@@ -19,10 +19,11 @@ import {
   type KeyKind,
   type KeyVault,
 } from '../core/apiKeys';
+import { fetchPcKeys, lastPcHost } from '../core/pcKeys';
 import { loginRelay } from '../core/phoneLogin';
 import { tr } from '../i18n';
 import { defaultFetcher } from '../subtitles/online';
-import { parseAnyKeys } from '../subtitles/phone';
+import { parseAnyKeys, type PhoneKeys } from '../subtitles/phone';
 import { Button, Segmented } from '../ui/Button';
 import { ConfirmDialog, type DialogSpec } from '../ui/ConfirmDialog';
 import { setFocus } from '../ui/focus';
@@ -115,6 +116,10 @@ export function ApiKeys() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<KeyKind | 'new' | null>(null);
   const [phone, setPhone] = useState(false);
+  const [pc, setPc] = useState(false);
+  const [pcHost, setPcHost] = useState(lastPcHost);
+  const [pcPin, setPcPin] = useState('');
+  const [pcNote, setPcNote] = useState('');
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   const close = () => {
     setDialog(null);
@@ -182,6 +187,44 @@ export function ApiKeys() {
     app.toast(ok === true ? tr('{0}: chave válida.', kindName(k)) : ok === false ? tr('{0}: o serviço recusou a chave.', kindName(k)) : tr('{0}: sem resposta, tente mais tarde.', kindName(k)));
   };
 
+  async function received(keys: PhoneKeys, title: string): Promise<void> {
+      const got: Promise<{ kind: KeyKind | null; ok?: boolean }>[] = [];
+      for (const [kind, v] of Object.entries(keys.vault ?? {})) if (v) got.push(placeKey(v, defaultFetcher, kind as KeyKind));
+      if (keys.opensubtitles) got.push(placeKey(keys.opensubtitles, defaultFetcher, 'opensubtitles'));
+      if (keys.subdl) got.push(placeKey(keys.subdl, defaultFetcher, 'subdl'));
+      if (keys.aiKey) got.push(placeKey(keys.aiKey, defaultFetcher, keys.aiEngine ?? 'gemini'));
+      if (keys.aiEngine) setPreferredAi(keys.aiEngine);
+      const res = await Promise.all(got);
+      setDialog({
+        icon: res.some((r) => r.ok === false || !r.kind) ? 'error_outline' : 'check_circle',
+        tone: res.some((r) => r.ok === false || !r.kind) ? 'bad' : 'ok',
+        title: res.length ? title.replace('{0}', String(res.length)) : tr('Nenhuma chave recebida'),
+        lines: res.map((r) =>
+          !r.kind
+            ? { text: tr('Uma chave não foi reconhecida e não ficou guardada.'), tone: 'bad' as const }
+            : r.ok === true
+              ? { text: tr('{0}: guardada e válida.', kindName(r.kind)), tone: 'ok' as const }
+              : r.ok === false
+                ? { text: tr('{0}: guardada, mas o serviço recusou-a.', kindName(r.kind)), tone: 'bad' as const }
+                : { text: tr('{0}: guardada, por testar.', kindName(r.kind)) },
+        ),
+        primary: { label: tr('OK'), icon: 'check', onPress: close },
+      });
+  }
+
+  async function fromPc(): Promise<void> {
+    setPcNote(tr('A ligar ao PC…'));
+    const r = await fetchPcKeys(pcHost, pcPin);
+    if (r === 'address') return setPcNote(tr('Escreva o endereço que o PC mostra, por exemplo 192.168.2.250.'));
+    if (r === 'pin') return setPcNote(tr('O PC recusou o código. Confirme os 6 dígitos.'));
+    if (r === 'offline') return setPcNote(tr('O PC não respondeu. No PC, abra Definições > Chaves de API > Enviar para a TV e confirme que estão na mesma rede.'));
+    if (r === 'empty') return setPcNote(tr('O PC não tem chaves que a TV use.'));
+    setPc(false);
+    setPcPin('');
+    setPcNote('');
+    await received(r, tr('{0} chaves recebidas do PC'));
+  }
+
   return (
     <div className="py-2">
       <div className="text-[13px] text-muted">
@@ -197,7 +240,25 @@ export function ApiKeys() {
             <Button focusKey="keys-phone" icon="qr_code" variant="tonal" label={tr('Pelo telemóvel')} onPress={() => setPhone(true)} />
           </div>
         )}
+        <div className="ml-3">
+          <Button focusKey="keys-pc" icon="link" variant="tonal" label={tr('Do PC')} onPress={() => setPc(!pc)} />
+        </div>
       </div>
+      {pc && (
+        <div className="mt-3">
+          <div className="text-[13px] text-muted">{tr('No PC: Definições > Chaves de API > Enviar para a TV. Escreva aqui o endereço e o código que o PC mostra.')}</div>
+          <div className="mt-2 flex items-center">
+            <div className="flex-1 mr-3">
+              <TextField label={tr('Endereço do PC')} value={pcHost} onChange={setPcHost} focusKey="keys-pc-host" dense />
+            </div>
+            <div className="w-[200px] mr-3">
+              <TextField label={tr('Código')} value={pcPin} onChange={setPcPin} onSubmit={() => void fromPc()} focusKey="keys-pc-pin" maxLength={6} dense />
+            </div>
+            <Button focusKey="keys-pc-go" icon="check" variant="filled" label={tr("Receber")} disabled={!pcHost.trim() || pcPin.trim().length < 6} onPress={() => void fromPc()} />
+          </div>
+          {pcNote && <div className="mt-2 text-[13px] text-muted">{pcNote}</div>}
+        </div>
+      )}
 
       {keyKinds.map((k) => {
         const s = statusText(v, k);
@@ -263,28 +324,7 @@ export function ApiKeys() {
           parse={parseAnyKeys}
           onData={async (keys) => {
             setPhone(false);
-            const got: Promise<{ kind: KeyKind | null; ok?: boolean }>[] = [];
-            for (const [kind, v] of Object.entries(keys.vault ?? {})) if (v) got.push(placeKey(v, defaultFetcher, kind as KeyKind));
-            if (keys.opensubtitles) got.push(placeKey(keys.opensubtitles, defaultFetcher, 'opensubtitles'));
-            if (keys.subdl) got.push(placeKey(keys.subdl, defaultFetcher, 'subdl'));
-            if (keys.aiKey) got.push(placeKey(keys.aiKey, defaultFetcher, keys.aiEngine ?? 'gemini'));
-            if (keys.aiEngine) setPreferredAi(keys.aiEngine);
-            const res = await Promise.all(got);
-            setDialog({
-              icon: res.some((r) => r.ok === false || !r.kind) ? 'error_outline' : 'check_circle',
-              tone: res.some((r) => r.ok === false || !r.kind) ? 'bad' : 'ok',
-              title: res.length ? tr('{0} chaves recebidas do telemóvel', res.length) : tr('Nenhuma chave recebida'),
-              lines: res.map((r) =>
-                !r.kind
-                  ? { text: tr('Uma chave não foi reconhecida e não ficou guardada.'), tone: 'bad' as const }
-                  : r.ok === true
-                    ? { text: tr('{0}: guardada e válida.', kindName(r.kind)), tone: 'ok' as const }
-                    : r.ok === false
-                      ? { text: tr('{0}: guardada, mas o serviço recusou-a.', kindName(r.kind)), tone: 'bad' as const }
-                      : { text: tr('{0}: guardada, por testar.', kindName(r.kind)) },
-              ),
-              primary: { label: tr('OK'), icon: 'check', onPress: close },
-            });
+            await received(keys, tr('{0} chaves recebidas do telemóvel', '{0}'));
             return null;
           }}
           onClose={() => setPhone(false)}

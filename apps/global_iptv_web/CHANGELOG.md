@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.38.4
+
+- Chaves de API > "Do PC": recebe as chaves da app do PC pela rede de casa. No PC, abra Definições > Chaves de API > Enviar para a TV e escreva na TV o endereço e o código de 6 dígitos. A TV lembra-se do endereço.
+
 ## 0.38.3
 
 - Chaves de API: a TV aceita receber o cofre inteiro de chaves enviado pela app do PC ou do Android (Gemini, Groq, TMDB, OpenSubtitles e SubDL).
