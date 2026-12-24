@@ -102,7 +102,10 @@ class VideoController {
     // No ecrã inteiro o Automático volta ao AVPlay: o HTML5 (mpegts.js) pesa na
     // TV (comando lento) e não mostra faixas de áudio/legendas do AVPlay.
     const wrongEngine = !small && this.engine === 'auto' && avplayAvailable() && this.player?.name !== 'AVPlay';
-    if (this.player && this.state.url === url && this.state.active && !this.failed && !wrongEngine) {
+    // E o contrário: num retângulo pequeno o AVPlay fica preto (só som) nesta
+    // Samsung, por isso a pré-visualização e o mini-leitor reabrem em HTML5.
+    const wrongSmall = small && this.engine === 'auto' && avplayAvailable() && this.player?.name === 'AVPlay';
+    if (this.player && this.state.url === url && this.state.active && !this.failed && !wrongEngine && !wrongSmall) {
       this.player.setRect(rect);
       this.events = events;
       this.update({ rect });
@@ -167,6 +170,24 @@ class VideoController {
 
   time(): { position: number; duration: number } {
     return this.player?.time() ?? { position: 0, duration: 0 };
+  }
+
+  /**
+   * Passa o que está a tocar para um retângulo pequeno (mini-leitor). Se for
+   * o AVPlay em Automático, reabre em HTML5 no mesmo ponto (o AVPlay ficaria
+   * preto). Devolve false se não havia nada a tocar.
+   */
+  shrink(rect: Rect): boolean {
+    const last = this.lastOpen;
+    if (!this.player || !last || !this.state.active) return false;
+    if (this.player.name === 'AVPlay' && this.engine === 'auto' && avplayAvailable()) {
+      const at = last.options?.vod ? this.time().position : 0;
+      const events = this.events ?? { onFirstFrame: () => undefined, onBuffering: () => undefined, onError: () => undefined };
+      this.play(last.url, rect, events, { ...last.options, startAt: at > 5000 ? at : undefined });
+      return true;
+    }
+    this.setRect(rect);
+    return true;
   }
 
   setRect(rect: Rect): void {

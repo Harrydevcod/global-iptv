@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.37.1
+
+- Mini-leitor: já não fica preto (só com som) na TV. Passa a tocar com o motor HTML5, no mesmo ponto, como a pré-visualização dos canais. O mesmo vale ao voltar do ecrã inteiro de um canal para a lista.
+- Mini-leitor: Voltar fecha-o sempre, e o ponto onde parou fica guardado. ⏯ volta ao ecrã inteiro.
+
 ## 0.37.0
 
 - Mini-leitor nos filmes e episódios: Voltar no ecrã inteiro já não pára o vídeo. Fica a tocar num canto enquanto navega na app. ⏯ volta ao ecrã inteiro, no mesmo ponto; ■ fecha, e Voltar no Início também. Abrir um canal ou outro vídeo fecha-o, e o ponto onde ficou é guardado.

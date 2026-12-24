@@ -477,5 +477,5 @@ export const enWeb: Record<string, string> = {
   "Lista atual": "Current list",
   "{0} respondeu {1}: {2}": "{0} replied {1}: {2}",
   "O serviço demorou a responder.": "The service took too long to reply.",
-  "⏯ ecrã inteiro · ■ ou Voltar no Início fecha": "⏯ full screen · ■ or Back on Home closes",
+  "Voltar fecha · ⏯ ecrã inteiro": "Back closes · ⏯ full screen",
 };

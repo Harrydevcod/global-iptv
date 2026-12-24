@@ -185,8 +185,8 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     if (error || !urlRef.current || !video.state.active) return false;
     save();
     handoff.current = true;
+    video.shrink(MINI);
     miniVod.set({ queue, index: st.current.index, series, url: urlRef.current });
-    video.setRect(MINI);
     return false; // a app trata do resto (volta ao ecrã anterior)
   }, !options && !list && !still && upNext === null);
 

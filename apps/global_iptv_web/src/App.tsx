@@ -212,11 +212,6 @@ export function App() {
   const back = useCallback(() => {
     setStack((s) => {
       if (s.length > 1) return s.slice(0, -1);
-      // No Início, Voltar fecha primeiro o mini-leitor (não sai da app).
-      if (miniVod.get()) {
-        miniCloser.current();
-        return s;
-      }
       exitApp();
       return s;
     });
@@ -321,6 +316,11 @@ export function App() {
       const t = e.target as HTMLElement | null;
       if (t && t.tagName === 'INPUT') return;
       e.preventDefault();
+      // Com o mini-leitor no ecrã, Voltar fecha-o primeiro (sempre funciona).
+      if (miniVod.get() && !['vod', 'player'].includes(live.current.stack[live.current.stack.length - 1]?.name ?? '')) {
+        miniCloser.current();
+        return;
+      }
       if (!handleBack()) back();
     };
     window.addEventListener('keydown', onKey);
@@ -521,7 +521,7 @@ function MiniFrame({ mini }: { mini: MiniVod }) {
     <div className="absolute pointer-events-none" style={{ left: x, top: y - 46, width: w, height: h + 46, zIndex: 30 }}>
       <div className="h-[40px] rounded-t-[10px] px-3 flex flex-col justify-center" style={{ background: 'var(--c-bg-87)' }}>
         <div className="text-[13.5px] font-semibold truncate">{name}</div>
-        <div className="text-[11.5px] text-muted truncate">{tr('⏯ ecrã inteiro · ■ ou Voltar no Início fecha')}</div>
+        <div className="text-[11.5px] text-muted truncate">{tr('Voltar fecha · ⏯ ecrã inteiro')}</div>
       </div>
       <div className="absolute left-0 w-full rounded-b-[6px]" style={{ top: 40, height: h + 6, border: '2px solid var(--c-white-20)', borderTop: 'none' }} />
     </div>
