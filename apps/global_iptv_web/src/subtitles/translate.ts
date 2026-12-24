@@ -76,6 +76,10 @@ function errorText(bytes: Uint8Array): string {
  */
 export class SubtitleTranslator {
   private cancelled = false;
+  /** Cada lote pronto: posição da 1.ª fala e os textos traduzidos (entram logo no vídeo). */
+  onBatch?: (from: number, texts: string[]) => void;
+  /** À espera do limite grátis: segundos até tentar outra vez. */
+  onWait?: (seconds: number) => void;
   private readonly models: string[];
   private modelIndex = 0;
   // O Gemini "pensa" muito por omissão e passava o tempo limite: pede-se pouco.
@@ -98,7 +102,9 @@ export class SubtitleTranslator {
   async translate(cues: Cue[], target = 'português de Portugal', onProgress?: (done: number, total: number) => void): Promise<Cue[]> {
     const out: string[] = [];
     for (let i = 0; i < cues.length && !this.cancelled; i += this.batchSize) {
-      out.push(...(await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target)));
+      const texts = await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target);
+      if (!this.cancelled) this.onBatch?.(i, texts);
+      out.push(...texts);
       onProgress?.(out.length, cues.length);
     }
     if (this.cancelled) throw new SubtitleError(tr('Tradução cancelada.'));
@@ -148,7 +154,9 @@ export class SubtitleTranslator {
       }
       if (r.status === 401 || r.status === 403) throw new SubtitleError(tr('{0} recusou a chave. Confirme-a em Definições.', this.engine.name));
       if (r.status === 429 || r.status >= 500) {
-        await sleep(this.retryWait * (attempt + 1));
+        const wait = this.retryWait * (attempt + 1);
+        this.onWait?.(Math.round(wait / 1000));
+        await sleep(wait);
         continue;
       }
       const bytes = await r.bytes();

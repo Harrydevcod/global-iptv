@@ -478,4 +478,13 @@ export const enWeb: Record<string, string> = {
   "{0} respondeu {1}: {2}": "{0} replied {1}: {2}",
   "O serviço demorou a responder.": "The service took too long to reply.",
   "Voltar fecha · ⏯ ecrã inteiro": "Back closes · ⏯ full screen",
+  "A traduzir a legenda: {0}%": "Translating subtitles: {0}%",
+  "A tradução falhou": "Translation failed",
+  "As falas já traduzidas aparecem logo no vídeo. Pode fechar o painel e continuar a ver; o progresso fica no canto do ecrã.": "Translated lines show up in the video right away. You can close this panel and keep watching; progress stays in the corner of the screen.",
+  "Legenda traduzida": "Subtitles translated",
+  "Legenda traduzida (guardada na TV).": "Subtitles translated (saved on the TV).",
+  "Legenda traduzida e guardada.": "Subtitles translated and saved.",
+  "Ponha a chave grátis do Gemini ou do Groq em Definições > Chaves de API.": "Add a free Gemini or Groq key in Settings > API keys.",
+  "Usada a tradução guardada na TV.": "Using the translation saved on the TV.",
+  "{0} pediu uma pausa (limite grátis). A continuar daqui a {1} s…": "{0} asked for a pause (free limit). Continuing in {1} s…",
 };

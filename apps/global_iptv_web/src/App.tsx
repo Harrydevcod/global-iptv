@@ -42,7 +42,7 @@ import { ReminderAlert } from './ui/ReminderAlert';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from './ui/focus';
 import { reminders, type Reminder } from './core/reminders';
 import { UpdateDialog } from './ui/UpdateDialog';
-import { SubtitleOverlay } from './ui/PlayerOptions';
+import { SubtitleOverlay, TranslateBadge } from './ui/PlayerOptions';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { episodeTitle } from './core/episodeTitle';
 import { MINI, miniVod, type MiniVod } from './core/miniVod';
@@ -442,6 +442,7 @@ export function App() {
           hardware) às vezes ficava por cima das opções e dos menus. */}
       <div className="absolute left-0 top-0 w-full h-full" style={{ zIndex: 1, transform: 'translateZ(0)', ...(miniShown ? holeStyle : null) }}>{screen}</div>
       {!miniShown && <SubtitleOverlay />}
+      {(route.name === 'vod' || route.name === 'player') && <TranslateBadge />}
       {miniShown && mini && <MiniFrame mini={mini} />}
       <RestartOverlay />
       {/* Nunca por cima do vídeo em ecrã inteiro: espera que saia do leitor. */}

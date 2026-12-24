@@ -77,4 +77,16 @@ describe('tradução de legendas', () => {
     const t = new SubtitleTranslator(engines.gemini, 'k', http, 25, 0);
     await expect(t.translate([{ start: 0, end: 1, text: 'x' }])).rejects.toThrow('recusou a chave');
   });
+
+  it('cada lote pronto é entregue logo (para entrar no vídeo)', async () => {
+    const http: Fetcher = async (_u, init) => {
+      const lines = JSON.parse(JSON.parse(init!.body!).messages[1].content) as string[];
+      return ok(JSON.stringify(lines.map((l) => `PT:${l}`)));
+    };
+    const t = new SubtitleTranslator(engines.groq, 'k', http, 2, 0);
+    const got: [number, string[]][] = [];
+    t.onBatch = (from, texts) => got.push([from, texts]);
+    await t.translate(['a', 'b', 'c'].map((text, i) => ({ start: i, end: i + 1, text })));
+    expect(got).toEqual([[0, ['PT:a', 'PT:b']], [2, ['PT:c']]]);
+  });
 });

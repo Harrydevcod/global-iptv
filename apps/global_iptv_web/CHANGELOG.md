@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.38.0
+
+- Tradução de legendas refeita: as falas traduzidas entram logo no vídeo, bloco a bloco, sem esperar pelo fim. O progresso fica no canto do ecrã com o painel fechado, e mostra também quando o serviço pede uma pausa por causa do limite grátis.
+- A legenda traduzida fica guardada na TV (até 40), por legenda e língua. Ao escolher outra vez a mesma legenda, entra logo traduzida, sem gastar a chave.
+
 ## 0.37.1
 
 - Mini-leitor: já não fica preto (só com som) na TV. Passa a tocar com o motor HTML5, no mesmo ponto, como a pré-visualização dos canais. O mesmo vale ao voltar do ecrã inteiro de um canal para a lista.

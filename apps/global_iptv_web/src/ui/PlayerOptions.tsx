@@ -10,7 +10,8 @@ import { Spinner } from './Spinner';
 import { findSubtitleFiles, readUsbFile, UsbError, type UsbFile } from '../platform/usb';
 import { decodeSubtitle, matchScore, parseSubtitles } from '../subtitles/parse';
 import { configuredProviders, describeError, loadSubtitleSettings, queryFromTitle, searchAll, type SubtitleResult } from '../subtitles/online';
-import { SubtitleTranslator, engines } from '../subtitles/translate';
+import { engines } from '../subtitles/translate';
+import { showSubtitle, startTranslation, translateJob } from '../subtitles/translateJob';
 import { lang } from '../i18n';
 import { loginRelay } from '../core/phoneLogin';
 import { parsePhoneSubtitle } from '../subtitles/phone';
@@ -268,7 +269,7 @@ export function PlayerOptions({ aspectKey, title, favorite, versions, onVersion,
           mode="sub"
           parse={parsePhoneSubtitle}
           onData={async (doc) => {
-            video.setExternal(doc.cues, doc.label);
+            void showSubtitle(doc.cues, doc.label, lang() === 'en');
             setPhone(false);
             return null;
           }}
@@ -398,7 +399,7 @@ function UsbPicker({ title, onDone }: { title: string; onDone(): void }) {
     try {
       const cues = parseSubtitles(decodeSubtitle(await readUsbFile(f)));
       if (!cues.length) throw new Error('vazio');
-      video.setExternal(cues, f.name);
+      void showSubtitle(cues, f.name, lang() === 'en');
       onDone();
     } catch {
       setError(tr('Não consegui ler esta legenda. Escolha outro ficheiro.'));
@@ -479,7 +480,7 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
     try {
       const doc = await r.provider.download(r);
       if (!doc.cues.length) throw new Error('vazia');
-      video.setExternal(doc.cues, doc.label);
+      void showSubtitle(doc.cues, doc.label, lang() === 'en');
       onDone();
     } catch (e) {
       setErrors([describeError(e)]);
@@ -520,9 +521,8 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
 /** Traduz a legenda de ficheiro em uso, lote a lote, com a chave de IA do cliente. */
 function TranslateView({ onDone }: { onDone(): void }) {
   const settings = loadSubtitleSettings();
-  const [progress, setProgress] = useState<[number, number]>([0, 0]);
-  const [error, setError] = useState('');
-  const [worker] = useState(() => (settings.aiKey ? new SubtitleTranslator(engines[settings.aiEngine], settings.aiKey) : null));
+  const [job, setJob] = useState(translateJob.get());
+  useEffect(() => translateJob.subscribe(setJob), []);
 
   // Voltar fecha o painel e a tradução continua; só "Cancelar" a pára.
   useBack(() => {
@@ -532,54 +532,79 @@ function TranslateView({ onDone }: { onDone(): void }) {
 
   useEffect(() => {
     setTimeout(() => setFocus('translate-stop'), 0);
-    const cues = video.externalCues();
-    const label = video.state.external ?? '';
-    if (!worker || !cues) return;
+    if (!settings.aiKey || translateJob.get().running) return;
+    translateJob.clear();
     const en = lang() === 'en';
-    void worker
-      .translate(cues, en ? 'English' : 'português de Portugal', (d, t) => setProgress([d, t]))
-      .then((out) => {
-        // Só se ainda estiver a ver a mesma legenda (e o mesmo vídeo).
-        if (video.state.external !== label || video.externalCues() !== cues) return;
-        video.setExternal(out, `${label} (${en ? 'EN' : 'PT'})`);
-        onDone();
-      })
-      .catch((e) => setError(describeError(e)));
+    void startTranslation(engines[settings.aiEngine], settings.aiKey, en ? 'English' : 'português de Portugal', en ? 'EN' : 'PT');
   }, []);
 
-  const [done, total] = progress;
+  const { done, total, running, error, note } = job;
   return (
     <>
       <div className="flex items-center px-3">
         <Icon name="translate" size={24} />
         <span className="ml-3 text-[20px] font-bold">{tr('Traduzir legenda')}</span>
       </div>
-      {!worker ? (
-        <Note>{tr('Ponha a chave grátis do Gemini ou do Groq em Definições > Legendas online.')}</Note>
+      {!settings.aiKey ? (
+        <Note>{tr('Ponha a chave grátis do Gemini ou do Groq em Definições > Chaves de API.')}</Note>
       ) : error ? (
         <div className="mt-3 px-3 text-[14px] text-[var(--c-danger)]">{error}</div>
       ) : (
         <>
           <div className="mt-4 flex items-center px-3 text-[14px] text-muted">
-            <Spinner size={24} />
-            <span className="ml-3">{total ? tr('A traduzir {0} de {1} falas…', done, total) : tr('A traduzir…')}</span>
+            {running && <Spinner size={24} />}
+            <span className={running ? 'ml-3' : ''}>
+              {note || (total ? tr('A traduzir {0} de {1} falas…', done, total) : tr('A traduzir…'))}
+            </span>
           </div>
           <div className="mx-3 mt-3 h-[6px] rounded bg-[var(--c-white-20)]">
             <div className="h-[6px] rounded bg-primary-fill" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
           </div>
-          <Note>{tr('Pode fechar o painel e continuar a ver: a legenda muda sozinha quando acabar.')}</Note>
+          {running && <Note>{tr('As falas já traduzidas aparecem logo no vídeo. Pode fechar o painel e continuar a ver; o progresso fica no canto do ecrã.')}</Note>}
         </>
       )}
       <Option
         focusKey="translate-stop"
-        icon={worker && !error ? 'close' : 'arrow_back'}
-        label={worker && !error ? tr('Cancelar') : tr('Voltar')}
+        icon={running ? 'close' : 'arrow_back'}
+        label={running ? tr('Cancelar') : tr('Voltar')}
         onPress={() => {
-          worker?.cancel();
+          if (running) translateJob.cancel();
           onDone();
         }}
       />
     </>
+  );
+}
+
+/** Progresso da tradução no canto do leitor (com o painel fechado). */
+export function TranslateBadge() {
+  const [job, setJob] = useState(translateJob.get());
+  const [show, setShow] = useState(false);
+  useEffect(() => translateJob.subscribe(setJob), []);
+  useEffect(() => {
+    if (job.running) return setShow(true);
+    if (!job.note && !job.error) return setShow(false);
+    setShow(true);
+    const t = setTimeout(() => setShow(false), 6000);
+    return () => clearTimeout(t);
+  }, [job.running, job.note, job.error]);
+  if (!show) return null;
+  const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
+  return (
+    <div className="absolute right-8 bottom-8 w-[300px] rounded-xl px-4 py-3 pointer-events-none" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-white-13)', zIndex: 26 }}>
+      <div className="flex items-center text-[14px]">
+        <Icon name="translate" size={20} style={{ color: job.error ? 'var(--c-danger)' : 'var(--c-accent)' }} />
+        <span className="ml-2 font-semibold truncate">
+          {job.error ? tr('A tradução falhou') : job.running ? tr('A traduzir a legenda: {0}%', pct) : tr('Legenda traduzida')}
+        </span>
+      </div>
+      {(job.error || job.note) && <div className="mt-1 text-[12.5px] text-muted">{job.error || job.note}</div>}
+      {job.running && (
+        <div className="mt-2 h-[5px] rounded bg-[var(--c-white-20)]">
+          <div className="h-[5px] rounded bg-accent" style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
   );
 }
 
