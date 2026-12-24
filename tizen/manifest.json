@@ -1,12 +1,14 @@
 {
-  "build": 1798112689,
-  "version": "0.38.1",
-  "commit": "b33975d",
-  "file": "app-1798112689.js",
-  "size": 1661428,
-  "sig": "9MNxsjIVEb3uxS5yZRABOh23a7CxkhDeXLAYKCO0cZVyQLDAWqcNwOjuKy1/JLjqrK6BwIdwLvX+LUd2gKvCDg==",
+  "build": 1798118460,
+  "version": "0.38.2",
+  "commit": "292b26c",
+  "file": "app-1798118460.js",
+  "size": 1662890,
+  "sig": "nKgkcf8sCME1FPWuL6B8HVAEicHT9YVujkTtdTyiCi0wgs5J/HbtaAVPoqcHZ6C4k85aOIdn8Tj9QGGXy9ThBQ==",
   "shell": 1,
   "notes": [
-    "Tradução de legendas mais rápida: o Gemini usa agora o modelo Flash-Lite e traduz três partes ao mesmo tempo."
+    "Tradução de legendas: o Gemini usa o modelo 3.5 Flash-Lite (os 2.5 fecharam a chaves novas) e segue o modelo que o próprio serviço indicar.",
+    "Ao primeiro limite grátis, a tradução passa a uma parte de cada vez e tenta até 5 vezes, com esperas maiores.",
+    "Se a tradução falhar ou for cancelada, a legenda original volta ao vídeo. O que já estava traduzido fica guardado e não se volta a pedir."
   ]
 }
