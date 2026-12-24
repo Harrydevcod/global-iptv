@@ -1,12 +1,12 @@
 {
-  "build": 1798122691,
-  "version": "0.38.5",
-  "commit": "7e0366c",
-  "file": "app-1798122691.js",
-  "size": 1668040,
-  "sig": "mUkUxLKh057X0kjJF4WR0gGsXHV7EF0X41UDVpF7ylBWmvhAz5kd6a0mWV4IkrJ6X4VmCF95IZ0P1sUnrIJoCQ==",
+  "build": 1798122936,
+  "version": "0.38.6",
+  "commit": "ce4b598",
+  "file": "app-1798122936.js",
+  "size": 1668331,
+  "sig": "V1oPGw7wa+xp8LuiMq8+OIvuWUsOixAAidDPa2N/gVUqBAVDA/1RJ2IqSjq0fZhi/7dZdivDUmAHfPxoSgW+CA==",
   "shell": 1,
   "notes": [
-    "Teclas: Return volta atrás e, no Início, pergunta \"Sair da app?\" antes de fechar. Exit fecha a app logo."
+    "Tradução de legendas mais rápida: o Gemini traduz 80 falas por pedido, 4 pedidos ao mesmo tempo. O Groq faz um pedido de cada vez, para não passar o limite grátis."
   ]
 }
