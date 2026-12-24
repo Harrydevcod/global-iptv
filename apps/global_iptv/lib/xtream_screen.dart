@@ -2694,7 +2694,53 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
+  /// Categorias da conta por país para a lista rápida do leitor (canais
+  /// ou filmes). Respeita grupos escondidos e o controlo parental.
+  SwitchCatalog? switchCatalogFor(XtreamItem item) {
+    final active = client;
+    if (active == null) return null;
+    final tab = item.kind == XtreamKind.live ? 0 : 1;
+    String key(String id) => '${active.accountKey}|$tab|$id';
+    final groups = [
+      for (final g in categories[tab])
+        if (!library.isGroupHidden(key(g.id)) &&
+            !parental.hides(key(g.id), g.name))
+          SwitchGroup(id: g.id, name: g.name),
+    ];
+    if (groups.length < 2) return null;
+    Future<List<XtreamItem>>? all;
+    return SwitchCatalog(
+      groups: groups,
+      currentGroupId: item.categoryId,
+      load: (id) async {
+        all ??= allowedCatalog(active, item.kind);
+        final items = await all!;
+        final entries = <PlaylistEntry>[];
+        for (final i in items) {
+          if (i.categoryId != id) continue;
+          try {
+            entries.add(
+              PlaylistEntry(
+                title: i.name,
+                url: active.stream(i),
+                epgId: item.kind == XtreamKind.live ? i.id : null,
+                logo: i.cover,
+              ),
+            );
+          } on XtreamException {
+            continue;
+          }
+        }
+        return entries;
+      },
+    );
+  }
+
   void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
+    if (item.kind == XtreamKind.live || item.kind == XtreamKind.movie) {
+      final catalog = switchCatalogFor(item);
+      if (catalog != null) offerSwitchCatalog(catalog);
+    }
     markPrivate({item, ...visible});
     if (item.kind == XtreamKind.movie && !isSensitive(item) && !privateMode) {
       unawaited(watchHistory.add(item));
