@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_keys.dart';
+import '../core/keys_share.dart';
 import '../core/trailer_finder.dart';
 import '../l10n/strings.dart';
 import '../subtitles/subtitle_settings.dart';
@@ -37,6 +39,43 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
         if (mounted) setState(() => ready = true);
       }),
     );
+  }
+
+  /// Abre o envio pela rede local e mostra endereço e código para a TV.
+  Future<void> sendToTv() async {
+    final keys = {
+      for (final s in ApiService.values)
+        if (vault.has(s)) s: vault.key(s),
+    };
+    if (keys.isEmpty) {
+      notify(tr('Ainda não há chaves guardadas neste aparelho.'));
+      return;
+    }
+    final subs = widget.subtitles ?? subtitleSettings;
+    final KeyShareServer share;
+    try {
+      share = await KeyShareServer.start(
+        keys,
+        extra: {'translate': subs.translateWith},
+      );
+    } on SocketException {
+      notify(
+        tr(
+          'Não foi possível abrir o envio: este PC não está numa rede local, ou a porta {0} está ocupada.',
+          [KeyShareServer.port],
+        ),
+      );
+      return;
+    }
+    if (!mounted) {
+      unawaited(share.close());
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _SendKeysDialog(share: share, count: keys.length),
+    );
+    unawaited(share.close());
   }
 
   void notify(String text) => ScaffoldMessenger.of(context)
@@ -283,6 +322,19 @@ class _ApiKeysScreenState extends State<ApiKeysScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('enviar-chaves-tv'),
+                        onPressed: sendToTv,
+                        icon: const Icon(Icons.tv),
+                        label: Text(tr('Enviar para a TV')),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   for (final s in ApiService.values) serviceTile(s),
                 ],
               ),
@@ -430,6 +482,103 @@ class _KeysSavedDialogState extends State<_KeysSavedDialog> {
           autofocus: true,
           onPressed: () => Navigator.pop(context),
           child: Text(tr('OK')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Endereço e código para escrever na TV; fecha sozinho quando a TV recebe.
+class _SendKeysDialog extends StatefulWidget {
+  const _SendKeysDialog({required this.share, required this.count});
+  final KeyShareServer share;
+  final int count;
+
+  @override
+  State<_SendKeysDialog> createState() => _SendKeysDialogState();
+}
+
+class _SendKeysDialogState extends State<_SendKeysDialog> {
+  bool? sent;
+  late final ends = DateTime.now().add(KeyShareServer.ttl);
+  Timer? tick;
+
+  @override
+  void initState() {
+    super.initState();
+    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    unawaited(
+      widget.share.sent.then((ok) {
+        if (mounted) setState(() => sent = ok);
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = ends.difference(DateTime.now());
+    final big = Theme.of(
+      context,
+    ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700);
+    final share = widget.share;
+    return AlertDialog(
+      title: Text(tr('Enviar chaves para a TV')),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (sent == true)
+              Text(
+                tr('A TV recebeu {0} chaves.', [widget.count]),
+                key: const ValueKey('chaves-enviadas'),
+              )
+            else if (sent == false)
+              Text(tr('O envio terminou sem a TV receber as chaves.'))
+            else ...[
+              Text(
+                tr(
+                  'Na TV, abra Definições > Chaves de API > Receber do PC e escreva:',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(tr('Endereço do PC')),
+              SelectableText(share.ip, style: big),
+              const SizedBox(height: 8),
+              Text(tr('Código')),
+              SelectableText(
+                share.pin,
+                key: const ValueKey('codigo-envio'),
+                style: big,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                tr(
+                  'A TV e o PC têm de estar na mesma rede. Se o Windows perguntar, permita o acesso em redes privadas. Fecha em {0}:{1}.',
+                  [
+                    left.inMinutes,
+                    (left.inSeconds % 60).toString().padLeft(2, '0'),
+                  ],
+                ),
+                style: TextStyle(color: Brand.muted),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(sent == null ? tr('Cancelar') : tr('Fechar')),
         ),
       ],
     );
