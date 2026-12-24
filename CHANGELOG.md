@@ -9,6 +9,22 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.41.1 — Mini-leitor só com rato ou toque
+
+- Na box Android TV (comando), Voltar num filme fecha o leitor como antes:
+  o mini-leitor só aparece no PC e no telemóvel usado ao toque, onde há
+  forma de o fechar.
+
+## 0.41.0 — Voltar continua a tocar
+
+- Filmes e séries: Voltar no ecrã inteiro passa o vídeo para um mini-leitor
+  no canto inferior direito da app (PC e telemóvel), com pausa, ecrã
+  inteiro (volta sem recarregar, no mesmo ponto) e fechar. Abrir outro
+  vídeo ou canal fecha-o; o ponto fica guardado ao fechar.
+- TV em direto: Voltar devolve o canal à pré-visualização ao lado da
+  lista, sem cortar a imagem, mesmo que o canal tenha sido aberto direto
+  em ecrã inteiro.
+
 ## 0.40.3 — Tradução de legendas com IA sem "demorou a responder"
 
 - O Gemini levava mais de 25 s a traduzir cada bloco e a app desistia.
