@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.37.0
+
+- Mini-leitor nos filmes e episódios: Voltar no ecrã inteiro já não pára o vídeo. Fica a tocar num canto enquanto navega na app. ⏯ volta ao ecrã inteiro, no mesmo ponto; ■ fecha, e Voltar no Início também. Abrir um canal ou outro vídeo fecha-o, e o ponto onde ficou é guardado.
+- TV em direto: Voltar continua a levar à lista com a pré-visualização a tocar.
+
 ## 0.36.2
 
 - Tradução de legendas com IA mais fiável, igual à app PC/Android 0.40.3. Cada bloco espera até 90 s e o Gemini responde com menos "raciocínio", que era o que o fazia demorar. Os blocos têm agora 25 falas e, se um demorar demais, é partido em dois. Se um modelo deixar de existir, a app passa a um modelo de recurso. Os erros dizem o que o serviço respondeu.

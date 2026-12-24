@@ -16,6 +16,8 @@ import { tr } from '../i18n';
 import { episodeTitle } from '../core/episodeTitle';
 import { peekVod } from '../core/vodCache';
 import { ZapList } from '../ui/ZapList';
+import { MINI, miniVod } from '../core/miniVod';
+import { useBack } from '../app/back';
 import { buildZapGroups } from '../ui/zapGroups';
 import { filterAllowed } from '../app/state';
 
@@ -65,6 +67,9 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const seekTimer = useRef<ReturnType<typeof setTimeout>>();
   const item = queue[index];
   const st = useRef({ item, index, needsTime: true });
+  // Voltar passa o vídeo ao mini-leitor em vez de o parar.
+  const handoff = useRef(false);
+  const urlRef = useRef('');
 
   const showOsd = (ms = 4000) => {
     setOsd(true);
@@ -103,7 +108,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       clearInterval(keep);
       clearTimeout(osdTimer.current);
       clearTimeout(seekTimer.current);
-      video.stop();
+      if (!handoff.current) video.stop();
       resumeNav();
     };
   }, []);
@@ -126,9 +131,13 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     }
     const again = resumeFrom.current;
     resumeFrom.current = 0;
+    // Já a tocar no mini-leitor: só volta ao ecrã inteiro, sem reabrir.
+    const fromMini = video.state.active && video.state.url === url;
+    if (miniVod.get()) miniVod.set(null);
+    urlRef.current = url;
     const startAt = again || (item.replay ? 0 : app.progress?.resumeAt(item, !!series) ?? 0);
-    if (startAt && !again) app.toast(tr('A continuar em {0}.', clock(startAt)));
-    video.play(
+    if (startAt && !again && !fromMini) app.toast(tr('A continuar em {0}.', clock(startAt)));
+    const reused = video.play(
       url,
       FULL,
       {
@@ -164,8 +173,22 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       },
       { startAt, vod: true },
     );
+    if (reused) {
+      setBuffering(false);
+      setTimeout(applySeriesTracks, 300);
+    }
     video.setAspect(loadAspect('vod'));
   }, [index]);
+
+  // Voltar: o vídeo continua no mini-leitor (canto) e a app volta ao ecrã anterior.
+  useBack(() => {
+    if (error || !urlRef.current || !video.state.active) return false;
+    save();
+    handoff.current = true;
+    miniVod.set({ queue, index: st.current.index, series, url: urlRef.current });
+    video.setRect(MINI);
+    return false; // a app trata do resto (volta ao ecrã anterior)
+  }, !options && !list && !still && upNext === null);
 
   // 3 episódios seguidos sem tocar no comando: pausa e pergunta (poupa a
   // ligação e não deixa a série correr com a TV sozinha).

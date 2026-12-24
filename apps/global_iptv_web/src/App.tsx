@@ -44,6 +44,8 @@ import { reminders, type Reminder } from './core/reminders';
 import { UpdateDialog } from './ui/UpdateDialog';
 import { SubtitleOverlay } from './ui/PlayerOptions';
 import { ConfirmDialog } from './ui/ConfirmDialog';
+import { episodeTitle } from './core/episodeTitle';
+import { MINI, miniVod, type MiniVod } from './core/miniVod';
 import { belowMinimum, fetchOperator, markSeen, pendingMessages, seenMessages, type OperatorMessage } from './core/operatorConfig';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
@@ -210,6 +212,11 @@ export function App() {
   const back = useCallback(() => {
     setStack((s) => {
       if (s.length > 1) return s.slice(0, -1);
+      // No Início, Voltar fecha primeiro o mini-leitor (não sai da app).
+      if (miniVod.get()) {
+        miniCloser.current();
+        return s;
+      }
       exitApp();
       return s;
     });
@@ -347,6 +354,68 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Mini-leitor de filmes/episódios (Voltar no ecrã inteiro).
+  const [mini, setMini] = useState(miniVod.get());
+  useEffect(() => miniVod.subscribe(setMini), []);
+  useEffect(() => {
+    if (!mini) return;
+    // Se o leitor abrir outra coisa (canal, pré-visualização) ou parar, fecha.
+    const off = video.subscribe((v) => {
+      if (!v.active || v.url !== mini.url) miniVod.set(null);
+    });
+    video.listen({
+      onFirstFrame: () => undefined,
+      onBuffering: () => undefined,
+      onError: (m) => {
+        logError('mini-leitor', m);
+        closeMini();
+      },
+      onEnded: () => {
+        const it = mini.queue[mini.index];
+        if (it) progress?.forget(it, !!mini.series);
+        closeMini(false);
+      },
+    });
+    const keep = setInterval(() => saveMini(mini), 10000);
+    // Teclas do mini-leitor (antes dos ecrãs): ⏯/▶ volta ao ecrã inteiro, ■ fecha.
+    const onKey = (e: KeyboardEvent) => {
+      const k = keyOf(e);
+      const top = live.current.stack[live.current.stack.length - 1]?.name;
+      if (top === 'vod' || top === 'player') return;
+      if (k === 'playPause' || k === 'play' || k === 'pause') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        saveMini(mini);
+        setStack((st) => [...st, { name: 'vod', queue: mini.queue, index: mini.index, series: mini.series }]);
+      } else if (k === 'stop') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeMini();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      off();
+      clearInterval(keep);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [mini]);
+  function saveMini(m: MiniVod) {
+    const it = m.queue[m.index];
+    const t = video.time();
+    if (it && !it.replay && t.duration) progress?.record(it, t.position, t.duration, m.series, privateMode);
+  }
+  function closeMini(save = true) {
+    const m = miniVod.get();
+    if (!m) return;
+    if (save) saveMini(m);
+    miniVod.set(null);
+    video.stop();
+  }
+  const miniCloser = useRef(closeMini);
+  miniCloser.current = closeMini;
+  const miniShown = !!mini && state.route.name !== 'vod' && state.route.name !== 'player';
+
   const route = state.route;
   let screen: JSX.Element;
   if (route.name === 'login') screen = <Login fresh={route.fresh} />;
@@ -371,8 +440,9 @@ export function App() {
       <Backdrop />
       {/* Camada própria acima do vídeo: sem isto, na Samsung o vídeo (plano de
           hardware) às vezes ficava por cima das opções e dos menus. */}
-      <div className="absolute left-0 top-0 w-full h-full" style={{ zIndex: 1, transform: 'translateZ(0)' }}>{screen}</div>
-      <SubtitleOverlay />
+      <div className="absolute left-0 top-0 w-full h-full" style={{ zIndex: 1, transform: 'translateZ(0)', ...(miniShown ? holeStyle : null) }}>{screen}</div>
+      {!miniShown && <SubtitleOverlay />}
+      {miniShown && mini && <MiniFrame mini={mini} />}
       <RestartOverlay />
       {/* Nunca por cima do vídeo em ecrã inteiro: espera que saia do leitor. */}
       {dialog && route.name !== 'player' && route.name !== 'vod' && (
@@ -431,6 +501,30 @@ export function App() {
       )}
       {toastText && <Toast text={toastText} />}
     </AppContext.Provider>
+  );
+}
+
+// Buraco na camada dos ecrãs para o vídeo do mini-leitor se ver (o vídeo
+// está por baixo de tudo; qualquer fundo opaco por cima taparia a imagem).
+const holeStyle = (() => {
+  const { x, y, w, h } = MINI;
+  const p = `polygon(evenodd, 0 0, 1280px 0, 1280px 720px, 0 720px, 0 0, ${x}px ${y}px, ${x}px ${y + h}px, ${x + w}px ${y + h}px, ${x + w}px ${y}px, ${x}px ${y}px)`;
+  return { clipPath: p, WebkitClipPath: p } as const;
+})();
+
+/** Moldura e nome à volta do mini-leitor, com as teclas. */
+function MiniFrame({ mini }: { mini: MiniVod }) {
+  const { x, y, w, h } = MINI;
+  const it = mini.queue[mini.index];
+  const name = it ? (mini.series ? episodeTitle(it.name, mini.series.name, it.episode || mini.index + 1) : it.name) : '';
+  return (
+    <div className="absolute pointer-events-none" style={{ left: x, top: y - 46, width: w, height: h + 46, zIndex: 30 }}>
+      <div className="h-[40px] rounded-t-[10px] px-3 flex flex-col justify-center" style={{ background: 'var(--c-bg-87)' }}>
+        <div className="text-[13.5px] font-semibold truncate">{name}</div>
+        <div className="text-[11.5px] text-muted truncate">{tr('⏯ ecrã inteiro · ■ ou Voltar no Início fecha')}</div>
+      </div>
+      <div className="absolute left-0 w-full rounded-b-[6px]" style={{ top: 40, height: h + 6, border: '2px solid var(--c-white-20)', borderTop: 'none' }} />
+    </div>
   );
 }
 
