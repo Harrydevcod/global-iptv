@@ -2,6 +2,7 @@
 // 1.º TMDB (chave grátis do cliente); 2.º sem TMDB, traduz a descrição com a
 // IA das legendas (Gemini/Groq). Sem chaves fica como vem do fornecedor.
 import { defaultFetcher, loadSubtitleSettings, queryFromTitle, type Fetcher } from '../subtitles/online';
+import { getKey } from './apiKeys';
 import { engines, parseTranslatedBatch } from '../subtitles/translate';
 import type { VodInfo, VodItem } from './xtream';
 
@@ -23,23 +24,25 @@ export interface ContentSettings {
 }
 
 export function loadContentSettings(): ContentSettings {
+  const tmdbKey = getKey('tmdb'); // cofre cifrado (core/apiKeys.ts)
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ContentSettings>;
-    return { lang: contentLanguages.some((l) => l.code === v.lang) ? v.lang! : 'pt-PT', tmdbKey: typeof v.tmdbKey === 'string' ? v.tmdbKey : '' };
+    return { lang: contentLanguages.some((l) => l.code === v.lang) ? v.lang! : 'pt-PT', tmdbKey };
   } catch {
-    return { lang: 'pt-PT', tmdbKey: '' };
+    return { lang: 'pt-PT', tmdbKey };
   }
 }
 
+/** Grava a língua. A chave TMDB só muda pelo cofre (core/apiKeys.ts). */
 export function saveContentSettings(s: ContentSettings): void {
-  localStorage.setItem(KEY, JSON.stringify(s));
+  localStorage.setItem(KEY, JSON.stringify({ lang: s.lang }));
   cache.clear();
 }
 
 const cache = new Map<string, Promise<VodInfo>>();
 
-async function getJson(http: Fetcher, url: string): Promise<unknown> {
-  const r = await http(url);
+async function getJson(http: Fetcher, url: string, headers?: Record<string, string>): Promise<unknown> {
+  const r = await http(url, headers ? { headers } : undefined);
   if (r.status !== 200) return null;
   try {
     return JSON.parse(new TextDecoder().decode(await r.bytes()));
@@ -54,12 +57,16 @@ export async function fromTmdb(item: Pick<VodItem, 'kind' | 'name' | 'year'>, in
   const kind = tv ? 'tv' : 'movie';
   const q = queryFromTitle(item.name);
   const year = item.year || q.year || Number(info.year) || 0;
-  const p = new URLSearchParams({ api_key: key.trim(), query: q.title, language: lang });
+  // Chave v3 (32 hex) vai no endereço; o token v4 (eyJ…) vai no cabeçalho.
+  const v4 = key.trim().startsWith('eyJ');
+  const auth = v4 ? { Authorization: `Bearer ${key.trim()}` } : undefined;
+  const base: Record<string, string> = v4 ? { language: lang } : { api_key: key.trim(), language: lang };
+  const p = new URLSearchParams({ ...base, query: q.title });
   if (year) p.set(tv ? 'first_air_date_year' : 'year', String(year));
-  const search = (await getJson(http, `https://api.themoviedb.org/3/search/${kind}?${p}`)) as { results?: { id?: number }[] } | null;
+  const search = (await getJson(http, `https://api.themoviedb.org/3/search/${kind}?${p}`, auth)) as { results?: { id?: number }[] } | null;
   const id = search?.results?.[0]?.id;
   if (!id) return null;
-  const d = (await getJson(http, `https://api.themoviedb.org/3/${kind}/${id}?${new URLSearchParams({ api_key: key.trim(), language: lang })}`)) as
+  const d = (await getJson(http, `https://api.themoviedb.org/3/${kind}/${id}?${new URLSearchParams(base)}`, auth)) as
     | { title?: string; name?: string; overview?: string; genres?: { name?: string }[] }
     | null;
   if (!d) return null;

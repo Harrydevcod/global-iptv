@@ -18,9 +18,8 @@ import { lang, languages, setLang, tr, type Lang } from '../i18n';
 import { lastUpdateCheck, useUpdater } from '../core/appUpdate';
 import { loadSubtitleSettings, saveSubtitleSettings } from '../subtitles/online';
 import { TextField } from '../ui/TextField';
-import { loginRelay } from '../core/phoneLogin';
-import { parsePhoneKeys } from '../subtitles/phone';
-import { PhonePanel, Qr } from './PhoneLoginPanel';
+import { ApiKeys, useVault } from './ApiKeys';
+import { Qr } from './PhoneLoginPanel';
 import { buildDiagnostic } from '../core/diagnostic';
 import { setVideoDebug, videoDebug } from '../core/videoDebug';
 import { loadRemoteLog, remoteLogStats, setRemoteLog } from '../core/remoteLog';
@@ -137,73 +136,6 @@ function SubtitlePrefs() {
   );
 }
 
-/** Chaves grátis do OpenSubtitles e do SubDL (ficam só nesta TV). */
-function SubtitleKeys() {
-  const [s, setS] = useState(loadSubtitleSettings);
-  const [phone, setPhone] = useState(false);
-  const set = (patch: Partial<typeof s>) => {
-    const next = { ...loadSubtitleSettings(), ...patch };
-    setS(next);
-    saveSubtitleSettings(next);
-  };
-  return (
-    <div className="py-2">
-      <div className="text-[13px] text-muted">
-        {tr('Para procurar legendas no leitor (Opções > Legendas). Chaves grátis: opensubtitles.com > API consumers; subdl.com > painel > API.')}
-      </div>
-      <div className="mt-3 flex">
-        <div className="flex-1 mr-3">
-          <TextField label={tr('Chave OpenSubtitles')} value={s.opensubtitles} onChange={(v) => set({ opensubtitles: v.trim() })} focusKey="key-os" dense />
-        </div>
-        <div className="flex-1">
-          <TextField label={tr('Chave SubDL')} value={s.subdl} onChange={(v) => set({ subdl: v.trim() })} focusKey="key-subdl" dense />
-        </div>
-      </div>
-      <div className="mt-4 text-[13px] text-muted">
-        {tr('Tradução por IA: chave grátis em aistudio.google.com (Gemini) ou console.groq.com (Groq).')}
-      </div>
-      <div className="mt-3 flex items-center">
-        <Segmented<'gemini' | 'groq'>
-          className="w-[240px] mr-3"
-          value={s.aiEngine}
-          onChange={(v) => set({ aiEngine: v })}
-          options={[
-            { value: 'gemini', label: 'Gemini' },
-            { value: 'groq', label: 'Groq' },
-          ]}
-        />
-        <div className="flex-1">
-          <TextField label={tr('Chave da IA')} value={s.aiKey} onChange={(v) => set({ aiKey: v.trim() })} focusKey="key-ai" dense />
-        </div>
-      </div>
-      {loginRelay && (
-        <div className="mt-3">
-          <Button focusKey="keys-phone" icon="qr_code" variant="tonal" label={tr('Escrever as chaves no telemóvel')} onPress={() => setPhone(true)} />
-        </div>
-      )}
-      {phone && (
-        <PhonePanel
-          title={tr('Chaves pelo telemóvel')}
-          steps={[
-            tr('1. Aponte a câmara do telemóvel ao código QR.'),
-            tr('2. Cole as chaves no telemóvel (só as que tiver).'),
-            tr('3. Carregue em "Enviar para a TV".'),
-          ]}
-          busyText={tr('Chaves recebidas.')}
-          mode="keys"
-          parse={parsePhoneKeys}
-          onData={async (keys) => {
-            set(keys);
-            setPhone(false);
-            return null;
-          }}
-          onClose={() => setPhone(false)}
-        />
-      )}
-    </div>
-  );
-}
-
 /** Países preferidos em Filmes e Séries (por perfil). */
 function VodCountryPrefs() {
   const app = useApp();
@@ -256,6 +188,7 @@ function VodCountryPrefs() {
 /** Língua dos títulos e descrições de filmes e séries (TMDB ou IA). */
 function ContentLangPrefs() {
   const [c, setC] = useState(loadContentSettings);
+  useVault(); // volta a desenhar quando uma chave muda
   const ai = loadSubtitleSettings().aiKey.trim();
   const set = (patch: Partial<typeof c>) => {
     const next = { ...c, ...patch };
@@ -269,11 +202,11 @@ function ContentLangPrefs() {
         <div className="ml-4 flex-1 min-w-0">
           <div className="text-[16px]">{tr('Títulos e descrições')}</div>
           <div className="text-[13px] text-muted">
-            {c.tmdbKey.trim()
+            {loadContentSettings().tmdbKey
               ? tr('Título, descrição e géneros oficiais do TMDB nesta língua.')
               : ai
                 ? tr('A descrição é traduzida pela IA das legendas. Com a chave TMDB também os títulos e géneros.')
-                : tr('Precisa da chave TMDB (abaixo) ou de uma chave de IA (em Legendas online).')}
+                : tr('Precisa da chave TMDB ou de uma chave de IA (em Chaves de API).')}
           </div>
         </div>
       </div>
@@ -289,10 +222,7 @@ function ContentLangPrefs() {
           </div>
         ))}
       </div>
-      <div className="mt-2 ml-10">
-        <TextField label={tr('Chave da API do TMDB (v3)')} value={c.tmdbKey} onChange={(v) => set({ tmdbKey: v.trim() })} focusKey="key-tmdb" dense />
-        <div className="mt-1 text-[12px] text-muted">{tr('Grátis em themoviedb.org > Definições > API.')}</div>
-      </div>
+      <div className="mt-1 ml-10 text-[12px] text-muted">{tr('A chave TMDB guarda-se em Chaves de API, mais abaixo.')}</div>
     </div>
   );
 }
@@ -886,8 +816,8 @@ export function SettingsScreen() {
             <Section icon="subtitles" title={tr('Legendas')}>
               <SubtitlePrefs />
             </Section>
-            <Section icon="search" title={tr('Legendas online')}>
-              <SubtitleKeys />
+            <Section icon="key" title={tr('Chaves de API')}>
+              <ApiKeys />
             </Section>
             <Section icon="shield" title={tr('Privacidade')}>
               <Row icon="visibility_off" title={tr('Modo anónimo')} subtitle={tr('Até fechar a app, os canais vistos não ficam no histórico.')}>

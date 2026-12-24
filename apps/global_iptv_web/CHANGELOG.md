@@ -3,6 +3,13 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.32.0
+
+- Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, OpenSubtitles, SubDL) num só sítio, guardadas cifradas nesta TV. As que estavam em claro passam para lá sozinhas.
+- Basta escrever ou colar a chave: a app reconhece de que serviço é, testa-a e diz se é válida. No ecrã só aparecem os 4 últimos caracteres.
+- Gemini e Groq podem ter chave os dois: se a IA preferida recusar a chave, usa a outra. Trocar de IA já não apaga a chave.
+- As chaves voltam a ser testadas sozinhas uma vez por semana. A chave do TMDB também aceita o token v4.
+
 ## 0.31.1
 
 - Filas que deslizam para o lado (Vistos recentemente, Continuar a ver, Continuar a ouvir, filas de Filmes e Séries): o cartão escolhido já não fica cortado nas pontas, e as capas aparecem inteiras.

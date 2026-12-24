@@ -67,6 +67,8 @@ import i64 from '@material-design-icons/svg/outlined/podcasts.svg?raw';
 import i65 from '@material-design-icons/svg/outlined/notifications_active.svg?raw';
 import i66 from '@material-design-icons/svg/outlined/notifications_none.svg?raw';
 import i67 from '@material-design-icons/svg/filled/stop.svg?raw';
+import i68 from '@material-design-icons/svg/outlined/key.svg?raw';
+import i69 from '@material-design-icons/svg/outlined/delete.svg?raw';
 
 export const icons = {
   home: i0,
@@ -137,6 +139,8 @@ export const icons = {
   notifications_active: i65,
   notifications_none: i66,
   stop: i67,
+  key: i68,
+  delete: i69,
 };
 
 export type IconName = keyof typeof icons;

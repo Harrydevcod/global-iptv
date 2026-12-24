@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { cleanSubLangs, DEFAULT_SUB_LANGS } from './prefs';
 import { tr } from '../i18n';
 import { decodeSubtitle, parseSubtitles, type Cue } from './parse';
+import { activeAi, loadVault } from '../core/apiKeys';
 
 export type Fetcher = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; bytes(): Promise<Uint8Array> }>;
 
@@ -214,16 +215,21 @@ export interface SubtitleSettings {
 }
 
 export function loadSubtitleSettings(): SubtitleSettings {
+  // As chaves vêm do cofre cifrado (core/apiKeys.ts); aqui só línguas e "auto".
+  const vault = loadVault();
+  const ai = activeAi(vault);
+  const keys = { opensubtitles: vault.keys.opensubtitles ?? '', subdl: vault.keys.subdl ?? '', aiEngine: ai?.kind ?? vault.ai, aiKey: ai?.key ?? '' };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SubtitleSettings>;
-    return { opensubtitles: v.opensubtitles ?? '', subdl: v.subdl ?? '', aiEngine: v.aiEngine === 'groq' ? 'groq' : 'gemini', aiKey: v.aiKey ?? '', langs: cleanSubLangs(v.langs), auto: v.auto !== false };
+    return { ...keys, langs: cleanSubLangs(v.langs), auto: v.auto !== false };
   } catch {
-    return { opensubtitles: '', subdl: '', aiEngine: 'gemini', aiKey: '', langs: [...DEFAULT_SUB_LANGS], auto: true };
+    return { ...keys, langs: [...DEFAULT_SUB_LANGS], auto: true };
   }
 }
 
+/** Grava línguas e "auto". As chaves só mudam pelo cofre (core/apiKeys.ts). */
 export function saveSubtitleSettings(s: SubtitleSettings): void {
-  localStorage.setItem(KEY, JSON.stringify(s));
+  localStorage.setItem(KEY, JSON.stringify({ langs: s.langs, auto: s.auto }));
 }
 
 export function configuredProviders(s = loadSubtitleSettings(), http?: Fetcher): Provider[] {
