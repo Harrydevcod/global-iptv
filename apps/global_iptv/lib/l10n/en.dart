@@ -1315,4 +1315,6 @@ const enStrings = <String, String>{
   'Código': 'Code',
   'A TV e o PC têm de estar na mesma rede. Se o Windows perguntar, permita o acesso em redes privadas. Fecha em {0}:{1}.':
       'The TV and the PC must be on the same network. If Windows asks, allow access on private networks. Closes in {0}:{1}.',
+  'Sair da app?': 'Exit the app?',
+  'Ficar': 'Stay',
 };
