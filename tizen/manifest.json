@@ -1,13 +1,13 @@
 {
-  "build": 1798110689,
-  "version": "0.37.1",
-  "commit": "85a146d",
-  "file": "app-1798110689.js",
-  "size": 1656225,
-  "sig": "RpaKp9qu84opdm7u0RBtD6N1VNO+EX+Y3sSKffcZ8El/b3dRNTjPO+AmwXSbpPBnySLY3hL/GUvSChYh5HZRDg==",
+  "build": 1798111791,
+  "version": "0.38.0",
+  "commit": "3e4e954",
+  "file": "app-1798111791.js",
+  "size": 1661090,
+  "sig": "S/2t4RLuYXbvKzE9Xmb6MrCbU/wPrVGxiXiItghvb6HyICDW1z0NT0R8J062qwTCufWEfx7XKuhG3ZiR9IEGCw==",
   "shell": 1,
   "notes": [
-    "Mini-leitor: já não fica preto (só com som) na TV. Passa a tocar com o motor HTML5, no mesmo ponto, como a pré-visualização dos canais. O mesmo vale ao voltar do ecrã inteiro de um canal para a lista.",
-    "Mini-leitor: Voltar fecha-o sempre, e o ponto onde parou fica guardado. ⏯ volta ao ecrã inteiro."
+    "Tradução de legendas refeita: as falas traduzidas entram logo no vídeo, bloco a bloco, sem esperar pelo fim. O progresso fica no canto do ecrã com o painel fechado, e mostra também quando o serviço pede uma pausa por causa do limite grátis.",
+    "A legenda traduzida fica guardada na TV (até 40), por legenda e língua. Ao escolher outra vez a mesma legenda, entra logo traduzida, sem gastar a chave."
   ]
 }
