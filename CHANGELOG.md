@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.44.1 — Esc no PC faz de Voltar
+
+- No Windows, Esc fecha o que estiver aberto (janela, menu, lista rápida)
+  e, se não houver nada, faz o mesmo que o botão Voltar/Return do comando:
+  sai do ecrã inteiro para a lista (o vídeo continua no mini-leitor ou na
+  pré-visualização), volta ao ecrã anterior. No Início não fecha a app.
+
 ## 0.44.0 — Enviar chaves de API para a TV
 
 - Definições > Chaves de API > "Enviar para a TV": o PC mostra o seu

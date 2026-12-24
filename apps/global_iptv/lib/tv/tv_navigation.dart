@@ -1,6 +1,9 @@
 // Mesma biblioteca Material usada pelo resto da app durante a migração.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'brand.dart';
 
@@ -26,9 +29,45 @@ class TvNavigation extends StatelessWidget {
     ),
   };
 
+  /// PC: Esc fecha o que estiver aberto (janela, menu) e, se não houver
+  /// nada, faz o mesmo que Voltar (sai do ecrã inteiro, volta à lista…).
+  static bool get escapeGoesBack =>
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.macOS;
+
   @override
-  Widget build(BuildContext context) =>
-      Shortcuts(shortcuts: shortcuts, child: child);
+  Widget build(BuildContext context) => Actions(
+    actions: {EscapeBackIntent: EscapeBackAction()},
+    child: Shortcuts(
+      shortcuts: {
+        ...shortcuts,
+        if (escapeGoesBack)
+          const SingleActivator(LogicalKeyboardKey.escape):
+              const EscapeBackIntent(),
+      },
+      child: child,
+    ),
+  );
+}
+
+class EscapeBackIntent extends Intent {
+  const EscapeBackIntent();
+}
+
+/// Primeiro tenta fechar (DismissIntent, como o Flutter faz por omissão);
+/// sem nada para fechar, Voltar no ecrã atual.
+class EscapeBackAction extends Action<EscapeBackIntent> {
+  @override
+  Object? invoke(EscapeBackIntent intent) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null) return null;
+    final dismissed = Actions.maybeInvoke(focused, const DismissIntent());
+    if (dismissed != null) return dismissed;
+    final navigator = Navigator.maybeOf(focused);
+    if (navigator != null) unawaited(navigator.maybePop());
+    return null;
+  }
 }
 
 /// Teclas que abrem a pesquisa em qualquer ecrã de catálogo: botão de
