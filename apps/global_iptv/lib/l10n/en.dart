@@ -1301,4 +1301,18 @@ const enStrings = <String, String>{
   'Tradução de legendas (500 mil caracteres grátis por mês)':
       'Subtitle translation (500,000 free characters a month)',
   'a aguardar {0}: {1} s': 'waiting for {0}: {1} s',
+  'Ainda não há chaves guardadas neste aparelho.':
+      'There are no keys saved on this device yet.',
+  'Não foi possível abrir o envio: este PC não está numa rede local, ou a porta {0} está ocupada.':
+      'Could not start sending: this PC is not on a local network, or port {0} is busy.',
+  'Enviar chaves para a TV': 'Send keys to TV',
+  'A TV recebeu {0} chaves.': 'The TV received {0} keys.',
+  'O envio terminou sem a TV receber as chaves.':
+      'Sending ended without the TV receiving the keys.',
+  'Na TV, abra Definições > Chaves de API > Receber do PC e escreva:':
+      'On the TV, open Settings > API keys > Receive from PC and type:',
+  'Endereço do PC': 'PC address',
+  'Código': 'Code',
+  'A TV e o PC têm de estar na mesma rede. Se o Windows perguntar, permita o acesso em redes privadas. Fecha em {0}:{1}.':
+      'The TV and the PC must be on the same network. If Windows asks, allow access on private networks. Closes in {0}:{1}.',
 };
