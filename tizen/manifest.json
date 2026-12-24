@@ -1,13 +1,13 @@
 {
-  "build": 1798086304,
+  "build": 1798086331,
   "version": "0.35.0",
-  "commit": "84094a9",
-  "file": "app-1798086304.js",
-  "size": 1637205,
-  "sig": "KgFAcTsyPfFM6S0aU8aX4X3N48Z0SQn02yOQSBbO6nahy1q65mgVtGQN/NBifQZtNtGVm5xFbGj8VLFXi8ejDw==",
+  "commit": "6763c82",
+  "file": "app-1798086331.js",
+  "size": 1637132,
+  "sig": "yUMTu2Fr+B7mVYgczQNrfaKffZfOWNZhhesydhTeTd3Zjnef6HAzdatdXQK8ZdvQJJZ23RHUOo35FTbvCe8lCg==",
   "shell": 1,
   "notes": [
-    "Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca e Voltar fecha.",
+    "Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca, e Voltar ou a seta direita fecham, como na app PC/Android.",
     "Para voltar à lista de canais com a pré-visualização, use Voltar (antes também era OK duas vezes)."
   ]
 }
