@@ -193,4 +193,47 @@ void main() {
       ),
     );
   });
+
+  test(
+    'bloco que demora parte em dois e Gemini pede menos raciocínio',
+    () async {
+      final sizes = <int>[];
+      var calls = 0;
+      final translator = SubtitleTranslator(
+        engine: AiEngine.gemini,
+        apiKey: 'k',
+        batchSize: 4,
+        http: (method, url, {headers = const {}, body}) async {
+          calls++;
+          final map = body! as Map;
+          expect(map['reasoning_effort'], 'low');
+          final lines =
+              jsonDecode((map['messages'] as List).last['content'] as String)
+                  as List;
+          sizes.add(lines.length);
+          if (lines.length > 2) {
+            throw const SubtitleTimeoutException('lento');
+          }
+          return SubtitleHttpReply(
+            200,
+            utf8.encode(
+              jsonEncode({
+                'choices': [
+                  {
+                    'message': {
+                      'content': jsonEncode([for (final l in lines) 'T$l']),
+                    },
+                  },
+                ],
+              }),
+            ),
+          );
+        },
+      );
+      final out = await translator.translate(_doc(4));
+      expect(out.cues.every((c) => c.text.startsWith('T')), isTrue);
+      expect(sizes.first, 4);
+      expect(calls, 3);
+    },
+  );
 }

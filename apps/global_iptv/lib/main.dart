@@ -1446,6 +1446,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final controller = adopted?.$2 ?? VideoController(player);
   final subscriptions = <StreamSubscription<Object?>>[];
   late int index = widget.index;
+
+  /// Lista de canais em uso (a lista rápida pode mudar de categoria).
+  late List<PlaylistEntry> channels = widget.channels;
   late PlaylistEntry current = widget.entry;
   bool failed = false;
   bool reconnecting = false;
@@ -1480,7 +1483,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Troca o leitor pelo multiview (fecha esta ligação primeiro).
   void openMultiView() {
-    final channels = widget.channels, epg = widget.epg;
+    final channels = this.channels, epg = widget.epg;
     final initial = [
       index,
       if (previousIndex != null && previousIndex != index) previousIndex!,
@@ -1965,7 +1968,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> openGuide() async {
     final guide = currentGuideContext;
     if (guide == null) return;
-    final list = hasChannels ? widget.channels : [current];
+    final list = hasChannels ? this.channels : [current];
     final (channels, positions) = guide.channelsFor(list);
     if (channels.isEmpty) return;
     final at = positions.indexOf(hasChannels ? index : 0);
@@ -2036,7 +2039,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     weakNetwork = false;
     bufferHits.clear();
     if (!widget.live) return;
-    final best = pickVersion(current, widget.channels, qualityPrefs.mode);
+    final best = pickVersion(current, channels, qualityPrefs.mode);
     version = best.url == current.url ? null : best;
   }
 
@@ -2044,7 +2047,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool stepDown() {
     if (!widget.live || onBackup) return false;
     if (qualityPrefs.mode == QualityMode.chosen) return false;
-    final lower = lowerVersion(playing, current, widget.channels);
+    final lower = lowerVersion(playing, current, channels);
     if (lower == null) return false;
     setState(() {
       version = lower;
@@ -2386,12 +2389,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onOtherMonitor: widget.live && hasChannels && MiniWindow.isDesktopWindow
           ? () {
               closeOptions();
-              unawaited(openChannelWindow(widget.channels, index));
+              unawaited(openChannelWindow(channels, index));
             }
           : null,
-      onMultiView: widget.live && widget.channels.length > 1
-          ? openMultiView
-          : null,
+      onMultiView: widget.live && channels.length > 1 ? openMultiView : null,
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
@@ -2483,13 +2484,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     numberTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
-      final target = channelForNumber(typedNumber, widget.channels.length);
+      final target = channelForNumber(typedNumber, channels.length);
       setState(() => typedNumber = '');
       if (target != null && target != index) goTo(target);
     });
   }
 
-  bool get hasChannels => widget.channels.length > 1;
+  bool get hasChannels => channels.length > 1;
 
   /// Pede o guia em segundo plano; nunca atrasa nem bloqueia a imagem.
   void loadEpg() {
@@ -3057,13 +3058,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void switchChannel(int step) {
     if (!hasChannels) return;
-    goTo(wrapChannel(index, step, widget.channels.length));
+    goTo(wrapChannel(index, step, channels.length));
   }
 
   /// Volta ao canal visto antes (tecla LAST ou seta esquerda).
   void previousChannel() {
     final previous = previousIndex;
-    if (previous != null && previous < widget.channels.length) goTo(previous);
+    if (previous != null && previous < channels.length) goTo(previous);
   }
 
   /// Minutos vistos no canal atual (estatísticas anónimas, se ligadas).
@@ -3083,7 +3084,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       previousIndex = index;
       index = target;
-      current = widget.channels[index];
+      current = channels[index];
       onBackup = false;
       chooseVersion();
       failed = false;
@@ -3148,21 +3149,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ? null
       : takeSwitchList(widget.entry.url);
   final okTwice = DoublePress(), rightTwice = DoublePress();
+
+  /// Categorias da conta por país (canais ou filmes), para a lista rápida.
+  late final SwitchCatalog? catalog = widget.episodes.isNotEmpty
+      ? null
+      : takeSwitchCatalog();
   bool showList = false;
 
   /// Título e itens da lista rápida (null se não houver para onde trocar).
   (String, List<PlaylistEntry>, int)? get quickList {
-    if (hasChannels) return (tr('Canais'), widget.channels, index);
+    if (widget.live && (hasChannels || catalog != null)) {
+      return (tr('Canais'), channels, index);
+    }
     if (widget.episodes.length > 1) {
       return (tr('Episódios'), widget.episodes, episode);
     }
     final movies = movieList;
-    final entries = (movies?.entries.isNotEmpty ?? false)
-        ? movies!.entries
-        : loadedMovies;
+    final entries =
+        loadedMovies ??
+        ((movies?.entries.isNotEmpty ?? false) ? movies!.entries : null);
     if (movies != null && entries != null && entries.length > 1) {
       final at = entries.indexWhere((e) => e.url == current.url);
       return (movies.title, entries, at < 0 ? 0 : at);
+    }
+    if (!widget.live && widget.episodes.isEmpty && catalog != null) {
+      final list = entries ?? [current];
+      final at = list.indexWhere((e) => e.url == current.url);
+      return (tr('Filmes'), list, at < 0 ? 0 : at);
     }
     return null;
   }
@@ -3197,21 +3210,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
     refocusPlayer();
   }
 
-  /// Escolha na lista rápida: troca o conteúdo sem sair do ecrã inteiro.
-  void pickFromList(int i) {
+  /// Escolha na lista rápida: troca o conteúdo sem sair do ecrã inteiro
+  /// (a lista pode ser de outra categoria).
+  void pickFromList(List<PlaylistEntry> list, int i) {
     setState(() => showList = false);
-    if (hasChannels) {
+    if (widget.live) {
+      final changed = !identical(list, channels);
+      if (changed) setState(() => channels = list);
       goTo(i);
+      // O canal anterior era da outra lista: o "voltar ao anterior" deixa
+      // de apontar para ele.
+      if (changed) previousIndex = null;
       return;
     }
+    if (widget.episodes.isEmpty) loadedMovies = list;
     saveProgress(force: true);
     nextTimer?.cancel();
-    final list = quickList;
-    if (list == null) return;
     setState(() {
       nextCountdown = null;
       if (widget.episodes.isNotEmpty) episode = i;
-      current = list.$2[i];
+      current = list[i];
       failed = false;
     });
     refocusPlayer();
@@ -3437,6 +3455,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         current: at,
                         onPick: pickFromList,
                         onClose: closeQuickList,
+                        catalog: catalog,
                       );
                     },
                   ),

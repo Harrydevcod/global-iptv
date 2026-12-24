@@ -1281,4 +1281,8 @@ const enStrings = <String, String>{
   'Leitor': 'Player',
   'Desligado: a app abre no Início. Ligado: ao abrir a app, liga logo no canal que estava a ver, como uma box; Voltar mostra o Início.':
       'Off: the app opens on Home. On: when the app opens it tunes straight to the channel you were watching, like a set-top box; Back shows Home.',
+  'Seta esquerda: categorias e países': 'Left arrow: categories and countries',
+  'Países e categorias': 'Countries and categories',
+  'Lista atual': 'Current list',
+  'Seta esquerda: países e categorias': 'Left arrow: countries and categories',
 };

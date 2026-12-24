@@ -44,7 +44,7 @@ void main() {
             title: 'Canais',
             entries: List.generate(30, _e),
             current: 12,
-            onPick: (i) => picked = i,
+            onPick: (_, i) => picked = i,
             onClose: () => closed++,
           ),
         ),
@@ -59,5 +59,57 @@ void main() {
     expect(picked, 13);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(closed, 1);
+  });
+
+  testWidgets('seta esquerda sobe para categorias e países', (tester) async {
+    List<PlaylistEntry>? pickedList;
+    int? picked;
+    final sports = [_e(100), _e(101)];
+    final catalog = SwitchCatalog(
+      groups: const [
+        SwitchGroup(id: '1', name: 'PT | GERAL'),
+        SwitchGroup(id: '2', name: 'PT | DESPORTO'),
+        SwitchGroup(id: '3', name: 'FR | SPORT'),
+      ],
+      currentGroupId: '1',
+      load: (id) async => id == '2' ? sports : [_e(200)],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: QuickSwitchPanel(
+            title: 'Canais',
+            entries: List.generate(5, _e),
+            current: 2,
+            catalog: catalog,
+            onPick: (list, i) {
+              pickedList = list;
+              picked = i;
+            },
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    String heading() => tester
+        .widget<Text>(find.byKey(const ValueKey('lista-rapida-titulo')))
+        .data!;
+    expect(heading(), contains('GERAL'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(heading(), 'Países e categorias');
+    expect(find.byKey(const ValueKey('lista-atual')), findsOneWidget);
+    expect(find.text('Portugal'), findsOneWidget);
+    // Foco na categoria atual (Geral): desce para Desporto e abre.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(heading(), contains('DESPORTO'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(identical(pickedList, sports), isTrue);
+    expect(picked, 1);
   });
 }
