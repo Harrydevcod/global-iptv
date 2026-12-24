@@ -9,6 +9,20 @@ describe('legendas online', () => {
   it('limpa o título como a app Android', () => {
     expect(queryFromTitle('PT - Casa de Papel S02E05 (2017) [PT] 1080p')).toMatchObject({ title: 'Casa de Papel', season: 2, episode: 5 });
     expect(queryFromTitle('Fogo Lento (2010)')).toMatchObject({ title: 'Fogo Lento', year: 2010 });
+    // Siglas de língua/país do fornecedor saem do título.
+    for (const [raw, title] of [
+      ['EN - The Matrix (1999)', 'The Matrix'],
+      ['EN| The Matrix', 'The Matrix'],
+      ['|PT| Os Maias', 'Os Maias'],
+      ['[PT-BR] Cidade de Deus', 'Cidade de Deus'],
+      ['4K-FR Amélie', 'Amélie'],
+      ['EN Breaking Bad S01E02', 'Breaking Bad'],
+      ['The Matrix EN', 'The Matrix'],
+      ['The Matrix - PT', 'The Matrix'],
+      ['Matrix (EN)', 'Matrix'],
+      ['It Follows', 'It Follows'],
+      ['PT', 'PT'],
+    ]) expect(queryFromTitle(raw).title).toBe(title);
   });
 
   it('OpenSubtitles: procura, descarrega e manda a chave só no cabeçalho', async () => {

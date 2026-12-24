@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.34.1
+
+- Procurar legendas: as siglas de língua ou país que vêm no título ("EN - ", "PT|", "[PT-BR]", "4K-FR", "… EN" no fim) saem antes de procurar, para encontrar a legenda certa à primeira.
+
 ## 0.34.0
 
 - Comando mais leve nas listas: a pré-visualização dos canais usa o HLS da própria TV, que gasta muito menos memória da app. Se o canal não tiver HLS, volta ao formato de antes.

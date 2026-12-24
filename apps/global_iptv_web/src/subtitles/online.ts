@@ -30,6 +30,32 @@ export interface SubtitleQuery {
 }
 
 /** "Casa de Papel S02E05 (2017) [PT] 1080p" → título, ano, temporada, episódio. */
+// Siglas de língua/país que os fornecedores põem no título ("EN - Matrix",
+// "PT| Os Maias", "Matrix EN", "4K-FR Amélie"): estragam a procura de legendas.
+// Só em maiúsculas, para não cortar palavras como "It" ou "Es".
+const LANG_TAGS = new Set(
+  'EN ENG PT POR BR PTBR PT-BR PT-PT ES SPA ESP LAT LATAM FR FRA VF VO VOST VOSTFR DE GER DEU IT ITA NL AR ARA TR RU PL CV AO MZ ST GW US UK GB CA IN HI JP KR CN MULTI DUB LEG SUB SUBS 4K UHD FHD HD SD'.split(' '),
+);
+const TAG = String.raw`[A-Z0-9]{2,6}(?:-[A-Z]{2})?`;
+const LEAD = new RegExp(String.raw`^[\s\-|:•·]*(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?(?:\s*[-|:•·]\s*|\s+)`);
+const TRAIL = new RegExp(String.raw`(?:\s*[-|:•·]\s*|\s+)(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?\s*$`);
+
+/** Tira siglas de língua/país do início e do fim do título (várias seguidas também). */
+export function stripLangTags(title: string): string {
+  let t = title;
+  for (let i = 0; i < 4; i++) {
+    const m = LEAD.exec(t);
+    if (!m || !LANG_TAGS.has(m[1]) || !t.slice(m[0].length).trim()) break;
+    t = t.slice(m[0].length);
+  }
+  for (let i = 0; i < 4; i++) {
+    const m = TRAIL.exec(t);
+    if (!m || !LANG_TAGS.has(m[1]) || !t.slice(0, m.index).trim()) break;
+    t = t.slice(0, m.index);
+  }
+  return t.trim();
+}
+
 export function queryFromTitle(raw: string, languages = ['pt-pt', 'pt-br', 'en']): SubtitleQuery {
   let text = raw;
   let season: number | undefined;
@@ -50,7 +76,8 @@ export function queryFromTitle(raw: string, languages = ['pt-pt', 'pt-br', 'en']
     .replace(/\|[^|]*\|/g, ' ')
     .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
     .replace(/\b(4k|2160p|1080p|720p|480p|hd|fhd|uhd|hdr|x264|x265|hevc|web-?dl|bluray|dublado|legendado|multi)\b/gi, ' ')
-    .replace(/^[A-Z]{2,3}\s*[-|:]\s+/, ' ')
+    .replace(/^[A-Z]{2,3}\s*[-|:]\s+/, ' ');
+  text = stripLangTags(text)
     .replace(/[._\-:]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
