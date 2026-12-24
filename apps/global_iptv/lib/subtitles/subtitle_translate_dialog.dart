@@ -92,7 +92,11 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
   Future<void> start() async {
     if (keyField.text.trim().isEmpty) return;
     final key = keyField.text.trim();
-    await settings.saveTranslate(engineId, key);
+    // Guardar não pode prender a janela (o armazenamento seguro do Windows
+    // às vezes demora): espera no máximo 2 s.
+    await settings
+        .saveTranslate(engineId, key)
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
     if (!mounted) return;
     final translator = SubtitleTranslator(
       // saveTranslate() já trocou o motor se a chave for de outro.

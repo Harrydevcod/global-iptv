@@ -1300,4 +1300,5 @@ const enStrings = <String, String>{
   'DeepL': 'DeepL',
   'Tradução de legendas (500 mil caracteres grátis por mês)':
       'Subtitle translation (500,000 free characters a month)',
+  'a aguardar {0}: {1} s': 'waiting for {0}: {1} s',
 };

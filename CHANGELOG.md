@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.43.1 — Indicador da tradução visível
+
+- O indicador da tradução (percentagem e cancelar) ficava escondido por
+  baixo do vídeo. Agora aparece por cima, no canto superior esquerdo, e
+  mostra há quantos segundos espera pela resposta do serviço.
+- Um pedido parado a meio já não prende a tradução: o limite de tempo vale
+  para a resposta inteira.
+- A janela "Traduzir legenda" fecha logo mesmo que guardar a chave demore.
+
 ## 0.43.0 — DeepL na tradução de legendas
 
 - Traduzir legenda tem um 3.º motor, o DeepL (como no Subtitle Edit), ao

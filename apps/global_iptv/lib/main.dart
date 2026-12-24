@@ -1823,6 +1823,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   SubtitleTranslator? translating;
   int translateDone = 0, translateTotal = 0;
 
+  /// Última vez que a tradução avançou (o indicador conta os segundos).
+  DateTime translateMoved = DateTime.now();
+  Timer? translateTick;
+
   Future<void> translateSubtitle() async {
     final doc = lastSubtitle;
     if (doc == null) return;
@@ -1838,6 +1842,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final previous = await translationCache.load(key);
     if (!mounted) return;
     final translator = job.translator;
+    translateMoved = DateTime.now();
+    translateTick?.cancel();
+    translateTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
     setState(() {
       translating = translator;
       translateTotal = doc.cues.length;
@@ -1851,6 +1860,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         targetCode: job.targetCode,
         previous: previous,
         onProgress: (done, _) {
+          translateMoved = DateTime.now();
           if (mounted) setState(() => translateDone = done);
         },
         onPartial: (texts) {
@@ -1885,6 +1895,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         );
       }
     } finally {
+      translateTick?.cancel();
       if (mounted) setState(() => translating = null);
     }
   }
@@ -1923,6 +1934,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   total,
                 ]),
               ),
+              if (DateTime.now().difference(translateMoved).inSeconds >= 5)
+                Text(
+                  '  ${tr('a aguardar {0}: {1} s', [translating?.engine.name ?? '', DateTime.now().difference(translateMoved).inSeconds])}',
+                  style: TextStyle(color: Brand.muted),
+                ),
               IconButton(
                 key: const ValueKey('traducao-cancelar'),
                 tooltip: tr('Cancelar'),
@@ -3285,6 +3301,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     keysFocus.dispose();
     // O que já foi traduzido fica guardado e continua da próxima vez.
     translating?.cancel();
+    translateTick?.cancel();
     skipLearnTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(onAnyKey);
     for (final subscription in subscriptions) {
@@ -3674,7 +3691,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     child: Stack(
       alignment: Alignment.center,
       children: [
-        if (translating != null) translateBadge(),
         if (typedNumber.isNotEmpty)
           Positioned(
             right: 32,
@@ -3919,6 +3935,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onClose: () => setState(() => showStats = false),
             ),
           ),
+        // Por cima do vídeo e dos avisos (antes ficava escondido por baixo).
+        if (translating != null) translateBadge(),
         if (showOptions) Positioned.fill(child: optionsPanel()),
       ],
     ),

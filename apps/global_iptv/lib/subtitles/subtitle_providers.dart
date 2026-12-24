@@ -43,9 +43,15 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
+    // O limite vale para o pedido inteiro (cabeçalhos e corpo): uma ligação
+    // parada a meio do corpo deixava a tradução presa para sempre.
+    final deadline = DateTime.now().add(timeout);
     final response = await request.close().timeout(timeout);
     final out = BytesBuilder(copy: false);
-    await for (final chunk in response) {
+    final left = deadline.difference(DateTime.now());
+    await for (final chunk in response.timeout(
+      left > Duration.zero ? left : const Duration(milliseconds: 1),
+    )) {
       out.add(chunk);
       if (out.length > 8 * 1024 * 1024) {
         throw const SubtitleProviderException('Resposta demasiado grande.');
