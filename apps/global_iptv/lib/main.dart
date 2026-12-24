@@ -1825,6 +1825,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Última vez que a tradução avançou (o indicador conta os segundos).
   DateTime translateMoved = DateTime.now();
+
+  /// A legenda parcial da tradução está carregada no leitor (é trocada, não
+  /// acumulada, a cada atualização).
+  bool partialLoaded = false;
+  Future<void>? partialJob;
+
+  /// Como [dropPartial], sem esperar pela atualização em curso (é ela que
+  /// chama).
+  Future<void> dropPartial0() async {
+    if (!partialLoaded) return;
+    partialLoaded = false;
+    final native = player.platform;
+    if (native is NativePlayer) {
+      try {
+        await native.command(['sub-remove']);
+      } catch (_) {}
+    }
+  }
+
+  /// Tira do leitor a legenda parcial da tradução (a que está escolhida).
+  Future<void> dropPartial() async {
+    final pending = partialJob;
+    if (pending != null) await pending.catchError((_) {});
+    await dropPartial0();
+  }
+
   Timer? translateTick;
 
   Future<void> translateSubtitle() async {
@@ -1869,18 +1895,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
           final now = DateTime.now();
           if (mounted && now.difference(shown) > const Duration(seconds: 6)) {
             shown = now;
-            unawaited(
-              loadSubtitle(
+            final previous = partialJob;
+            partialJob = () async {
+              if (previous != null) await previous.catchError((_) {});
+              await dropPartial0();
+              if (!mounted) return;
+              await loadSubtitle(
                 applyTranslation(doc, texts, job.targetCode),
                 remember: false,
                 quiet: true,
-              ),
-            );
+              );
+              partialLoaded = true;
+            }();
+            unawaited(partialJob);
           }
         },
       );
+      await dropPartial();
       if (mounted) await loadSubtitle(result);
     } catch (e) {
+      // Falhou ou foi cancelada: tira a parcial e volta à legenda original
+      // (o que já foi traduzido fica guardado para continuar).
+      await dropPartial();
+      if (mounted) {
+        for (final t in player.state.tracks.subtitle) {
+          if (t.title == doc.label) {
+            unawaited(player.setSubtitleTrack(t));
+            break;
+          }
+        }
+      }
       unawaited(
         errorLog.record(
           'Tradução ${translator.engine.name} (${translator.model}): $e',

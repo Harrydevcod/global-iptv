@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.43.3 — Lista de legendas sem traduções a meio
+
+- A parte já traduzida que aparece no vídeo durante a tradução é trocada
+  no lugar, em vez de juntar uma legenda nova à lista a cada atualização.
+- Se a tradução falhar ou for cancelada, a parcial sai da lista e volta a
+  legenda original (o que já foi traduzido continua guardado para
+  retomar).
+
 ## 0.43.2 — Tradução: modelos novos do Gemini e limite do Groq
 
 - Gemini: os modelos 2.5 já não abrem para chaves novas (erro 404 no
