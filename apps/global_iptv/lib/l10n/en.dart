@@ -1254,4 +1254,17 @@ const enStrings = <String, String>{
   'Escreveu chaves de API que ainda não foram guardadas.':
       'You typed API keys that haven\'t been saved yet.',
   'Descartar': 'Discard',
+  'Não foi possível juntar a legenda ao vídeo.': 'Couldn\'t add the subtitle to the video.',
+  'Cancelar a transferência de "{0}"?': 'Cancel the download of "{0}"?',
+  'A parte já descarregada é apagada deste aparelho.': 'The part already downloaded is deleted from this device.',
+  'Continuar a descarregar': 'Keep downloading',
+  'Cancelar transferência': 'Cancel download',
+  'Transferência de "{0}" cancelada.': 'Download of "{0}" cancelled.',
+  'Falta o WebView2 da Microsoft neste PC. Instale-o (grátis, em microsoft.com/edge/webview2) ou abra o trailer no YouTube.': 'Microsoft WebView2 is missing on this PC. Install it (free, at microsoft.com/edge/webview2) or open the trailer on YouTube.',
+  'O leitor do trailer não arrancou.': 'The trailer player didn\'t start.',
+  'Tentar de novo': 'Try again',
+  'Minimizar': 'Minimise window',
+  'Sair do ecrã inteiro (F11)': 'Exit full screen (F11)',
+  'Ecrã inteiro (F11)': 'Full screen (F11)',
+  'Fechar o leitor (Esc)': 'Close the player (Esc)',
 };

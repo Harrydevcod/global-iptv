@@ -168,11 +168,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               onPressed: () => m.resume(item.key),
               icon: const Icon(Icons.refresh),
             ),
-          IconButton(
-            tooltip: tr('Apagar'),
-            onPressed: () => confirmRemove(item),
-            icon: const Icon(Icons.delete_outline),
-          ),
+          if (item.state == DownloadState.done)
+            IconButton(
+              tooltip: tr('Apagar'),
+              onPressed: () => confirmRemove(item),
+              icon: const Icon(Icons.delete_outline),
+            )
+          else
+            IconButton(
+              key: ValueKey('cancelar-${item.key}'),
+              tooltip: tr('Cancelar transferência'),
+              onPressed: () => confirmCancelDownload(context, item, m),
+              icon: const Icon(Icons.close),
+            ),
         ],
       ),
     );

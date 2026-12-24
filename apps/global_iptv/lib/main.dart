@@ -68,6 +68,7 @@ import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/mini_window.dart';
+import 'package:window_manager/window_manager.dart';
 import 'tv/monitor_window.dart';
 import 'tv/multiview.dart';
 import 'tv/next_episode.dart';
@@ -1706,12 +1707,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       );
     }
+    // Ficheiro .srt próprio com caminho normal: no Windows o
+    // SubtitleTrack.data do media_kit passava um endereço file:// que o mpv
+    // abria como '' ("Can not open external file").
+    final path = await writeSubtitleFile(doc.toSrt());
     await player.setSubtitleTrack(
-      SubtitleTrack.data(
-        doc.toSrt(),
-        title: doc.label,
-        language: doc.language.isEmpty ? null : doc.language,
-      ),
+      path == null
+          ? SubtitleTrack.data(
+              doc.toSrt(),
+              title: doc.label,
+              language: doc.language.isEmpty ? null : doc.language,
+            )
+          : SubtitleTrack.uri(
+              path,
+              title: doc.label,
+              language: doc.language.isEmpty ? null : doc.language,
+            ),
     );
     if (!mounted) return;
     setState(() => lastSubtitle = doc);
@@ -1766,7 +1777,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       title: current.title,
       movieHash: hash,
     );
-    if (doc != null && mounted) await loadSubtitle(doc);
+    if (doc != null && mounted) {
+      try {
+        await loadSubtitle(doc);
+      } catch (e, stack) {
+        unawaited(errorLog.record(e, stack, context: 'legendas'));
+        notify(tr('Não foi possível juntar a legenda ao vídeo.'));
+      }
+    }
     refocusPlayer();
   }
 
@@ -2782,7 +2800,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('cache-secs', local ? '60' : '600');
       await native.setProperty('cache-pause-wait', local ? '1' : '3');
       await native.setProperty('sub-auto', subs.isEmpty ? 'exact' : 'no');
-      await native.setProperty('sub-files', subs.join(separator));
+      // Lista vazia: limpar com change-list. Pôr '' deixava uma entrada
+      // vazia e o mpv tentava abrir '' em cada filme ("Can not open external
+      // file", visto no registo do PC).
+      if (subs.isEmpty) {
+        await native.command(['change-list', 'sub-files', 'clr', '']);
+      } else {
+        await native.setProperty('sub-files', subs.join(separator));
+      }
       if (subs.isNotEmpty) {
         await native.setProperty(
           'slang',
@@ -3159,6 +3184,53 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 onPressed: openOptions,
               ),
             ),
+            // PC: botões da janela dentro do leitor (em ecrã inteiro não há
+            // barra de título), como na app da TV.
+            if (MiniWindow.isDesktopWindow) ...[
+              const SizedBox(width: 8),
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-mini'),
+                  tooltip: tr('Mini-leitor'),
+                  icon: const Icon(Icons.picture_in_picture_alt_outlined),
+                  onPressed: enterMini,
+                ),
+              ),
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-minimizar'),
+                  tooltip: tr('Minimizar'),
+                  icon: const Icon(Icons.minimize),
+                  onPressed: () => unawaited(windowManager.minimize()),
+                ),
+              ),
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-ecra-inteiro'),
+                  tooltip: desktopFullScreen.isOn
+                      ? tr('Sair do ecrã inteiro (F11)')
+                      : tr('Ecrã inteiro (F11)'),
+                  icon: Icon(
+                    desktopFullScreen.isOn
+                        ? Icons.fullscreen_exit
+                        : Icons.fullscreen,
+                  ),
+                  onPressed: () => unawaited(
+                    desktopFullScreen.toggle().then((_) {
+                      if (mounted) setState(() {});
+                    }),
+                  ),
+                ),
+              ),
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-fechar'),
+                  tooltip: tr('Fechar o leitor (Esc)'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => unawaited(Navigator.of(context).maybePop()),
+                ),
+              ),
+            ],
           ],
         ),
       ),

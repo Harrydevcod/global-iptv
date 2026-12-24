@@ -1,3 +1,4 @@
+import '../core/error_log.dart';
 import '../core/api_keys.dart';
 import '../tv/api_keys_screen.dart';
 import 'dart:async';
@@ -166,12 +167,21 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     try {
       final doc = await result.provider.download(result);
       if (mounted) Navigator.pop(context, doc);
-    } catch (e) {
+    } catch (e, stack) {
+      // Fica no registo de erros (sem chaves nem endereços) para o suporte.
+      unawaited(
+        errorLog.record(
+          'Legenda ${result.provider.name}: $e',
+          e is SubtitleProviderException ? null : stack,
+          context: 'legendas',
+        ),
+      );
       if (!mounted) return;
       setState(() {
         busy = false;
         problems = [
-          '${result.provider.name}: ${SubtitleProviderException.describe(e)}',
+          '${result.provider.name}: ${SubtitleProviderException.describe(e)}'
+              '${e is SubtitleProviderException ? '' : ' (${e.runtimeType})'}',
         ];
       });
     }

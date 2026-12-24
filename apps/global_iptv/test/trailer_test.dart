@@ -213,4 +213,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('trailer-erro')), findsOneWidget);
   });
+
+  testWidgets('botões por cima do vídeo escondem-se e voltam ao mexer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        (context) => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => TrailerScreen(
+              url: Uri.parse('https://youtu.be/dQw4w9WgXcQ'),
+              onToggleSize: () {},
+              viewBuilder: (_, _, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    double opacity() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byKey(const ValueKey('trailer-fechar')),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    expect(opacity(), 1);
+    expect(find.byKey(const ValueKey('trailer-tamanho')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trailer-fechar-canto')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(opacity(), 0);
+    await tester.tapAt(const Offset(400, 300));
+    await tester.pumpAndSettle();
+    expect(opacity(), 1);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
 }

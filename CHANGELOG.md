@@ -9,6 +9,24 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.0 — legendas, cancelar descargas, trailers e botões no leitor
+
+- Legendas: ao abrir um filme sem legendas no disco, o leitor recebia uma
+  lista de legendas com uma entrada vazia e dava erro ("Can not open
+  external file"); esse erro podia fazer a app reabrir o vídeo e perder a
+  legenda acabada de juntar. A lista vazia agora é limpa. A legenda
+  descarregada vai para um .srt normal e as falhas ficam no registo de
+  erros (sem chaves).
+- Transferências: botão Cancelar (com confirmação) na ficha do filme, nos
+  episódios e no ecrã Transferências, também em pausa ou na fila.
+- Trailers no Windows: o WebView2 usa uma pasta própria em AppData; se o
+  leitor não arrancar em 10 s aparece "Tentar de novo" (com pasta nova) e
+  "Abrir no YouTube"; sem WebView2 instalado, diz como resolver. Os botões
+  (fechar, ecrã inteiro/recolher, abrir no YouTube) ficam por cima do vídeo
+  e escondem-se sozinhos; em ecrã inteiro o PC passa mesmo a ecrã inteiro.
+- Leitor no PC: mini-leitor, minimizar, ecrã inteiro (F11) e fechar na
+  barra de cima do leitor.
+
 ## 0.37.0 — chaves de API num cofre único
 
 - Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, YouTube,
