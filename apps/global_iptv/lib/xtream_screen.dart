@@ -19,6 +19,7 @@ import 'core/parental.dart';
 import 'core/profile_scope.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
+import 'tv/quick_switch.dart';
 import 'tv/download_button.dart';
 import 'tv/next_episode.dart';
 import 'tv/channel_preview.dart';
@@ -2752,6 +2753,35 @@ class _XtreamScreenState extends State<XtreamScreen> {
         );
         return;
       }
+    }
+    // Lista rápida no leitor (OK duplo): os filmes à volta deste.
+    if (item.kind == XtreamKind.movie) {
+      final movies = [
+        for (final i in visible)
+          if (i.kind == XtreamKind.movie) i,
+      ];
+      final active = client!;
+      List<PlaylistEntry> entriesOf(List<XtreamItem> list) {
+        final at = list.indexWhere((i) => i.id == item.id);
+        final (near, _) = windowAround(list, at < 0 ? 0 : at);
+        return [for (final m in near) ?vodEntryOf(m)];
+      }
+
+      offerSwitchList(
+        movies.length > 1
+            ? SwitchList(title: tr('Filmes'), entries: entriesOf(movies))
+            // Aberto do destaque ou dos detalhes: filmes da mesma categoria.
+            : SwitchList(
+                title: tr('Filmes'),
+                load: () async {
+                  final all = await browseItems(active, XtreamKind.movie);
+                  return entriesOf([
+                    for (final m in all)
+                      if (m.categoryId == item.categoryId) m,
+                  ]);
+                },
+              ),
+      );
     }
     try {
       widget.onPlay(context, item.name, client!.stream(item));

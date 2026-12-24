@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.39.0 — Lista rápida no leitor
+
+- No ecrã inteiro, OK duas vezes seguidas no comando (ou clique direito
+  duas vezes no PC) abre uma lista à esquerda por cima do vídeo: canais
+  num canal, episódios numa série, filmes da mesma lista ou categoria num
+  filme. O vídeo continua a tocar; escolher troca logo para esse conteúdo.
+  Voltar, Esc ou seta direita fecham a lista.
+
 ## 0.38.9 — Voltar do ecrã inteiro para a lista sem saltos
 
 - PC: ao voltar do leitor para a lista, a janela esmaece, fecha o leitor e
