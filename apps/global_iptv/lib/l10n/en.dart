@@ -1278,4 +1278,7 @@ const enStrings = <String, String>{
       'Last time the app closed while opening the trailer. Open it on YouTube or try again inside the app.',
   '{0} respondeu {1}.': '{0} answered {1}.',
   '{0} respondeu {1}: {2}': '{0} answered {1}: {2}',
+  'Leitor': 'Player',
+  'Desligado: a app abre no Início. Ligado: ao abrir a app, liga logo no canal que estava a ver, como uma box; Voltar mostra o Início.':
+      'Off: the app opens on Home. On: when the app opens it tunes straight to the channel you were watching, like a set-top box; Back shows Home.',
 };
