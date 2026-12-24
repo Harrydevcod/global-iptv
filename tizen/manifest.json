@@ -1,13 +1,13 @@
 {
-  "build": 1798085112,
-  "version": "0.34.3",
-  "commit": "f21c830",
-  "file": "app-1798085112.js",
-  "size": 1632714,
-  "sig": "FGvcd6EMPcNb78ejoMG6hbDDqcvQJOF4tAsdIC/rlilpsgohmUlVrOx8W/zHIjK1Er4/9tdrymOx/8mG+pPCCg==",
+  "build": 1798086304,
+  "version": "0.35.0",
+  "commit": "84094a9",
+  "file": "app-1798086304.js",
+  "size": 1637205,
+  "sig": "KgFAcTsyPfFM6S0aU8aX4X3N48Z0SQn02yOQSBbO6nahy1q65mgVtGQN/NBifQZtNtGVm5xFbGj8VLFXi8ejDw==",
   "shell": 1,
   "notes": [
-    "Procurar legendas: uma sigla que também é palavra (IT, UP, TV…) seguida de \":\" no início fica, porque faz parte do título (\"IT: Capítulo Dois\").",
-    "Se a procura com o título limpo não encontrar nada, a app procura outra vez com as siglas."
+    "Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca e Voltar fecha.",
+    "Para voltar à lista de canais com a pré-visualização, use Voltar (antes também era OK duas vezes)."
   ]
 }
