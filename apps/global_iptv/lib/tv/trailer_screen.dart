@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../core/trailer_finder.dart';
 import '../core/trailer_source.dart';
@@ -46,6 +47,54 @@ Future<WebViewEnvironment?> trailerWebViewEnvironment({bool fresh = false}) {
       return null;
     }
   }();
+}
+
+/// Caminho do Microsoft Edge no Windows (null se não existir).
+String? edgePath({Map<String, String>? env}) {
+  final e = env ?? Platform.environment;
+  for (final base in [
+    e['ProgramFiles(x86)'],
+    e['ProgramFiles'],
+    e['LOCALAPPDATA'],
+  ]) {
+    if (base == null) continue;
+    final path = '$base\\Microsoft\\Edge\\Application\\msedge.exe';
+    if (File(path).existsSync()) return path;
+  }
+  return null;
+}
+
+/// Endereço a abrir na janela do trailer (vídeo do YouTube com arranque
+/// automático; outros endereços ficam como estão).
+Uri trailerWindowUrl(Uri url) {
+  final id = youtubeIdOf(url.toString());
+  if (id == null) return url;
+  return Uri.https('www.youtube.com', '/watch', {'v': id, 'autoplay': '1'});
+}
+
+/// Abre o trailer numa janela do Edge em modo aplicação (sem barra de
+/// endereços), centrada sobre a app e com 16:9. Devolve false se não deu.
+Future<bool> openTrailerWindow(Uri url) async {
+  final edge = edgePath();
+  if (edge == null) return false;
+  var args = <String>[];
+  try {
+    final r = await windowManager.getBounds();
+    final w = math.min(1280.0, r.width * 0.75).round();
+    final h = (w * 9 / 16).round() + 40;
+    final x = (r.left + (r.width - w) / 2).round();
+    final y = (r.top + (r.height - h) / 2).round();
+    args = ['--window-size=$w,$h', '--window-position=$x,$y'];
+  } catch (_) {}
+  try {
+    await Process.start(edge, [
+      '--app=${trailerWindowUrl(url)}',
+      ...args,
+    ], mode: ProcessStartMode.detached);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Windows: marca "trailer aberto". Se a app fechar de repente com o
@@ -111,6 +160,15 @@ Future<void> showTrailer(
   TrailerMode? mode,
   TrailerViewBuilder? viewBuilder,
 }) async {
+  // Windows: o componente WebView2 do flutter_inappwebview faz a app fechar
+  // em alguns PCs (falha de acesso dentro do plugin). O trailer abre numa
+  // janela própria do Edge, sem barras, por cima da app; se falhar, nunca
+  // leva a app consigo.
+  if (viewBuilder == null && Platform.isWindows) {
+    if (await openTrailerWindow(url)) return;
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+    return;
+  }
   if (mode == null) await trailerFinder.load();
   if (!context.mounted) return;
   final chosen = mode ?? trailerFinder.mode;

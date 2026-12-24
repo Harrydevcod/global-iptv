@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.3 — Trailer no PC numa janela própria
+
+- Windows: o trailer abre numa janela do Edge sem barras, centrada sobre a
+  app (o componente WebView2 do flutter_inappwebview fechava a app com
+  falha de acesso). Sem Edge, abre no navegador.
+
 ## 0.38.2 — Trailer no PC sem fechar a app
 
 - Windows: o trailer abre sempre sem aceleração gráfica (o leitor interno
