@@ -5,7 +5,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../l10n/strings.dart';
 import 'brand.dart';
+import 'floating_player.dart';
 
 /// Cor do contorno do elemento focado (visível a 3 metros da TV).
 const tvFocusColor = Color(0xffffffff);
@@ -65,7 +69,16 @@ class EscapeBackAction extends Action<EscapeBackIntent> {
     final dismissed = Actions.maybeInvoke(focused, const DismissIntent());
     if (dismissed != null) return dismissed;
     final navigator = Navigator.maybeOf(focused);
-    if (navigator != null) unawaited(navigator.maybePop());
+    if (navigator == null) return null;
+    if (floatingPlayer.session.value != null && !navigator.canPop()) {
+      // Como na TV: no Início, Esc fecha primeiro o mini-leitor.
+      floatingPlayer.close();
+    } else if (navigator.canPop()) {
+      unawaited(navigator.maybePop());
+    } else {
+      // No Início, como o Return da TV: pergunta antes de fechar.
+      unawaited(askExit(navigator.context));
+    }
     return null;
   }
 }
@@ -162,4 +175,28 @@ ThemeData tvTheme(ThemeData base) {
       ),
     ),
   );
+}
+
+/// "Sair da app?" (foco em Ficar). Esc outra vez fecha a pergunta.
+Future<void> askExit(BuildContext context) async {
+  final leave = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr('Sair da app?')),
+      actions: [
+        TextButton(
+          key: const ValueKey('sair-app'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tr('Sair')),
+        ),
+        FilledButton(
+          key: const ValueKey('ficar-app'),
+          autofocus: true,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('Ficar')),
+        ),
+      ],
+    ),
+  );
+  if (leave == true) await windowManager.close();
 }

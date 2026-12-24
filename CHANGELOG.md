@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.44.3 — Esc no Início pergunta "Sair da app?"
+
+- Esc no PC segue o Return da TV: fecha o que estiver aberto, volta
+  atrás e, no Início, fecha primeiro o mini-leitor e depois pergunta
+  "Sair da app?" (Sair / Ficar, foco em Ficar; Esc outra vez fica).
+
 ## 0.44.2 — Tradução de um filme em 30 s a 1 min
 
 - DeepL: 50 falas por pedido, 4 pedidos ao mesmo tempo (um filme de

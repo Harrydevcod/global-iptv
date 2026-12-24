@@ -46,6 +46,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('leitor'), findsNothing);
     expect(find.text('lista'), findsOneWidget);
+    // No Início pergunta; Esc outra vez fecha a pergunta e fica.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Sair da app?'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Sair da app?'), findsNothing);
+    expect(find.text('lista'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
 }
