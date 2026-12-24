@@ -1,4 +1,5 @@
 // Favoritos, recentes e último canal, por conta (como lib/core/channel_library.dart).
+import { openText, sealText } from './secretStore';
 import type { Channel, VodItem } from './xtream';
 
 export type ChannelRef = Pick<Channel, 'id' | 'name' | 'logo' | 'num' | 'categoryId' | 'epgId' | 'url'>;
@@ -14,6 +15,8 @@ interface Data {
 }
 
 const MAX_RECENTS = 30;
+/** Valor antigo, ainda em claro: cifra-se na 1.ª leitura. */
+const plain = (raw: string | null): boolean => !!raw && raw.startsWith('{');
 const prefix = 'giptv.library.';
 
 export function libraryKey(account: string): string {
@@ -31,7 +34,9 @@ export class ChannelLibrary {
   constructor(private readonly account: string, private readonly storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
     let d: Partial<Data> = {};
     try {
-      d = JSON.parse(storage.getItem(libraryKey(account)) ?? '{}');
+      // Cifrado: os endereços dos canais de listas M3U levam credenciais.
+      const raw = storage.getItem(libraryKey(account));
+      d = raw ? JSON.parse(openText(raw) ?? '{}') : {};
     } catch {
       d = {};
     }
@@ -42,6 +47,7 @@ export class ChannelLibrary {
       hiddenGroups: Array.isArray(d.hiddenGroups) ? d.hiddenGroups : [],
       pinnedGroups: Array.isArray(d.pinnedGroups) ? d.pinnedGroups : [],
     };
+    if (plain(storage.getItem(libraryKey(account)))) this.save();
   }
 
   get favorites(): ChannelRef[] {
@@ -145,7 +151,7 @@ export class ChannelLibrary {
 
   private save(): void {
     try {
-      this.storage.setItem(libraryKey(this.account), JSON.stringify(this.data));
+      this.storage.setItem(libraryKey(this.account), sealText(JSON.stringify(this.data)));
     } catch {
       // armazenamento cheio: fica só em memória
     }

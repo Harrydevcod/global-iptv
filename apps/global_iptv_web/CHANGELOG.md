@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.33.0
+
+- Privacidade: favoritos, recentes, "Continuar a ver" e o endereço do guia XMLTV passam a ficar cifrados na TV. Nas cópias dos catálogos, o utilizador e a palavra-passe saem dos endereços dos canais das listas M3U. Os nomes guardados já não mostram o servidor nem o utilizador. Tudo o que já estava guardado passa sozinho para o formato novo.
+- Legendas do SubDL: a descarga aceita os endereços novos do SubDL e tenta outra vez com a sua chave. Quando o site bloqueia, a mensagem diz isso e sugere o OpenSubtitles.
+
 ## 0.32.0
 
 - Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, OpenSubtitles, SubDL) num só sítio, guardadas cifradas nesta TV. As que estavam em claro passam para lá sozinhas.

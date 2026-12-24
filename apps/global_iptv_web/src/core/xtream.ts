@@ -4,6 +4,7 @@ import { archiveDaysOf, serverOffsetFrom, timeshiftMinutes, timeshiftStart } fro
 
 import { parseShortEpg, type EpgProgram } from './epg';
 import { parseM3u, type M3uPlaylist } from './m3u';
+import { accountSecrets, storeId } from './accountStore';
 import type { XmltvGuide } from './xmltv';
 
 /** O que o guia precisa de um canal (id do servidor, tvg-id e nome). */
@@ -613,6 +614,17 @@ export class XtreamClient {
   /** Chave da conta para guardar favoritos e recentes (sem a palavra-passe). */
   get accountKey(): string {
     return `${this.base}|${this.account.username}`;
+  }
+
+  /** Nome opaco da conta para chaves guardadas na TV (sem servidor nem utilizador). */
+  get storeId(): string {
+    return storeId(this.accountKey);
+  }
+
+  private secretList?: string[];
+  /** Credenciais a tirar dos endereços antes de os guardar (ver core/accountStore.ts). */
+  get secrets(): string[] {
+    return (this.secretList ??= accountSecrets(this.account));
   }
 
   /** Endereço do vídeo em direto (TS ou HLS). */

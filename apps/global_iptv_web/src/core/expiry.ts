@@ -1,9 +1,12 @@
 // Aviso de conta a terminar (como a app Android: 7 dias antes).
+import { storeId } from './accountStore';
 import type { XtreamClient } from './xtream';
 
 export const WARN_DAYS = 7;
 const REFRESH_MS = 12 * 3600 * 1000;
-const key = (account: string) => 'giptv.expiry.' + account;
+// Nome opaco: o antigo ('giptv.expiry.' + conta) mostrava servidor e utilizador.
+const key = (account: string) => 'giptv.expiry.' + storeId(account);
+const oldKey = (account: string) => 'giptv.expiry.' + account;
 
 /** Dias que faltam (arredondado para cima); negativo = já terminou. null = sem data. */
 export function daysLeft(expiresAt: number | null, now = Date.now()): number | null {
@@ -43,6 +46,7 @@ export async function accountExpiry(
     const info = await client.login();
     const exp = info.expiresAt ? info.expiresAt.getTime() : null;
     storage.setItem(key(client.accountKey), JSON.stringify({ exp, at: now }));
+    (storage as Partial<Storage>).removeItem?.(oldKey(client.accountKey));
     return exp;
   } catch {
     return saved?.exp ?? null;

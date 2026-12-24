@@ -1,6 +1,7 @@
 // O que a app aprende por série (como as plataformas de streaming):
 // onde está o genérico de abertura (aprende quando o utilizador salta para a
 // frente no início de um episódio) e a língua do áudio e das legendas.
+import { storeId } from './accountStore';
 export interface SeriesMemory {
   /** Genérico em ms desde o início do episódio. */
   intro?: { from: number; to: number; n: number };
@@ -36,13 +37,26 @@ export function offerSkip(intro: SeriesMemory['intro'], position: number): boole
 export class SeriesMemoryStore {
   constructor(private readonly scope: string, private readonly store: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {}
 
-  private key(id: string) {
+  // O nome antigo levava a conta à vista (servidor, utilizador ou o endereço M3U).
+  private oldKey(id: string) {
     return `giptv.series.${this.scope}.${id}`;
+  }
+
+  private key(id: string) {
+    return `giptv.series.${storeId(this.scope)}.${id}`;
   }
 
   get(id: string): SeriesMemory {
     try {
-      return JSON.parse(this.store.getItem(this.key(id)) ?? '{}') as SeriesMemory;
+      let raw = this.store.getItem(this.key(id));
+      if (raw === null) {
+        raw = this.store.getItem(this.oldKey(id));
+        if (raw !== null) {
+          this.store.setItem(this.key(id), raw);
+          (this.store as Partial<Storage>).removeItem?.(this.oldKey(id));
+        }
+      }
+      return JSON.parse(raw ?? '{}') as SeriesMemory;
     } catch {
       return {};
     }

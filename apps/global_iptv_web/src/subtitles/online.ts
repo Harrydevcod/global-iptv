@@ -188,13 +188,36 @@ export class SubDl implements Provider {
       return [];
     }
     return (data.subtitles ?? [])
-      .filter((s) => (s.url ?? '').startsWith('/'))
+      .filter((s) => !!SubDl.downloadUrl(s.url ?? ''))
       .map((s) => ({ provider: this, name: s.release_name || s.name || '?', language: s.lang || s.language || '', handle: s.url!, downloads: 0 }));
   }
 
+  /** Endereço de descarga: caminho relativo ("/subtitle/1-2.zip") ou endereço completo do SubDL. null se não servir. */
+  static downloadUrl(handle: string): string | null {
+    const h = handle.trim();
+    if (!h) return null;
+    if (/^https?:\/\//i.test(h)) {
+      try {
+        return /(^|\.)subdl\.com$/i.test(new URL(h).hostname) ? h : null;
+      } catch {
+        return null;
+      }
+    }
+    return `https://dl.subdl.com${h.startsWith('/') ? '' : '/'}${h}`;
+  }
+
   async download(res: SubtitleResult): Promise<SubtitleDoc> {
-    const f = await this.http(`https://dl.subdl.com${res.handle}`);
-    if (f.status !== 200) throw new SubtitleError(tr('A descarga falhou ({0}).', f.status));
+    const url = SubDl.downloadUrl(res.handle);
+    if (!url) throw new SubtitleError(tr('O SubDL não tem este ficheiro ({0}, {1}).', 404, res.language));
+    // Sem chave primeiro (descarga anónima); se recusar, de novo com a chave.
+    // A chave vai no endereço: um cabeçalho próprio obrigaria a TV a um pedido CORS extra.
+    let f = await this.http(url);
+    if (f.status !== 200 && this.key.trim()) f = await this.http(`${url}${url.includes('?') ? '&' : '?'}api_key=${enc(this.key.trim())}`);
+    if (f.status !== 200) {
+      const head = new TextDecoder().decode((await f.bytes().catch(() => new Uint8Array(0))).slice(0, 300)).toLowerCase();
+      if (f.status === 403 || head.includes('cf-') || head.includes('cloudflare')) throw new SubtitleError(tr('O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.'));
+      throw new SubtitleError(tr('O SubDL não tem este ficheiro ({0}, {1}).', f.status, res.language));
+    }
     const doc = subtitleFromArchive(await f.bytes(), res.name);
     return { cues: doc.cues, label: `${res.name} (${res.language})` };
   }

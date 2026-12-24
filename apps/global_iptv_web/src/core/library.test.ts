@@ -3,6 +3,13 @@ import { ChannelLibrary } from './library';
 import { nowAndNext, parseShortEpg } from './epg';
 import { tierOf } from './quality';
 
+// O cofre (secretStore) guarda o sal no localStorage global.
+const globalMem = new Map<string, string>();
+(globalThis as unknown as { localStorage: Pick<Storage, 'getItem' | 'setItem'> }).localStorage = {
+  getItem: (k: string) => globalMem.get(k) ?? null,
+  setItem: (k: string, v: string) => void globalMem.set(k, v),
+};
+
 function memory() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
@@ -21,6 +28,19 @@ describe('biblioteca', () => {
     expect(again.isFavorite('1')).toBe(true);
     expect(again.recents.map((r) => r.id)).toEqual(['2', '3']);
     expect(new ChannelLibrary('b', s).favorites).toEqual([]);
+  });
+  it('guarda cifrado (endereços M3U com credenciais) e cifra valores antigos em claro', () => {
+    const m = new Map<string, string>();
+    const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    const secret = { ...ch('9'), url: 'http://h/live/utilizador/segredo/9.ts' };
+    new ChannelLibrary('a', s).watched(secret);
+    expect([...m.values()].join()).not.toContain('segredo');
+    expect(new ChannelLibrary('a', s).recents[0].url).toBe(secret.url);
+    // Valor de uma versão antiga, em claro: lê-se e fica cifrado.
+    const [k] = [...m.keys()];
+    m.set(k, JSON.stringify({ favorites: [secret] }));
+    expect(new ChannelLibrary('a', s).isFavorite('9')).toBe(true);
+    expect(m.get(k)).toMatch(/^enc1:/);
   });
   it('modo anónimo não guarda recentes', () => {
     const lib = new ChannelLibrary('a', memory());

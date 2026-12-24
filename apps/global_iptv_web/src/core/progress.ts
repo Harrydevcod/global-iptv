@@ -1,4 +1,5 @@
 // "Continuar a ver" de filmes e episódios, por conta (como lib/core/watch_progress.dart).
+import { openText, sealText } from './secretStore';
 import type { VodItem } from './xtream';
 
 export interface ProgressEntry {
@@ -29,8 +30,10 @@ export class WatchProgress {
 
   constructor(private readonly account: string, private readonly storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
     try {
-      const v = JSON.parse(storage.getItem(progressKey(account)) ?? '[]');
+      const raw = storage.getItem(progressKey(account));
+      const v = raw ? JSON.parse(openText(raw) ?? '[]') : [];
       this.list = Array.isArray(v) ? v : [];
+      if (raw && raw.startsWith('[')) this.storage.setItem(progressKey(account), sealText(JSON.stringify(this.list)));
     } catch {
       this.list = [];
     }
@@ -92,7 +95,7 @@ export class WatchProgress {
 
   private save(): void {
     try {
-      this.storage.setItem(progressKey(this.account), JSON.stringify(this.list));
+      this.storage.setItem(progressKey(this.account), sealText(JSON.stringify(this.list)));
     } catch {
       // cheio
     }

@@ -50,3 +50,19 @@ describe('legendas online', () => {
     expect(errors[0]).toContain('recusou a chave');
   });
 });
+
+describe('SubDL: descarga', () => {
+  it('aceita endereço completo, tenta de novo com a chave e explica o bloqueio', async () => {
+    const reply = (status: number, body: Uint8Array | string = '') => ({ status, bytes: async () => (typeof body === 'string' ? new TextEncoder().encode(body) : body) });
+    expect(SubDl.downloadUrl('/subtitle/1.zip')).toBe('https://dl.subdl.com/subtitle/1.zip');
+    expect(SubDl.downloadUrl('https://dl.subdl.com/subtitle/2.zip')).toBe('https://dl.subdl.com/subtitle/2.zip');
+    expect(SubDl.downloadUrl('https://mal.exemplo/x.zip')).toBeNull();
+    const seen: string[] = [];
+    const s = new SubDl('chave', async (url) => {
+      seen.push(url);
+      return reply(403, '<html>cloudflare cf-ray</html>');
+    });
+    await expect(s.download({ provider: s, name: 'x', language: 'PT', handle: '/subtitle/3.zip', downloads: 0 })).rejects.toThrow(/bloqueou/);
+    expect(seen).toEqual(['https://dl.subdl.com/subtitle/3.zip', 'https://dl.subdl.com/subtitle/3.zip?api_key=chave']);
+  });
+});

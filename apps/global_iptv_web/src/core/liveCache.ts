@@ -1,5 +1,6 @@
 // Canais e categorias em direto, em memória enquanto a app está aberta.
-import { FRESH_MS, readList, writeList } from './catalogStore';
+import { mapUrls, redact, restore } from './accountStore';
+import { FRESH_MS, readMigrating, writeList } from './catalogStore';
 import type { Category, Channel, XtreamClient } from './xtream';
 
 export interface LiveData {
@@ -20,7 +21,9 @@ function fetchLive(client: XtreamClient): Promise<LiveData> {
   const p = Promise.all([client.liveCategories(), client.liveStreams()])
     .then(([categories, channels]) => {
       const d = { categories, channels, at: new Date() };
-      void writeList(`${key}|live`, d);
+      // Na TV fica sem credenciais nos endereços (listas M3U) e com nome opaco.
+      const sec = client.secrets;
+      void writeList(`${client.storeId}|live`, { ...d, channels: mapUrls(channels, (u) => redact(u, sec)) });
       data.set(key, d);
       return d;
     })
@@ -35,7 +38,9 @@ export async function loadLive(client: XtreamClient, force = false): Promise<Liv
   const hit = data.get(key);
   if (hit && !force) return hit;
   if (!force) {
-    const saved = await readList<LiveData>(`${key}|live`);
+    const sec = client.secrets;
+    const stored = await readMigrating<LiveData>(`${client.storeId}|live`, `${key}|live`, (v) => ({ ...v, channels: mapUrls(v.channels ?? [], (u) => redact(u, sec)) }));
+    const saved = stored && Array.isArray(stored.channels) ? { ...stored, channels: mapUrls(stored.channels, (u) => restore(u, sec)) } : stored;
     if (saved && Array.isArray(saved.channels) && saved.channels.length) {
       data.set(key, saved);
       if (Date.now() - new Date(saved.at).getTime() > FRESH_MS) fetchLive(client).catch(() => undefined);

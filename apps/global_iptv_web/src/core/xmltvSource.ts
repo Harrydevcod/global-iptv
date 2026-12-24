@@ -1,18 +1,32 @@
 // Onde vem o guia XMLTV de cada conta, e o carregamento com cópia no aparelho.
 import { Gunzip } from 'fflate';
-import { readList, writeList } from './catalogStore';
+import { storeId } from './accountStore';
+import { deleteList, readList, writeList } from './catalogStore';
+import { openText, sealText } from './secretStore';
 import { clearEpgCache } from './epg';
 import { XmltvGuide, XmltvParser, type XmltvData } from './xmltv';
 import type { XtreamClient } from './xtream';
 
 const REFRESH_MS = 12 * 3600 * 1000;
-const urlKey = (account: string) => 'giptv.xmltv.' + account;
-const storeKey = (account: string) => account + '|xmltv';
+// Nomes opacos e endereço cifrado: o endereço do guia pode levar utilizador e
+// palavra-passe, e os nomes antigos mostravam a conta.
+const urlKey = (account: string) => 'giptv.xmltv.' + storeId(account);
+const oldUrlKey = (account: string) => 'giptv.xmltv.' + account;
+const storeKey = (account: string) => storeId(account) + '|xmltv';
+const oldStoreKey = (account: string) => account + '|xmltv';
+/** Na cópia do guia fica só uma impressão do endereço, para saber se mudou. */
+const urlMark = (url: string) => storeId('xmltv|' + url);
 
 /** Endereço escolhido em Definições ('' = nenhum). */
 export function savedXmltvUrl(accountKey: string): string {
   try {
-    return localStorage.getItem(urlKey(accountKey)) ?? '';
+    const raw = localStorage.getItem(urlKey(accountKey));
+    if (raw !== null) return openText(raw) ?? '';
+    const old = localStorage.getItem(oldUrlKey(accountKey));
+    if (old === null) return '';
+    localStorage.removeItem(oldUrlKey(accountKey));
+    setXmltvUrl(accountKey, old);
+    return old;
   } catch {
     return '';
   }
@@ -20,7 +34,7 @@ export function savedXmltvUrl(accountKey: string): string {
 
 export function setXmltvUrl(accountKey: string, url: string): void {
   try {
-    if (url.trim()) localStorage.setItem(urlKey(accountKey), url.trim());
+    if (url.trim()) localStorage.setItem(urlKey(accountKey), sealText(url.trim()));
     else localStorage.removeItem(urlKey(accountKey));
   } catch {
     // segue
@@ -38,6 +52,7 @@ export async function xmltvUrlFor(client: XtreamClient): Promise<string> {
 }
 
 interface Stored extends XmltvData {
+  /** urlMark do endereço (versões antigas guardavam o endereço). */
   url: string;
 }
 
@@ -99,10 +114,11 @@ export async function loadGuide(client: XtreamClient, force = false): Promise<Xm
     return current.guide;
   }
   if (!force) {
+    void deleteList(oldStoreKey(client.accountKey)).catch(() => undefined);
     const saved = await readList<Stored>(storeKey(client.accountKey)).catch(() => null);
-    if (saved && saved.url === url && Date.now() - saved.at < REFRESH_MS) return use(client, url, saved);
+    if (saved && saved.url === urlMark(url) && Date.now() - saved.at < REFRESH_MS) return use(client, url, saved);
   }
   const data = await downloadXmltv(client, url);
-  void writeList(storeKey(client.accountKey), { ...data, url }).catch(() => undefined);
+  void writeList(storeKey(client.accountKey), { ...data, url: urlMark(url) }).catch(() => undefined);
   return use(client, url, data);
 }

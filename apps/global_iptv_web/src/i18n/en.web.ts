@@ -453,4 +453,6 @@ export const enWeb: Record<string, string> = {
   "{0}: guardada e válida.": "{0}: saved and valid.",
   "{0}: guardada, mas o serviço recusou-a.": "{0}: saved, but the service rejected it.",
   "{0}: guardada, por testar.": "{0}: saved, not tested yet.",
+  "O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.": "SubDL blocked the download (site protection). Try OpenSubtitles or again later.",
+  "O SubDL não tem este ficheiro ({0}, {1}).": "SubDL doesn't have this file ({0}, {1}).",
 };

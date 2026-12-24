@@ -1,5 +1,6 @@
 // Catálogos de filmes/séries e detalhes em memória enquanto a app está aberta.
-import { FRESH_MS, readList, writeList } from './catalogStore';
+import { mapUrls, redact, restore } from './accountStore';
+import { FRESH_MS, readMigrating, writeList } from './catalogStore';
 import type { Category, VodInfo, VodItem, VodKind, XtreamClient } from './xtream';
 
 export interface VodData {
@@ -23,7 +24,8 @@ function fetchVod(client: XtreamClient, kind: VodKind): Promise<VodData> {
   const p = Promise.all([client.vodCategories(kind), client.vodItems(kind)])
     .then(([categories, items]) => {
       const d = { categories, items, at: new Date() };
-      void writeList(key, d);
+      const sec = client.secrets;
+      void writeList(client.storeId + kind, { ...d, items: mapUrls(items, (u) => redact(u, sec)) });
       data.set(key, d);
       return d;
     })
@@ -41,7 +43,9 @@ export async function loadVod(client: XtreamClient, kind: VodKind, force = false
   const hit = data.get(key);
   if (hit && !force) return hit;
   if (!force) {
-    const saved = await readList<VodData>(key);
+    const sec = client.secrets;
+    const stored = await readMigrating<VodData>(client.storeId + kind, key, (v) => ({ ...v, items: mapUrls(v.items ?? [], (u) => redact(u, sec)) }));
+    const saved = stored && Array.isArray(stored.items) ? { ...stored, items: mapUrls(stored.items, (u) => restore(u, sec)) } : stored;
     if (saved && Array.isArray(saved.items) && saved.items.length) {
       data.set(key, saved);
       if (Date.now() - new Date(saved.at).getTime() > FRESH_MS) fetchVod(client, kind).catch(() => undefined);
