@@ -1285,4 +1285,12 @@ const enStrings = <String, String>{
   'Países e categorias': 'Countries and categories',
   'Lista atual': 'Current list',
   'Seta esquerda: países e categorias': 'Left arrow: countries and categories',
+  'A legenda já está a ser traduzida.':
+      'The subtitle is already being translated.',
+  'O que já foi traduzido fica guardado: traduza de novo para continuar.':
+      'What was already translated is saved: translate again to continue.',
+  'A traduzir legenda {0} % ({1} de {2})':
+      'Translating subtitle {0} % ({1} of {2})',
+  'A legenda traduzida aparece no vídeo à medida que avança e fica guardada neste aparelho.':
+      'The translated subtitle appears on the video as it progresses and is saved on this device.',
 };

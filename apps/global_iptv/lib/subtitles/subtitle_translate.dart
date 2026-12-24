@@ -28,11 +28,12 @@ class AiEngine {
     endpoint: Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     ),
-    model: 'gemini-2.5-flash',
+    // "lite": muito mais rápido e chega para legendas.
+    model: 'gemini-2.5-flash-lite',
     fallbackModels: const [
-      'gemini-flash-latest',
-      'gemini-2.5-flash-lite',
       'gemini-flash-lite-latest',
+      'gemini-2.5-flash',
+      'gemini-flash-latest',
     ],
     keyHelp: tr('Chave grátis em aistudio.google.com → Get API key.'),
   );
@@ -49,7 +50,8 @@ class AiEngine {
   static AiEngine byId(String id) => id == 'groq' ? groq : gemini;
 }
 
-/// A IA pode levar mais de 25 s a traduzir um bloco: espera até 90 s.
+/// A IA pode levar mais de 25 s a traduzir um bloco: espera até 45 s
+/// (um bloco mais lento é partido em dois).
 Future<SubtitleHttpReply> _slowHttp(
   String method,
   Uri url, {
@@ -60,7 +62,7 @@ Future<SubtitleHttpReply> _slowHttp(
   url,
   headers: headers,
   body: body,
-  timeout: const Duration(seconds: 90),
+  timeout: const Duration(seconds: 45),
 );
 
 /// Mensagem de erro curta da resposta (campo error.message das APIs
@@ -97,6 +99,23 @@ List<String>? parseTranslatedBatch(String content, int expected) {
   }
 }
 
+/// Legenda com as falas traduzidas que já existem (as outras ficam no
+/// original), para mostrar no vídeo enquanto a tradução avança.
+SubtitleDocument applyTranslation(
+  SubtitleDocument doc,
+  List<String?> texts,
+  String targetCode,
+) => SubtitleDocument(
+  cues: [
+    for (var i = 0; i < doc.cues.length; i++)
+      doc.cues[i].withText(
+        i < texts.length ? texts[i] ?? doc.cues[i].text : doc.cues[i].text,
+      ),
+  ],
+  label: tr('{0} (traduzida {1})', [doc.label, targetCode]),
+  language: targetCode.toLowerCase(),
+);
+
 /// Traduz as falas em lotes, mantendo os tempos. Lotes que a IA devolva
 /// mal são divididos ao meio e tentados de novo; se mesmo assim falharem,
 /// ficam no idioma original (a legenda nunca perde falas).
@@ -105,7 +124,8 @@ class SubtitleTranslator {
     required this.engine,
     required this.apiKey,
     SubtitleHttp? http,
-    this.batchSize = 25,
+    this.batchSize = 20,
+    this.parallel = 3,
     this.retryWait = const Duration(seconds: 20),
   }) : _http = http ?? _slowHttp;
   final AiEngine engine;
@@ -113,6 +133,9 @@ class SubtitleTranslator {
   final SubtitleHttp _http;
   late bool _thinkLess = engine.id == 'gemini';
   final int batchSize;
+
+  /// Lotes pedidos ao mesmo tempo.
+  final int parallel;
   final Duration retryWait;
   bool _cancelled = false;
   late final List<String> _models = [engine.model, ...engine.fallbackModels];
@@ -123,27 +146,61 @@ class SubtitleTranslator {
 
   void cancel() => _cancelled = true;
 
+  /// Traduz [doc]. [previous] traz falas já traduzidas (de uma tentativa
+  /// anterior guardada): só as que faltam vão à IA. [onPartial] recebe as
+  /// falas traduzidas até agora (null = ainda por traduzir) após cada lote.
   Future<SubtitleDocument> translate(
     SubtitleDocument doc, {
     String target = 'português de Portugal',
     String targetCode = 'pt-PT',
     void Function(int done, int total)? onProgress,
+    void Function(List<String?> texts)? onPartial,
+    List<String?>? previous,
   }) async {
-    final out = <String>[];
     final total = doc.cues.length;
-    for (var i = 0; i < total && !_cancelled; i += batchSize) {
-      final batch = [for (final c in doc.cues.skip(i).take(batchSize)) c.text];
-      out.addAll(await _translateBatch(batch, target));
-      onProgress?.call(out.length, total);
+    final out = List<String?>.generate(
+      total,
+      (i) => previous != null && i < previous.length ? previous[i] : null,
+    );
+    int count() => out.where((t) => t != null).length;
+    final starts = [
+      for (var i = 0; i < total; i += batchSize)
+        if (out.skip(i).take(batchSize).any((t) => t == null)) i,
+    ];
+    if (starts.length < (total + batchSize - 1) ~/ batchSize) {
+      onProgress?.call(count(), total);
     }
+    var next = 0;
+    Object? failure;
+    StackTrace? failureStack;
+    // Vários lotes ao mesmo tempo: a tradução avança mais depressa e o
+    // progresso mexe logo.
+    Future<void> worker() async {
+      while (!_cancelled && failure == null && next < starts.length) {
+        final i = starts[next++];
+        final end = i + batchSize < total ? i + batchSize : total;
+        final batch = [for (var k = i; k < end; k++) doc.cues[k].text];
+        try {
+          final done = await _translateBatch(batch, target);
+          for (var k = 0; k < done.length; k++) {
+            out[i + k] = done[k];
+          }
+          onProgress?.call(count(), total);
+          onPartial?.call(List.unmodifiable(out));
+        } catch (e, stack) {
+          failure ??= e;
+          failureStack ??= stack;
+        }
+      }
+    }
+
+    await Future.wait([for (var w = 0; w < parallel; w++) worker()]);
+    final error = failure;
+    if (error != null) Error.throwWithStackTrace(error, failureStack!);
     if (_cancelled) {
       throw SubtitleProviderException(tr('Tradução cancelada.'));
     }
-    return SubtitleDocument(
-      cues: [for (var i = 0; i < total; i++) doc.cues[i].withText(out[i])],
-      label: tr('{0} (traduzida {1})', [doc.label, targetCode]),
-      language: targetCode.toLowerCase(),
-    );
+    return applyTranslation(doc, out, targetCode);
   }
 
   Future<List<String>> _translateBatch(
@@ -178,11 +235,16 @@ class SubtitleTranslator {
       ],
       // Menos "raciocínio" = resposta mais rápida (o Gemini pensa muito
       // por omissão e chegava a passar o limite de tempo).
-      if (_thinkLess) 'reasoning_effort': 'low',
+      if (_thinkLess && !model.contains('lite')) 'reasoning_effort': 'low',
     };
     for (var attempt = 0; attempt < 3; attempt++) {
       if (_cancelled) return lines;
       body['model'] = model;
+      if (!_thinkLess || model.contains('lite')) {
+        body.remove('reasoning_effort');
+      } else {
+        body['reasoning_effort'] = 'low';
+      }
       final SubtitleHttpReply reply;
       try {
         reply = await _http(
@@ -219,7 +281,9 @@ class SubtitleTranslator {
         );
       }
       // Um modelo que não aceite reasoning_effort: repete sem ele.
-      if (reply.status == 400 && _thinkLess) {
+      if (reply.status == 400 &&
+          _thinkLess &&
+          body.containsKey('reasoning_effort')) {
         _thinkLess = false;
         body.remove('reasoning_effort');
         attempt--;

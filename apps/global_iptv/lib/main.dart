@@ -41,6 +41,9 @@ import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
+import 'subtitles/subtitle_translate.dart';
+import 'subtitles/translation_cache.dart';
+import 'subtitles/subtitle_providers.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
@@ -1761,6 +1764,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadSubtitle(
     SubtitleDocument doc, {
     bool remember = true,
+    bool quiet = false,
   }) async {
     if (remember && !widget.live) {
       unawaited(
@@ -1789,7 +1793,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               language: doc.language.isEmpty ? null : doc.language,
             ),
     );
-    if (!mounted) return;
+    if (!mounted || quiet) return;
     setState(() => lastSubtitle = doc);
     notify(
       remember
@@ -1815,13 +1819,121 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Última legenda externa carregada (a que se pode traduzir).
   SubtitleDocument? lastSubtitle;
 
+  /// Tradução com IA a correr (a legenda vai mudando no vídeo).
+  SubtitleTranslator? translating;
+  int translateDone = 0, translateTotal = 0;
+
   Future<void> translateSubtitle() async {
     final doc = lastSubtitle;
     if (doc == null) return;
     closeOptions();
-    final translated = await showTranslateDialog(context, doc);
-    if (translated != null && mounted) await loadSubtitle(translated);
+    if (translating != null) {
+      notify(tr('A legenda já está a ser traduzida.'));
+      return;
+    }
+    final job = await showTranslateDialog(context, doc);
     refocusPlayer();
+    if (job == null || !mounted) return;
+    final key = TranslationCache.keyFor(doc, job.targetCode);
+    final previous = await translationCache.load(key);
+    if (!mounted) return;
+    final translator = job.translator;
+    setState(() {
+      translating = translator;
+      translateTotal = doc.cues.length;
+      translateDone = previous?.where((t) => t != null).length ?? 0;
+    });
+    var shown = DateTime.now();
+    try {
+      final result = await translator.translate(
+        doc,
+        target: job.target,
+        targetCode: job.targetCode,
+        previous: previous,
+        onProgress: (done, _) {
+          if (mounted) setState(() => translateDone = done);
+        },
+        onPartial: (texts) {
+          unawaited(translationCache.save(key, texts));
+          // O que já está traduzido aparece logo no vídeo.
+          final now = DateTime.now();
+          if (mounted && now.difference(shown) > const Duration(seconds: 6)) {
+            shown = now;
+            unawaited(
+              loadSubtitle(
+                applyTranslation(doc, texts, job.targetCode),
+                remember: false,
+                quiet: true,
+              ),
+            );
+          }
+        },
+      );
+      if (mounted) await loadSubtitle(result);
+    } catch (e) {
+      unawaited(
+        errorLog.record(
+          'Tradução ${translator.engine.name} (${translator.model}): $e',
+          null,
+          context: 'legendas',
+        ),
+      );
+      if (mounted) {
+        notify(
+          '${SubtitleProviderException.describe(e)} '
+          '${tr('O que já foi traduzido fica guardado: traduza de novo para continuar.')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => translating = null);
+    }
+  }
+
+  /// Indicador discreto no canto: progresso e cancelar.
+  Widget translateBadge() {
+    final total = translateTotal;
+    final pct = total == 0 ? 0 : (translateDone * 100 / total).round();
+    return Positioned(
+      left: 24,
+      top: 24,
+      child: Material(
+        key: const ValueKey('traducao-progresso'),
+        color: Brand.bg.withAlpha(0xdd),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: total == 0 || translateDone == 0
+                      ? null
+                      : translateDone / total,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                tr('A traduzir legenda {0} % ({1} de {2})', [
+                  pct,
+                  translateDone,
+                  total,
+                ]),
+              ),
+              IconButton(
+                key: const ValueKey('traducao-cancelar'),
+                tooltip: tr('Cancelar'),
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () => translating?.cancel(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> searchSubtitle() async {
@@ -3171,6 +3283,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
+    // O que já foi traduzido fica guardado e continua da próxima vez.
+    translating?.cancel();
     skipLearnTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(onAnyKey);
     for (final subscription in subscriptions) {
@@ -3560,6 +3674,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     child: Stack(
       alignment: Alignment.center,
       children: [
+        if (translating != null) translateBadge(),
         if (typedNumber.isNotEmpty)
           Positioned(
             right: 32,
