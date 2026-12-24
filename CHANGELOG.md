@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.40.2 — Botões dentro da pré-visualização
+
+- Na pré-visualização (TV em direto, filmes e séries), ecrã inteiro e
+  fechar passam a estar no canto do vídeo, translúcidos, e ficam nítidos
+  com o rato por cima ou com foco do comando, como na app da TV.
+
 ## 0.40.1 — Lista rápida igual à da TV
 
 - Seta esquerda abre "Países e categorias" numa só lista: "Lista atual" em

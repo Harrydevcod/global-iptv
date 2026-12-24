@@ -86,6 +86,15 @@ class ChannelPreview extends StatelessWidget {
                     type: MaterialType.transparency,
                     child: InkWell(canRequestFocus: false, onTap: onMaximize),
                   ),
+                  // Botões discretos dentro do leitor, como na app da TV.
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: _PreviewCorner(
+                      onMaximize: onMaximize,
+                      onClose: onClose,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -130,13 +139,6 @@ class ChannelPreview extends StatelessWidget {
               label: Text(tr('Ecrã inteiro')),
             ),
             ...actions,
-            if (onClose != null)
-              OutlinedButton.icon(
-                key: const ValueKey('previa-fechar'),
-                onPressed: onClose,
-                icon: const Icon(Icons.close),
-                label: Text(tr('Fechar')),
-              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -149,6 +151,71 @@ class ChannelPreview extends StatelessWidget {
           style: TextStyle(color: Brand.muted, fontSize: 13),
         ),
       ],
+    );
+  }
+}
+
+/// Maximizar e fechar no canto do vídeo: translúcidos, mais nítidos com o
+/// rato por cima ou com foco.
+class _PreviewCorner extends StatefulWidget {
+  const _PreviewCorner({required this.onMaximize, this.onClose});
+
+  final VoidCallback onMaximize;
+  final VoidCallback? onClose;
+
+  @override
+  State<_PreviewCorner> createState() => _PreviewCornerState();
+}
+
+class _PreviewCornerState extends State<_PreviewCorner> {
+  bool hover = false;
+  bool focused = false;
+
+  Widget button(String key, IconData icon, String tip, VoidCallback onTap) {
+    return Tooltip(
+      message: tip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.45),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey(key),
+          onTap: onTap,
+          onFocusChange: (v) => setState(() => focused = v),
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Icon(icon, size: 20, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final close = widget.onClose;
+    return MouseRegion(
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: hover || focused ? 1 : 0.6,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            button(
+              'previa-maximizar',
+              Icons.fullscreen,
+              tr('Ecrã inteiro'),
+              widget.onMaximize,
+            ),
+            if (close != null) ...[
+              const SizedBox(width: 6),
+              button('previa-fechar', Icons.close, tr('Fechar'), close),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
