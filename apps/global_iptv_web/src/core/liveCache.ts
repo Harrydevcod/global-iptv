@@ -12,6 +12,11 @@ export interface LiveData {
 const data = new Map<string, LiveData>();
 const running = new Map<string, Promise<LiveData>>();
 
+/** Na memória fica só a conta em uso. */
+function keepAccount(client: XtreamClient): void {
+  for (const k of [...data.keys()]) if (k !== client.accountKey) data.delete(k);
+}
+
 export const peekLive = (client: XtreamClient): LiveData | undefined => data.get(client.accountKey);
 
 function fetchLive(client: XtreamClient): Promise<LiveData> {
@@ -24,6 +29,7 @@ function fetchLive(client: XtreamClient): Promise<LiveData> {
       // Na TV fica sem credenciais nos endereços (listas M3U) e com nome opaco.
       const sec = client.secrets;
       void writeList(`${client.storeId}|live`, { ...d, channels: mapUrls(channels, (u) => redact(u, sec)) });
+      keepAccount(client);
       data.set(key, d);
       return d;
     })
@@ -42,6 +48,7 @@ export async function loadLive(client: XtreamClient, force = false): Promise<Liv
     const stored = await readMigrating<LiveData>(`${client.storeId}|live`, `${key}|live`, (v) => ({ ...v, channels: mapUrls(v.channels ?? [], (u) => redact(u, sec)) }));
     const saved = stored && Array.isArray(stored.channels) ? { ...stored, channels: mapUrls(stored.channels, (u) => restore(u, sec)) } : stored;
     if (saved && Array.isArray(saved.channels) && saved.channels.length) {
+      keepAccount(client);
       data.set(key, saved);
       if (Date.now() - new Date(saved.at).getTime() > FRESH_MS) fetchLive(client).catch(() => undefined);
       return saved;

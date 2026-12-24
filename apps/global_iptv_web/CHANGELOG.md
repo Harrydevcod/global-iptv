@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.34.0
+
+- Comando mais leve nas listas: a pré-visualização dos canais usa o HLS da própria TV, que gasta muito menos memória da app. Se o canal não tiver HLS, volta ao formato de antes.
+- Filmes e Séries montam só as filas perto do ecrã, em vez de até 480 capas ao mesmo tempo.
+- Só os catálogos da conta em uso ficam em memória, e os detalhes de filmes guardados em memória têm limite.
+
 ## 0.33.0
 
 - Privacidade: favoritos, recentes, "Continuar a ver" e o endereço do guia XMLTV passam a ficar cifrados na TV. Nas cópias dos catálogos, o utilizador e a palavra-passe saem dos endereços dos canais das listas M3U. Os nomes guardados já não mostram o servidor nem o utilizador. Tudo o que já estava guardado passa sozinho para o formato novo.

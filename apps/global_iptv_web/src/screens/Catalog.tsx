@@ -9,7 +9,8 @@ import { useBack } from '../app/back';
 import { cleanCategoryName } from '../core/categories';
 import { cachedEpg, formatTime, nowAndNext, peekEpg, type EpgProgram } from '../core/epg';
 import { searchByName } from '../core/search';
-import type { Channel, XtreamClient } from '../core/xtream';
+import type { Channel, LiveFormat, XtreamClient } from '../core/xtream';
+import { avplayAvailable } from '../player/avplay';
 import { loadLive, peekLive, type LiveData } from '../core/liveCache';
 import { XtreamError } from '../core/xtream';
 import { wrapUrl } from '../platform/platform';
@@ -208,15 +209,26 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
     setError('');
     setBuffering(true);
     const target = pickVersion(channel, list, app.settings.quality);
-    const reused = video.play(wrapUrl(client.liveUrl(target, app.settings.format)), designRect(box.current), {
-      onFirstFrame: () => setBuffering(false),
-      onBuffering: setBuffering,
-      onError: (m) => {
-        logError('pré-visualização', m);
-        setError(m);
-        setBuffering(false);
-      },
-    }, { latency: app.settings.latency });
+    // Na TV a pré-visualização pede HLS (o aparelho toca-o sem gastar memória
+    // da app); se o servidor não o tiver, volta ao formato escolhido.
+    const light: LiveFormat = avplayAvailable() && !target.url ? 'm3u8' : app.settings.format;
+    let tries = 0;
+    const open = (format: LiveFormat): boolean =>
+      video.play(wrapUrl(client.liveUrl(target, format)), designRect(box.current!), {
+        onFirstFrame: () => setBuffering(false),
+        onBuffering: setBuffering,
+        onError: (m) => {
+          if (format !== app.settings.format && tries++ === 0) {
+            logError('pré-visualização HLS', m);
+            open(app.settings.format);
+            return;
+          }
+          logError('pré-visualização', m);
+          setError(m);
+          setBuffering(false);
+        },
+      }, { latency: app.settings.latency, preview: true });
+    const reused = open(light);
     if (reused) setBuffering(false);
   }, [channel?.id]);
 

@@ -47,6 +47,8 @@ export interface OpenOptions {
   latency?: 'normal' | 'low';
   /** Filme/episódio: reserva maior para não parar (não há direto a acompanhar). */
   vod?: boolean;
+  /** Pré-visualização pequena: preferir o HLS do próprio aparelho e reservas curtas (menos memória). */
+  preview?: boolean;
 }
 
 /** Retângulo no espaço de desenho da app (1280x720). */

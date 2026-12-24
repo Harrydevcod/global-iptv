@@ -21,6 +21,7 @@ import { Meta } from '../ui/Meta';
 import { PinDialog } from '../ui/PinDialog';
 import { Spinner } from '../ui/Spinner';
 import { VirtualGrid } from '../ui/VirtualGrid';
+import { LazyRow } from '../ui/LazyRow';
 import { tr } from '../i18n';
 import { video } from '../player';
 import { wrapUrl } from '../platform/platform';
@@ -482,8 +483,9 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         ) : browsing ? (
           <div className="flex-1 min-h-0 overflow-y-auto">
             {featured.length > 0 && <Hero items={featured} kind={kind} onFocusKey={(k) => (lastFocus.current = k)} />}
-            {rows.map((r) => (
-              <PosterRow key={r.id} id={r.id} title={r.title} onMore={r.categoryId ? () => choose('cat:' + r.categoryId) : undefined}>
+            {rows.map((r, ri) => (
+              <LazyRow key={r.id} eager={ri < 2 || lastFocus.current === `row-${r.id}`}>
+              <PosterRow id={r.id} title={r.title} onMore={r.categoryId ? () => choose('cat:' + r.categoryId) : undefined}>
                 {r.items.map((it) => (
                   <PosterCard
                     key={it.id}
@@ -496,6 +498,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
                   />
                 ))}
               </PosterRow>
+              </LazyRow>
             ))}
             <div className="h-6" />
           </div>

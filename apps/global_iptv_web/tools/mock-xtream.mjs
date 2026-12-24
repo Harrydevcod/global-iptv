@@ -37,7 +37,9 @@ const vodCats = [
   { category_id: '13', category_name: 'Ação' },
   { category_id: '14', category_name: 'FR | Comédie' },
 ];
-const movies = Array.from({ length: 60 }, (_, i) => ({
+// MOCK_VOD_CATS=n: mais n categorias (testar muitas filas em Filmes).
+for (let c = 0; c < Number(process.env.MOCK_VOD_CATS || 0); c++) vodCats.push({ category_id: String(100 + c), category_name: `Género ${c + 1}` });
+const movies = Array.from({ length: Math.max(60, vodCats.length * 12) }, (_, i) => ({
   stream_id: 5000 + i,
   name: `${titles[i % titles.length]}${i >= titles.length ? ' ' + (Math.floor(i / titles.length) + 1) : ''} (${2010 + (i % 15)})`,
   stream_icon: '',

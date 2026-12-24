@@ -66,12 +66,20 @@ export class Html5Player implements Player {
       };
     } else v.onloadedmetadata = null;
 
+    // Pré-visualização na TV: o HLS do próprio aparelho não usa MSE nem memória
+    // do JavaScript (mpegts.js/hls.js guardam o vídeo em memória da app, e a TV
+    // de 2020 fica sem memória e prende o comando ao percorrer as listas).
+    const nativeHls = isHls && !!v.canPlayType('application/vnd.apple.mpegurl');
     if (isFile) {
+      v.src = url;
+    } else if (options.preview && nativeHls) {
       v.src = url;
     } else if (isHls && Hls.isSupported()) {
       const low = options.latency === 'low';
       const hls = new Hls(
-        low
+        options.preview
+          ? { lowLatencyMode: false, maxBufferLength: 6, maxMaxBufferLength: 8, backBufferLength: 0, maxBufferSize: 8 * 1000 * 1000 }
+          : low
           ? { lowLatencyMode: true, maxBufferLength: 6, backBufferLength: 10, liveSyncDuration: 3, liveMaxLatencyDuration: 8, maxLiveSyncPlaybackRate: 1.05 }
           : { lowLatencyMode: false, maxBufferLength: 10, backBufferLength: 10 },
       );
@@ -79,7 +87,7 @@ export class Html5Player implements Player {
       hls.loadSource(url);
       hls.attachMedia(v);
       this.hls = hls;
-    } else if (isHls && v.canPlayType('application/vnd.apple.mpegurl')) {
+    } else if (nativeHls) {
       // Sem MSE: HLS do próprio navegador (sem escolha de faixas).
       v.src = url;
     } else if (!isHls && mpegts.isSupported()) {

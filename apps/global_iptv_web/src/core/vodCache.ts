@@ -12,6 +12,13 @@ export interface VodData {
 const data = new Map<string, VodData>();
 const running = new Map<string, Promise<VodData>>();
 const infos = new Map<string, Promise<VodInfo>>();
+const MAX_INFOS = 150;
+
+/** Na memória fica só a conta em uso: catálogos de outras contas saem (a TV tem pouca memória). */
+function keepAccount(client: XtreamClient): void {
+  const a = client.accountKey;
+  for (const k of [...data.keys()]) if (k !== a + 'movie' && k !== a + 'series') data.delete(k);
+}
 
 export function peekVod(client: XtreamClient, kind: VodKind): VodData | undefined {
   return data.get(client.accountKey + kind);
@@ -26,6 +33,7 @@ function fetchVod(client: XtreamClient, kind: VodKind): Promise<VodData> {
       const d = { categories, items, at: new Date() };
       const sec = client.secrets;
       void writeList(client.storeId + kind, { ...d, items: mapUrls(items, (u) => redact(u, sec)) });
+      keepAccount(client);
       data.set(key, d);
       return d;
     })
@@ -47,6 +55,7 @@ export async function loadVod(client: XtreamClient, kind: VodKind, force = false
     const stored = await readMigrating<VodData>(client.storeId + kind, key, (v) => ({ ...v, items: mapUrls(v.items ?? [], (u) => redact(u, sec)) }));
     const saved = stored && Array.isArray(stored.items) ? { ...stored, items: mapUrls(stored.items, (u) => restore(u, sec)) } : stored;
     if (saved && Array.isArray(saved.items) && saved.items.length) {
+      keepAccount(client);
       data.set(key, saved);
       if (Date.now() - new Date(saved.at).getTime() > FRESH_MS) fetchVod(client, kind).catch(() => undefined);
       return saved;
@@ -62,6 +71,8 @@ export function loadInfo(client: XtreamClient, item: Pick<VodItem, 'kind' | 'id'
     p = client.vodInfo(item);
     p.catch(() => infos.delete(key));
     infos.set(key, p);
+    // Detalhes vistos: só os últimos 150 (antes cresciam sem limite).
+    while (infos.size > MAX_INFOS) infos.delete(infos.keys().next().value as string);
   }
   return p;
 }
