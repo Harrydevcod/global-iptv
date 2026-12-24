@@ -130,11 +130,11 @@ SwitchCatalog? takeSwitchCatalog() {
   return c;
 }
 
-enum _Level { countries, groups, items }
+enum _Level { groups, items }
 
 /// Lista por cima do vídeo, à esquerda: canais, filmes ou episódios. Com
 /// [catalog], seta esquerda sobe para as categorias do país e depois para
-/// os países ("Portugal › Desporto"). O vídeo continua a tocar; escolher
+/// os países ("Portugal – Desporto"). O vídeo continua a tocar; escolher
 /// um item troca para ele; Voltar/Esc/seta direita fecham.
 class QuickSwitchPanel extends StatefulWidget {
   const QuickSwitchPanel({
@@ -165,7 +165,6 @@ class QuickSwitchPanel extends StatefulWidget {
 class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
   _Level level = _Level.items;
   late SwitchGroup? group = widget.catalog?.currentGroup;
-  late String? country = group?.country;
   late List<PlaylistEntry> items = widget.entries;
   bool loading = false;
   final cache = <String, List<PlaylistEntry>>{};
@@ -179,12 +178,20 @@ class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
     if (catalog == null) return;
     setState(() {
       epoch++;
-      if (level == _Level.items) {
-        level = _Level.groups;
-      } else if (level == _Level.groups) {
-        level = _Level.countries;
-      }
+      if (level == _Level.items) level = _Level.groups;
     });
+  }
+
+  /// Voltar/direita: das categorias regressa aos canais; dos canais fecha.
+  void back() {
+    if (level == _Level.groups) {
+      setState(() {
+        level = _Level.items;
+        epoch++;
+      });
+    } else {
+      widget.onClose();
+    }
   }
 
   Future<void> openGroup(SwitchGroup g) async {
@@ -211,14 +218,12 @@ class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
 
   String get heading {
     switch (level) {
-      case _Level.countries:
-        return tr('Países');
       case _Level.groups:
-        return country ?? widget.title;
+        return tr('Países e categorias');
       case _Level.items:
         final g = group;
         if (widget.catalog == null || g == null) return widget.title;
-        return '${g.country} › ${g.label}';
+        return '${g.country} – ${g.label}';
     }
   }
 
@@ -245,44 +250,60 @@ class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
   Widget list() {
     final catalog = widget.catalog;
     switch (level) {
-      case _Level.countries:
-        final countries = catalog!.countries;
-        final at = focusAt(countries.length, countries.indexOf(country ?? ''));
-        return _Scrolled(
-          key: ValueKey('paises-$epoch'),
-          count: countries.length,
-          start: at,
-          builder: (i) => tile(
-            key: 'lista-pais-$i',
-            text: countries[i],
-            selected: countries[i] == group?.country,
-            autofocus: i == at,
-            more: true,
-            onTap: () => setState(() {
-              country = countries[i];
-              level = _Level.groups;
-              epoch++;
-            }),
-          ),
-        );
       case _Level.groups:
-        final groups = catalog!.groupsOf(country ?? '');
-        final at = focusAt(
-          groups.length,
-          groups.indexWhere((g) => g.id == group?.id),
-        );
+        // "Lista atual" e depois, por país, um título e as suas categorias.
+        final rows = <(String?, SwitchGroup?)>[(null, null)];
+        for (final c in catalog!.countries) {
+          rows.add((c, null));
+          for (final g in catalog.groupsOf(c)) {
+            rows.add((null, g));
+          }
+        }
+        var at = rows.indexWhere((r) => r.$2?.id == group?.id);
+        if (at < 0) at = 0;
         return _Scrolled(
           key: ValueKey('grupos-$epoch'),
-          count: groups.length,
+          count: rows.length,
           start: at,
-          builder: (i) => tile(
-            key: 'lista-grupo-$i',
-            text: groups[i].label,
-            selected: groups[i].id == catalog.currentGroupId,
-            autofocus: i == at,
-            more: true,
-            onTap: () => unawaited(openGroup(groups[i])),
-          ),
+          builder: (i) {
+            final (header, g) = rows[i];
+            if (header != null) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 16, 4),
+                child: Text(
+                  header,
+                  style: TextStyle(
+                    color: Brand.dim,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            }
+            if (g == null) {
+              return tile(
+                key: 'lista-atual',
+                text: tr('Lista atual'),
+                selected: false,
+                autofocus: i == at,
+                leading: const Icon(Icons.playlist_play),
+                onTap: () => setState(() {
+                  group = catalog.currentGroup;
+                  items = widget.entries;
+                  level = _Level.items;
+                  epoch++;
+                }),
+              );
+            }
+            final groupIndex = catalog.groups.indexOf(g);
+            return tile(
+              key: 'lista-grupo-$groupIndex',
+              text: g.label,
+              selected: g.id == catalog.currentGroupId,
+              autofocus: i == at,
+              more: true,
+              onTap: () => unawaited(openGroup(g)),
+            );
+          },
         );
       case _Level.items:
         final playingHere =
@@ -319,13 +340,13 @@ class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final canGoUp = widget.catalog != null && level != _Level.countries;
+    final canGoUp = widget.catalog != null && level == _Level.items;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
-        const SingleActivator(LogicalKeyboardKey.goBack): widget.onClose,
-        const SingleActivator(LogicalKeyboardKey.browserBack): widget.onClose,
-        const SingleActivator(LogicalKeyboardKey.arrowRight): widget.onClose,
+        const SingleActivator(LogicalKeyboardKey.escape): back,
+        const SingleActivator(LogicalKeyboardKey.goBack): back,
+        const SingleActivator(LogicalKeyboardKey.browserBack): back,
+        const SingleActivator(LogicalKeyboardKey.arrowRight): back,
         const SingleActivator(LogicalKeyboardKey.arrowLeft): up,
       },
       child: Align(
@@ -375,7 +396,7 @@ class _QuickSwitchPanelState extends State<QuickSwitchPanel> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                       child: Text(
-                        tr('Seta esquerda: categorias e países'),
+                        tr('Seta esquerda: países e categorias'),
                         style: TextStyle(color: Brand.dim, fontSize: 13),
                       ),
                     ),

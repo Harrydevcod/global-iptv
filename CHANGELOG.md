@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.40.1 — Lista rápida igual à da TV
+
+- Seta esquerda abre "Países e categorias" numa só lista: "Lista atual" em
+  cima, depois um título por país e as suas categorias. A categoria aberta
+  aparece como "Portugal – Desporto". Voltar ou seta direita regressam aos
+  canais; outra vez fecham.
+
 ## 0.40.0 — Lista rápida por país e categoria
 
 - Na lista rápida (OK duplo / clique direito duplo), seta esquerda sobe da

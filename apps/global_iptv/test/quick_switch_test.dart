@@ -98,14 +98,10 @@ void main() {
     expect(heading(), contains('GERAL'));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('lista-grupo-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('lista-grupo-2')), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('lista-pais-1')), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    // Grupos do país: desce para Desporto e abre.
+    expect(heading(), 'Países e categorias');
+    expect(find.byKey(const ValueKey('lista-atual')), findsOneWidget);
+    expect(find.text('Portugal'), findsOneWidget);
+    // Foco na categoria atual (Geral): desce para Desporto e abre.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
