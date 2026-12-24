@@ -93,13 +93,137 @@ class SubtitleQuery {
   /// Códigos ISO (pt-pt, pt-br, en, es, fr…).
   final List<String> languages;
 
+  /// Etiquetas de idioma/país que as listas IPTV põem no nome
+  /// ("EN - Gladiador", "PT-BR | Casa", "Filme - VOSTFR").
+  static const languageTags = {
+    'en',
+    'eng',
+    'pt',
+    'por',
+    'br',
+    'ptbr',
+    'pt-br',
+    'pt-pt',
+    'es',
+    'esp',
+    'spa',
+    'lat',
+    'latam',
+    'fr',
+    'fra',
+    'fre',
+    'it',
+    'ita',
+    'de',
+    'ger',
+    'deu',
+    'nl',
+    'ar',
+    'arab',
+    'tr',
+    'ru',
+    'pl',
+    'ro',
+    'hi',
+    'in',
+    'us',
+    'uk',
+    'gb',
+    'ca',
+    'cv',
+    'ao',
+    'mz',
+    'al',
+    'gr',
+    'se',
+    'no',
+    'dk',
+    'fi',
+    'vo',
+    'vos',
+    'vost',
+    'vostfr',
+    'vf',
+    'vff',
+    'sub',
+    'subs',
+    'dub',
+    'dual',
+    'multi',
+    'multisub',
+    'leg',
+    'dub-pt',
+    'top',
+    'vod',
+    'tv',
+    '4k',
+    'uhd',
+    'fhd',
+    'hd',
+    'sd',
+  };
+
+  static const _looseTags = {
+    'en',
+    'eng',
+    'pt',
+    'br',
+    'pt-br',
+    'pt-pt',
+    'es',
+    'esp',
+    'fr',
+    'it',
+    'de',
+    'lat',
+    'vostfr',
+    'vost',
+    'vos',
+    'multi',
+    'dual',
+    'sub',
+    'dub',
+    'leg',
+  };
+
+  /// Tira as etiquetas de idioma do início e do fim do nome, quando vêm
+  /// separadas por | : - – » ▎ • (não mexe em títulos como "It (2017)").
+  static String stripLanguageTags(String raw) {
+    final sep = r'\s*[|:\-–—»▎•/]+\s*';
+    final tag = r'[A-Za-z]{2,7}(?:[-_][A-Za-z]{2,3})?|4K';
+    final lead = RegExp('^\\s*\\|?\\s*($tag)$sep');
+    final trail = RegExp('$sep($tag)\\s*\$');
+    var text = raw;
+    for (var i = 0; i < 4; i++) {
+      final m = lead.firstMatch(text);
+      if (m == null || !languageTags.contains(m.group(1)!.toLowerCase())) {
+        break;
+      }
+      text = text.substring(m.end);
+    }
+    for (var i = 0; i < 4; i++) {
+      final m = trail.firstMatch(text);
+      if (m == null || !languageTags.contains(m.group(1)!.toLowerCase())) {
+        break;
+      }
+      text = text.substring(0, m.start);
+    }
+    // Etiquetas soltas em maiúsculas no meio/fim ("Gladiador EN 1080p").
+    text = text.replaceAllMapped(
+      RegExp(r'(?<=\s)([A-Z]{2,3}(?:-[A-Z]{2})?|VOSTFR|MULTI|DUAL)(?=\s|$)'),
+      (m) => _looseTags.contains(m.group(1)!.toLowerCase()) ? ' ' : m.group(0)!,
+    );
+    text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return text.isEmpty ? raw : text;
+  }
+
   /// "Casa de Papel S02E05 (2017) [PT] 1080p" → título, ano, temporada e
   /// episódio.
   factory SubtitleQuery.fromTitle(
     String raw, {
     List<String> languages = const ['pt-pt', 'pt-br', 'en'],
   }) {
-    var text = raw;
+    var text = stripLanguageTags(raw);
     int? season, episode, year;
     final se = RegExp(
       r'\bS(\d{1,2})\s*E(\d{1,3})\b',
