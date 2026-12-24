@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.38.3
+
+- Chaves de API: a TV aceita receber o cofre inteiro de chaves enviado pela app do PC ou do Android (Gemini, Groq, TMDB, OpenSubtitles e SubDL).
+
 ## 0.38.2
 
 - Tradução de legendas: o Gemini usa o modelo 3.5 Flash-Lite (os 2.5 fecharam a chaves novas) e segue o modelo que o próprio serviço indicar.

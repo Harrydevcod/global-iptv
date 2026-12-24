@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gcm } from '@noble/ciphers/aes';
 import { b64u } from '../core/phoneLogin';
-import { parsePhoneKeys, parsePhoneSubtitle } from './phone';
+import { parseAnyKeys, parsePhoneKeys, parsePhoneSubtitle } from './phone';
 
 const key = new Uint8Array(32).fill(7);
 function seal(obj: unknown) {
@@ -21,5 +21,11 @@ describe('dados do telemóvel', () => {
   it('chaves: só as preenchidas, motor válido', () => {
     expect(parsePhoneKeys(key, seal({ kind: 'keys', opensubtitles: ' abc ', subdl: '', aiKey: 'k', aiEngine: 'groq' }))).toEqual({ opensubtitles: 'abc', aiKey: 'k', aiEngine: 'groq' });
     expect(parsePhoneKeys(key, seal({ kind: 'keys', opensubtitles: '', subdl: '', aiKey: '' }))).toBeNull();
+  });
+
+  it('aceita o cofre de chaves enviado pela app PC/Android', () => {
+    expect(parseAnyKeys(key, seal({ kind: 'keys', keys: { gemini: ' AIza1 ', groq: 'gsk_2', tmdb: '', deepl: 'x:fx' }, aiEngine: 'groq' }))).toEqual({ vault: { gemini: 'AIza1', groq: 'gsk_2' }, aiEngine: 'groq' });
+    expect(parseAnyKeys(key, seal({ kind: 'keys', keys: {} }))).toBeNull();
+    expect(parseAnyKeys(key, seal({ kind: 'keys', opensubtitles: 'abc', subdl: '', aiKey: '' }))).toEqual({ opensubtitles: 'abc' });
   });
 });

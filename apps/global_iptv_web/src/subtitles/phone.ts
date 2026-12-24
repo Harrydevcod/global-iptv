@@ -39,3 +39,31 @@ export function parsePhoneKeys(key: Uint8Array, payload: { iv: string; ct: strin
   if (d.aiEngine === 'gemini' || d.aiEngine === 'groq') out.aiEngine = d.aiEngine;
   return Object.keys(out).length ? out : null;
 }
+
+/** Chaves recebidas: as do telemóvel ou o cofre inteiro enviado pela app PC/Android. */
+export interface PhoneKeys extends Partial<SubtitleSettings> {
+  /** Cofre da app PC/Android: { gemini, groq, tmdb, opensubtitles, subdl } (só as que tiver). */
+  vault?: Partial<Record<'gemini' | 'groq' | 'tmdb' | 'opensubtitles' | 'subdl', string>>;
+}
+
+/**
+ * Aceita o formato da página do telemóvel e o da app PC/Android
+ * ({ kind: 'keys', keys: { gemini, groq, tmdb, opensubtitles, subdl }, aiEngine }).
+ * Outras chaves (ex.: deepl) são ignoradas.
+ */
+export function parseAnyKeys(key: Uint8Array, payload: { iv: string; ct: string }): PhoneKeys | null {
+  const d = openJson(key, payload) as Record<string, unknown> | null;
+  if (!d || d.kind !== 'keys') return null;
+  if (d.keys && typeof d.keys === 'object') {
+    const src = d.keys as Record<string, unknown>;
+    const vault: PhoneKeys['vault'] = {};
+    for (const k of ['gemini', 'groq', 'tmdb', 'opensubtitles', 'subdl'] as const) {
+      const v = str(src[k], 300)?.trim();
+      if (v) vault[k] = v;
+    }
+    const out: PhoneKeys = { vault };
+    if (d.aiEngine === 'gemini' || d.aiEngine === 'groq') out.aiEngine = d.aiEngine;
+    return Object.keys(vault).length ? out : null;
+  }
+  return parsePhoneKeys(key, payload);
+}

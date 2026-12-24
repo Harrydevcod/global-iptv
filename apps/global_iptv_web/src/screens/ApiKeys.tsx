@@ -22,7 +22,7 @@ import {
 import { loginRelay } from '../core/phoneLogin';
 import { tr } from '../i18n';
 import { defaultFetcher } from '../subtitles/online';
-import { parsePhoneKeys } from '../subtitles/phone';
+import { parseAnyKeys } from '../subtitles/phone';
 import { Button, Segmented } from '../ui/Button';
 import { ConfirmDialog, type DialogSpec } from '../ui/ConfirmDialog';
 import { setFocus } from '../ui/focus';
@@ -260,10 +260,11 @@ export function ApiKeys() {
           ]}
           busyText={tr('Chaves recebidas.')}
           mode="keys"
-          parse={parsePhoneKeys}
+          parse={parseAnyKeys}
           onData={async (keys) => {
             setPhone(false);
             const got: Promise<{ kind: KeyKind | null; ok?: boolean }>[] = [];
+            for (const [kind, v] of Object.entries(keys.vault ?? {})) if (v) got.push(placeKey(v, defaultFetcher, kind as KeyKind));
             if (keys.opensubtitles) got.push(placeKey(keys.opensubtitles, defaultFetcher, 'opensubtitles'));
             if (keys.subdl) got.push(placeKey(keys.subdl, defaultFetcher, 'subdl'));
             if (keys.aiKey) got.push(placeKey(keys.aiKey, defaultFetcher, keys.aiEngine ?? 'gemini'));
