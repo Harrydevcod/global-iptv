@@ -1,12 +1,12 @@
 {
-  "build": 1798118983,
-  "version": "0.38.3",
-  "commit": "04f038e",
-  "file": "app-1798118983.js",
-  "size": 1663518,
-  "sig": "x0jIh9TqPaYHwpkyFA1csd9luP64VUJ1F5SWlmZOD0LwqGqt5XYV47MLxxwjFcXTnKNjfrLwI087AqXRvW4pDQ==",
+  "build": 1798119112,
+  "version": "0.38.4",
+  "commit": "00dad47",
+  "file": "app-1798119112.js",
+  "size": 1667665,
+  "sig": "Xd1fT58P23eXy6rL9giQ6acCR+v5qrtt6sq/TW+/qCkJuDkJ6+jpYw/CrGtdqCq++w0F+nmiSQcEfgmw1b34AA==",
   "shell": 1,
   "notes": [
-    "Chaves de API: a TV aceita receber o cofre inteiro de chaves enviado pela app do PC ou do Android (Gemini, Groq, TMDB, OpenSubtitles e SubDL)."
+    "Chaves de API > \"Do PC\": recebe as chaves da app do PC pela rede de casa. No PC, abra Definições > Chaves de API > Enviar para a TV e escreva na TV o endereço e o código de 6 dígitos. A TV lembra-se do endereço."
   ]
 }
