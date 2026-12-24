@@ -17,6 +17,20 @@ void main() {
     expect(movie.year, 2000);
     expect(movie.season, isNull);
 
+    for (final (raw, title) in [
+      ('EN - Gladiator (2000)', 'Gladiator'),
+      ('PT-BR | O Gladiador', 'O Gladiador'),
+      ('|EN| Gladiator', 'Gladiator'),
+      ('EN: Gladiator', 'Gladiator'),
+      ('4K-EN - Dune', 'Dune'),
+      ('Gladiator - VOSTFR', 'Gladiator'),
+      ('Gladiator EN 1080p', 'Gladiator'),
+      ('FR | MULTI - Amélie', 'Amélie'),
+      ('IT (2017)', 'IT'),
+      ('Up: Altamente', 'Up Altamente'),
+    ]) {
+      expect(SubtitleQuery.fromTitle(raw).title, title, reason: raw);
+    }
     final ep = SubtitleQuery.fromTitle('La.Casa.de.Papel.S02E05.720p');
     expect(ep.title, 'La Casa de Papel');
     expect(ep.season, 2);
