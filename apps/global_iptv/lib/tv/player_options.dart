@@ -24,6 +24,9 @@ enum AspectMode {
       values.where((m) => m.name == name).firstOrNull ?? fit;
 }
 
+/// Parte do painel aberta por um botão da barra de baixo do leitor.
+enum OptionsSection { audio, subtitles }
+
 /// Painel lateral do leitor (seta direita): áudio, legendas, proporção e
 /// favorito. O vídeo continua por trás; voltar fecha o painel.
 class PlayerOptionsPanel extends StatelessWidget {
@@ -58,7 +61,11 @@ class PlayerOptionsPanel extends StatelessWidget {
     this.onSound,
     this.pipTitle = 'Imagem sobre imagem',
     this.pipHint = 'Também entra sozinho ao sair da app',
+    this.only,
   });
+
+  /// Mostra só esta parte (botões Áudio / Legendas da barra); null = tudo.
+  final OptionsSection? only;
 
   /// Ajustes do som: graves, equalizador (null esconde).
   final VoidCallback? onSound;
@@ -158,13 +165,15 @@ class PlayerOptionsPanel extends StatelessWidget {
       child: Text(tr(text), style: const TextStyle(color: Colors.white60)),
     );
 
-    final children = <Widget>[
+    final audioPart = <Widget>[
       header('Áudio'),
       if (audio.length < 2)
         note(audio.isEmpty ? 'Faixa única' : audio.first)
       else
         for (var i = 0; i < audio.length; i++)
           option(audio[i], i == audioSelected, () => onAudio(i)),
+    ];
+    final subtitlePart = <Widget>[
       header('Legendas'),
       option('Desligadas', subtitleSelected < 0, () => onSubtitle(-1)),
       for (var i = 0; i < subtitles.length; i++)
@@ -219,125 +228,138 @@ class PlayerOptionsPanel extends StatelessWidget {
         ),
         note(tr('− se a legenda vem atrasada, + se vem adiantada.')),
       ],
-      header('Proporção'),
-      for (final mode in AspectMode.values)
-        option(mode.label, mode == aspect, () => onAspect(mode)),
-      if (isFavorite != null && onFavorite != null) ...[
-        header('Favorito'),
-        ListTile(
-          dense: true,
-          leading: Icon(isFavorite! ? Icons.star : Icons.star_border, size: 20),
-          title: Text(
-            isFavorite! ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
-          ),
-          onTap: onFavorite,
-        ),
-      ],
-      if (onGoLive != null) ...[
-        header('Direto'),
-        ListTile(
-          key: const ValueKey('opcao-ir-direto'),
-          dense: true,
-          leading: const Icon(Icons.fast_forward, size: 20),
-          title: Text(tr('Ir para o direto')),
-          subtitle: Text(tr('Tira o atraso acumulado (ex.: depois de parar)')),
-          onTap: onGoLive,
-        ),
-      ],
-      if (onRecord != null)
-        ListTile(
-          key: const ValueKey('opcao-gravar'),
-          dense: true,
-          leading: Icon(
-            recordingLabel == null
-                ? Icons.fiber_manual_record
-                : Icons.stop_circle_outlined,
-            size: 20,
-            color: Colors.redAccent,
-          ),
-          title: Text(recordingLabel == null ? 'Gravar' : 'Parar a gravação'),
-          subtitle: Text(
-            recordingLabel ??
-                tr(
-                  'Até ao fim do programa ou por um tempo; fica em Transferências',
-                ),
-          ),
-          onTap: onRecord,
-        ),
-      if (onCast != null) ...[
-        header('TV'),
-        ListTile(
-          key: const ValueKey('opcao-enviar-tv'),
-          dense: true,
-          leading: const Icon(Icons.cast, size: 20),
-          title: Text(
-            castingTo == null ? 'Enviar para a TV' : tr('Enviar para outra TV'),
-          ),
-          subtitle: Text(
-            castingTo == null
-                ? tr('Smart TV, Chromecast ou espelhar o ecrã')
-                : tr('A tocar em {0}', [castingTo]),
-          ),
-          onTap: onCast,
-        ),
-        if (onStopCast != null)
+    ];
+    final children = <Widget>[
+      if (only != OptionsSection.subtitles) ...audioPart,
+      if (only != OptionsSection.audio) ...subtitlePart,
+      if (only == null) ...[
+        header('Proporção'),
+        for (final mode in AspectMode.values)
+          option(mode.label, mode == aspect, () => onAspect(mode)),
+        if (isFavorite != null && onFavorite != null) ...[
+          header('Favorito'),
           ListTile(
-            key: const ValueKey('opcao-ver-aqui'),
             dense: true,
-            leading: const Icon(Icons.devices, size: 20),
-            title: Text(tr('Voltar a ver aqui')),
-            onTap: onStopCast,
+            leading: Icon(
+              isFavorite! ? Icons.star : Icons.star_border,
+              size: 20,
+            ),
+            title: Text(
+              isFavorite! ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+            ),
+            onTap: onFavorite,
           ),
-      ],
-      if (onSound != null) ...[
-        header(tr('Som')),
-        ListTile(
-          key: const ValueKey('opcao-som'),
-          dense: true,
-          leading: const Icon(Icons.equalizer, size: 20),
-          title: Text(tr('Som e graves')),
-          subtitle: Text(tr(audioPrefs.preset.label)),
-          onTap: onSound,
-        ),
-      ],
-      if (onMultiView != null) ...[
-        header(tr('Vários canais')),
-        ListTile(
-          dense: true,
-          leading: const Icon(Icons.grid_view, size: 20),
-          title: Text(tr('Multiview (2 ou 4 canais)')),
-          subtitle: Text(tr('Ex.: jogos à mesma hora')),
-          onTap: onMultiView,
-        ),
-      ],
-      if (onOtherMonitor != null)
-        ListTile(
-          dense: true,
-          leading: const Icon(Icons.desktop_windows_outlined, size: 20),
-          title: Text(tr('Abrir noutro monitor')),
-          subtitle: Text(tr('Uma janela por canal, maximizada')),
-          onTap: onOtherMonitor,
-        ),
-      if (onPictureInPicture != null) ...[
-        header('Janela'),
-        ListTile(
-          dense: true,
-          leading: const Icon(Icons.picture_in_picture_alt, size: 20),
-          title: Text(tr(pipTitle)),
-          subtitle: Text(tr(pipHint)),
-          onTap: onPictureInPicture,
-        ),
-      ],
-      if (onStats != null) ...[
-        header('Diagnóstico'),
-        ListTile(
-          key: const ValueKey('opcao-estatisticas'),
-          dense: true,
-          leading: const Icon(Icons.query_stats, size: 20),
-          title: Text(tr('Estatísticas do vídeo')),
-          subtitle: Text(tr('Resolução, débito, reserva, imagens perdidas')),
-          onTap: onStats,
-        ),
+        ],
+        if (onGoLive != null) ...[
+          header('Direto'),
+          ListTile(
+            key: const ValueKey('opcao-ir-direto'),
+            dense: true,
+            leading: const Icon(Icons.fast_forward, size: 20),
+            title: Text(tr('Ir para o direto')),
+            subtitle: Text(
+              tr('Tira o atraso acumulado (ex.: depois de parar)'),
+            ),
+            onTap: onGoLive,
+          ),
+        ],
+        if (onRecord != null)
+          ListTile(
+            key: const ValueKey('opcao-gravar'),
+            dense: true,
+            leading: Icon(
+              recordingLabel == null
+                  ? Icons.fiber_manual_record
+                  : Icons.stop_circle_outlined,
+              size: 20,
+              color: Colors.redAccent,
+            ),
+            title: Text(recordingLabel == null ? 'Gravar' : 'Parar a gravação'),
+            subtitle: Text(
+              recordingLabel ??
+                  tr(
+                    'Até ao fim do programa ou por um tempo; fica em Transferências',
+                  ),
+            ),
+            onTap: onRecord,
+          ),
+        if (onCast != null) ...[
+          header('TV'),
+          ListTile(
+            key: const ValueKey('opcao-enviar-tv'),
+            dense: true,
+            leading: const Icon(Icons.cast, size: 20),
+            title: Text(
+              castingTo == null
+                  ? 'Enviar para a TV'
+                  : tr('Enviar para outra TV'),
+            ),
+            subtitle: Text(
+              castingTo == null
+                  ? tr('Smart TV, Chromecast ou espelhar o ecrã')
+                  : tr('A tocar em {0}', [castingTo]),
+            ),
+            onTap: onCast,
+          ),
+          if (onStopCast != null)
+            ListTile(
+              key: const ValueKey('opcao-ver-aqui'),
+              dense: true,
+              leading: const Icon(Icons.devices, size: 20),
+              title: Text(tr('Voltar a ver aqui')),
+              onTap: onStopCast,
+            ),
+        ],
+        if (onSound != null) ...[
+          header(tr('Som')),
+          ListTile(
+            key: const ValueKey('opcao-som'),
+            dense: true,
+            leading: const Icon(Icons.equalizer, size: 20),
+            title: Text(tr('Som e graves')),
+            subtitle: Text(tr(audioPrefs.preset.label)),
+            onTap: onSound,
+          ),
+        ],
+        if (onMultiView != null) ...[
+          header(tr('Vários canais')),
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.grid_view, size: 20),
+            title: Text(tr('Multiview (2 ou 4 canais)')),
+            subtitle: Text(tr('Ex.: jogos à mesma hora')),
+            onTap: onMultiView,
+          ),
+        ],
+        if (onOtherMonitor != null)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.desktop_windows_outlined, size: 20),
+            title: Text(tr('Abrir noutro monitor')),
+            subtitle: Text(tr('Uma janela por canal, maximizada')),
+            onTap: onOtherMonitor,
+          ),
+        if (onPictureInPicture != null) ...[
+          header('Janela'),
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.picture_in_picture_alt, size: 20),
+            title: Text(tr(pipTitle)),
+            subtitle: Text(tr(pipHint)),
+            onTap: onPictureInPicture,
+          ),
+        ],
+        if (onStats != null) ...[
+          header('Diagnóstico'),
+          ListTile(
+            key: const ValueKey('opcao-estatisticas'),
+            dense: true,
+            leading: const Icon(Icons.query_stats, size: 20),
+            title: Text(tr('Estatísticas do vídeo')),
+            subtitle: Text(tr('Resolução, débito, reserva, imagens perdidas')),
+            onTap: onStats,
+          ),
+        ],
       ],
       const SizedBox(height: 16),
     ];

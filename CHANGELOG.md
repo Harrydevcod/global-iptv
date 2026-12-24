@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.46.0 — Botões na barra de baixo do leitor
+
+- Filmes e séries: a barra de baixo (pausa, volume, tempo) ganhou
+  Legendas, Áudio, Enviar para a TV, Opções e, no PC, Mini-leitor e
+  Ecrã inteiro, como nos outros leitores.
+- Direto no PC: barra de baixo com canal anterior/seguinte, pausa e os
+  mesmos botões; aparece ao mexer o rato.
+- Legendas e Áudio abrem só essa parte do painel. Em cima fica só o
+  título, minimizar e fechar.
+
 ## 0.45.0 — Mini-leitor arrastável e visível com a app minimizada
 
 - O mini-leitor dos filmes e séries arrasta-se para qualquer sítio da

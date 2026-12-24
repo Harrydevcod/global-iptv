@@ -2522,7 +2522,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     showHint(volume == 0 ? 'Sem som' : 'Volume ${volume.round()} %');
   }
 
-  void openOptions() => setState(() {
+  /// Parte do painel aberta pelos botões Áudio/Legendas (null = tudo).
+  OptionsSection? optionsOnly;
+
+  void openOptions([OptionsSection? only]) => setState(() {
+    optionsOnly = only;
     showOptions = true;
     showBanner = false;
   });
@@ -2543,6 +2547,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final audio = audioTracks, subtitles = subtitleTracks;
     final track = player.state.track;
     return PlayerOptionsPanel(
+      only: optionsOnly,
       audio: [
         for (var i = 0; i < audio.length; i++)
           trackLabel(audio[i].title, audio[i].language, i),
@@ -3258,7 +3263,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   tr('Canal seguinte'),
                   () => keep(() => switchChannel(1)),
                 ),
-              button('toque-opcoes', Icons.tune, tr('Opções'), openOptions),
+              button(
+                'toque-opcoes',
+                Icons.tune,
+                tr('Opções'),
+                () => openOptions(),
+              ),
             ],
           ),
         ),
@@ -3571,6 +3581,174 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!showTopBar && mounted) setState(() => showTopBar = true);
   }
 
+  /// Botões da barra de baixo (legendas, áudio, TV, opções, janela),
+  /// como nos leitores do mercado. Também nos filmes, dentro dos
+  /// controlos do media_kit.
+  List<Widget> barButtons() {
+    Widget button(String key, IconData icon, String tip, VoidCallback on) =>
+        ExcludeFocus(
+          child: IconButton(
+            key: ValueKey(key),
+            tooltip: tip,
+            color: Colors.white,
+            icon: Icon(icon),
+            onPressed: on,
+          ),
+        );
+    final desktop = MiniWindow.isDesktopWindow;
+    return [
+      button(
+        'barra-legendas',
+        Icons.closed_caption_outlined,
+        tr('Legendas'),
+        () => openOptions(OptionsSection.subtitles),
+      ),
+      button(
+        'barra-audio',
+        Icons.audiotrack_outlined,
+        tr('Áudio'),
+        () => openOptions(OptionsSection.audio),
+      ),
+      button(
+        'barra-transmitir',
+        casting == null ? Icons.cast : Icons.cast_connected,
+        casting == null
+            ? tr('Enviar para a TV')
+            : tr('A enviar para {0}', [casting!.name]),
+        () => unawaited(startCast()),
+      ),
+      button(
+        'barra-opcoes',
+        Icons.tune,
+        tr('Opções (áudio, legendas, qualidade…)'),
+        () => openOptions(),
+      ),
+      if (desktop) ...[
+        button(
+          'barra-mini',
+          Icons.picture_in_picture_alt_outlined,
+          tr('Mini-leitor'),
+          enterMini,
+        ),
+        button(
+          'barra-ecra-inteiro',
+          desktopFullScreen.isOn ? Icons.fullscreen_exit : Icons.fullscreen,
+          desktopFullScreen.isOn
+              ? tr('Sair do ecrã inteiro (F11)')
+              : tr('Ecrã inteiro (F11)'),
+          () => unawaited(
+            desktopFullScreen.toggle().then((_) {
+              if (mounted) setState(() {});
+            }),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Filmes e séries: barra de baixo do media_kit com os nossos botões.
+  Widget vodControlsTheme(Widget child) {
+    final buttons = barButtons();
+    if (MiniWindow.isDesktopWindow) {
+      final data = kDefaultMaterialDesktopVideoControlsThemeData.copyWith(
+        bottomButtonBar: [
+          const MaterialDesktopPlayOrPauseButton(),
+          const MaterialDesktopVolumeButton(),
+          const MaterialDesktopPositionIndicator(),
+          const Spacer(),
+          ...buttons,
+        ],
+      );
+      return MaterialDesktopVideoControlsTheme(
+        normal: data,
+        fullscreen: data,
+        child: child,
+      );
+    }
+    final data = kDefaultMaterialVideoControlsThemeData.copyWith(
+      bottomButtonBar: [
+        const MaterialPositionIndicator(),
+        const Spacer(),
+        ...buttons,
+      ],
+    );
+    return MaterialVideoControlsTheme(
+      normal: data,
+      fullscreen: data,
+      child: child,
+    );
+  }
+
+  /// Direto no PC: barra de baixo com o rato (o toque tem a sua).
+  Widget liveBottomBar() {
+    Widget button(String key, IconData icon, String tip, VoidCallback on) =>
+        ExcludeFocus(
+          child: IconButton(
+            key: ValueKey(key),
+            tooltip: tip,
+            color: Colors.white,
+            icon: Icon(icon),
+            onPressed: on,
+          ),
+        );
+    return Positioned(
+      key: const ValueKey('barra-baixo-direto'),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: IgnorePointer(
+        ignoring: !showTopBar,
+        child: AnimatedOpacity(
+          opacity: showTopBar ? 1 : 0,
+          duration: const Duration(milliseconds: 250),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: Brand.bg.withAlpha(0xb3)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  if (hasChannels)
+                    button(
+                      'barra-canal-anterior',
+                      Icons.keyboard_arrow_up,
+                      tr('Canal anterior'),
+                      () => switchChannel(-1),
+                    ),
+                  StreamBuilder<bool>(
+                    stream: player.stream.playing,
+                    initialData: player.state.playing,
+                    builder: (context, snap) => button(
+                      'barra-pausa',
+                      snap.data == false ? Icons.play_arrow : Icons.pause,
+                      snap.data == false ? tr('Continuar') : tr('Pausa'),
+                      () => unawaited(player.playOrPause()),
+                    ),
+                  ),
+                  if (hasChannels)
+                    button(
+                      'barra-canal-seguinte',
+                      Icons.keyboard_arrow_down,
+                      tr('Canal seguinte'),
+                      () => switchChannel(1),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      current.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ...barButtons(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget topBar() => Positioned(
     key: const ValueKey('barra-leitor'),
     top: 0,
@@ -3588,62 +3766,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
           scrolledUnderElevation: 0,
           // Toque (telemóvel/PC): enviar para a TV e opções à vista. Fora
           // do caminho do comando, que usa as teclas do leitor.
+          // Enviar para a TV, opções, mini-leitor e ecrã inteiro estão na
+          // barra de baixo, como nos outros leitores. Em cima só a janela.
           actions: [
-            ExcludeFocus(
-              child: IconButton(
-                key: const ValueKey('barra-transmitir'),
-                tooltip: casting == null
-                    ? tr('Enviar para a TV')
-                    : tr('A enviar para {0}', [casting!.name]),
-                color: casting == null ? null : Brand.accent,
-                icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
-                onPressed: () => unawaited(startCast()),
-              ),
-            ),
-            ExcludeFocus(
-              child: IconButton(
-                key: const ValueKey('barra-opcoes'),
-                tooltip: tr('Opções (áudio, legendas, qualidade…)'),
-                icon: const Icon(Icons.tune),
-                onPressed: openOptions,
-              ),
-            ),
-            // PC: botões da janela dentro do leitor (em ecrã inteiro não há
-            // barra de título), como na app da TV.
-            if (MiniWindow.isDesktopWindow) ...[
-              const SizedBox(width: 8),
+            // Telemóvel em direto: sem barra de baixo do media_kit.
+            if (!MiniWindow.isDesktopWindow && widget.live) ...[
               ExcludeFocus(
                 child: IconButton(
-                  key: const ValueKey('barra-mini'),
-                  tooltip: tr('Mini-leitor'),
-                  icon: const Icon(Icons.picture_in_picture_alt_outlined),
-                  onPressed: enterMini,
+                  key: const ValueKey('barra-opcoes'),
+                  tooltip: tr('Opções (áudio, legendas, qualidade…)'),
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => openOptions(),
                 ),
               ),
+            ],
+            if (MiniWindow.isDesktopWindow) ...[
               ExcludeFocus(
                 child: IconButton(
                   key: const ValueKey('barra-minimizar'),
                   tooltip: tr('Minimizar'),
                   icon: const Icon(Icons.minimize),
                   onPressed: () => unawaited(windowManager.minimize()),
-                ),
-              ),
-              ExcludeFocus(
-                child: IconButton(
-                  key: const ValueKey('barra-ecra-inteiro'),
-                  tooltip: desktopFullScreen.isOn
-                      ? tr('Sair do ecrã inteiro (F11)')
-                      : tr('Ecrã inteiro (F11)'),
-                  icon: Icon(
-                    desktopFullScreen.isOn
-                        ? Icons.fullscreen_exit
-                        : Icons.fullscreen,
-                  ),
-                  onPressed: () => unawaited(
-                    desktopFullScreen.toggle().then((_) {
-                      if (mounted) setState(() {});
-                    }),
-                  ),
                 ),
               ),
               ExcludeFocus(
@@ -3678,6 +3821,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
           children: [
             Positioned.fill(child: playerBody()),
             topBar(),
+            if (widget.live &&
+                MiniWindow.isDesktopWindow &&
+                !showOptions &&
+                !inMini)
+              liveBottomBar(),
             if (showList && quickList != null)
               Positioned.fill(
                 child: GestureDetector(
@@ -3724,7 +3872,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? () => setState(() => flashBanner(const Duration(seconds: 5)))
         : null,
     onDigit: hasChannels ? onDigit : null,
-    onOptions: openOptions,
+    onOptions: () => openOptions(),
     // PC: setas saltam 10 s em filmes/séries; opções no clique direito.
     onSeek: !widget.live && desktopPlayer
         ? (dir) => seekBy(Duration(seconds: 10 * dir))
@@ -3777,17 +3925,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
             onTap: onTouchTap,
             onDoubleTap: onTouchDoubleTap,
             onSwipe: onTouchSwipe,
-            onLongPress: showOptions ? null : openOptions,
+            onLongPress: showOptions ? null : () => openOptions(),
             onSecondaryClick: onRightClick,
             onWheel: showOptions ? null : onWheel,
             child: Center(
-              child: Video(
-                controller: controller,
-                fit: aspect.boxFit,
-                aspectRatio: aspect.ratio,
-                // Em direto, o clique é da app (mostra agora/a seguir);
-                // os controlos do media_kit pausavam o canal no PC.
-                controls: widget.live ? NoVideoControls : AdaptiveVideoControls,
+              child: vodControlsTheme(
+                Video(
+                  controller: controller,
+                  fit: aspect.boxFit,
+                  aspectRatio: aspect.ratio,
+                  // Em direto, o clique é da app (mostra agora/a seguir);
+                  // os controlos do media_kit pausavam o canal no PC.
+                  controls: widget.live
+                      ? NoVideoControls
+                      : AdaptiveVideoControls,
+                ),
               ),
             ),
           ),
