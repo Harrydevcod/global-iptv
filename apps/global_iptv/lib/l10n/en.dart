@@ -1270,6 +1270,10 @@ const enStrings = <String, String>{
   'Sair do ecrã inteiro (F11)': 'Exit full screen (F11)',
   'Ecrã inteiro (F11)': 'Full screen (F11)',
   'Fechar o leitor (Esc)': 'Close the player (Esc)',
-  'O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.': 'SubDL blocked the download (site protection). Try OpenSubtitles or again later.',
-  'O SubDL não tem este ficheiro ({0}, {1}).': 'SubDL doesn\'t have this file ({0}, {1}).',
+  'O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.':
+      'SubDL blocked the download (site protection). Try OpenSubtitles or again later.',
+  'O SubDL não tem este ficheiro ({0}, {1}).':
+      'SubDL doesn\'t have this file ({0}, {1}).',
+  'Da última vez, a app fechou ao abrir o trailer. Abra-o no YouTube ou tente de novo dentro da app.':
+      'Last time the app closed while opening the trailer. Open it on YouTube or try again inside the app.',
 };

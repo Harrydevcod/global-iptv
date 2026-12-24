@@ -32,6 +32,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Guarda as dependências do Gradle entre compilações: o Maven
+          # Central responde 429 (demasiados pedidos) quando se descarrega
+          # tudo de novo a cada vez.
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -75,12 +79,20 @@ jobs:
           export ANDROID_KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS" | tr -d '\r\n')"
           export ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '\r\n')"
           [ -n "$ANDROID_KEYSTORE_PATH" ] || unset ANDROID_KEYSTORE_PATH
-          flutter build apk --release --split-per-abi \
-            --build-name=${{ steps.ver.outputs.name }} \
-            --build-number=${{ github.run_number }} \
-            --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }} \
-            --dart-define=GLOBAL_BUILD=${{ github.run_number }} \
-            --dart-define=GLOBAL_STATS_URL=${{ vars.GLOBAL_STATS_URL }}
+          # Até 3 tentativas: falhas de rede/429 ao descarregar o Gradle.
+          for i in 1 2 3; do
+            if flutter build apk --release --split-per-abi \
+              --build-name=${{ steps.ver.outputs.name }} \
+              --build-number=${{ github.run_number }} \
+              --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }} \
+              --dart-define=GLOBAL_BUILD=${{ github.run_number }} \
+              --dart-define=GLOBAL_STATS_URL=${{ vars.GLOBAL_STATS_URL }}; then
+              break
+            fi
+            [ "$i" = 3 ] && exit 1
+            echo "Tentativa $i falhou; nova tentativa daqui a $((i*60)) s"
+            sleep $((i*60))
+          done
 
       # Nomes claros em vez de app-arm64-v8a-release.apk.
       - name: Dar nome aos APK

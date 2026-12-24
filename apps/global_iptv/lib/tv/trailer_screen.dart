@@ -32,22 +32,48 @@ Future<WebViewEnvironment?> trailerWebViewEnvironment({bool fresh = false}) {
     try {
       final base = await getApplicationSupportDirectory();
       final folder =
-          '${base.path}${Platform.pathSeparator}WebView2'
+          '${base.path}${Platform.pathSeparator}WebView2-sw'
           '${_trailerEnvSlot == 0 ? '' : '-$_trailerEnvSlot'}';
       return await WebViewEnvironment.create(
         settings: WebViewEnvironmentSettings(
           userDataFolder: folder,
-          // 2.ª tentativa: sem aceleração gráfica (alguns controladores
-          // Intel não deixam o WebView2 criar a vista).
-          additionalBrowserArguments: _trailerEnvSlot == 0
-              ? null
-              : '--disable-gpu --disable-gpu-compositing',
+          // Sem aceleração gráfica: com alguns controladores Intel o
+          // WebView2 não cria a vista ou faz a app fechar.
+          additionalBrowserArguments: '--disable-gpu --disable-gpu-compositing',
         ),
       );
     } catch (_) {
       return null;
     }
   }();
+}
+
+/// Windows: marca "trailer aberto". Se a app fechar de repente com o
+/// trailer aberto, a marca fica e, da vez seguinte, a app não volta a abrir
+/// o leitor interno sem perguntar (abre no YouTube ou tenta de novo).
+Future<File?> _trailerMark() async {
+  if (!Platform.isWindows) return null;
+  try {
+    final base = await getApplicationSupportDirectory();
+    return File('${base.path}${Platform.pathSeparator}trailer-aberto.marca');
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<bool> trailerCrashedBefore() async =>
+    (await _trailerMark())?.existsSync() ?? false;
+
+Future<void> setTrailerOpen(bool open) async {
+  final f = await _trailerMark();
+  if (f == null) return;
+  try {
+    if (open) {
+      f.writeAsStringSync(DateTime.now().toIso8601String());
+    } else if (f.existsSync()) {
+      f.deleteSync();
+    }
+  } catch (_) {}
 }
 
 /// Windows: o WebView2 da Microsoft está instalado? (null noutros sistemas
@@ -236,7 +262,18 @@ class _TrailerScreenState extends State<TrailerScreen> {
     }
   }
 
+  bool marked = false;
+
   Future<void> prepareWindows({bool fresh = false}) async {
+    if (!fresh && await trailerCrashedBefore()) {
+      fail(
+        tr(
+          'Da última vez, a app fechou ao abrir o trailer. Abra-o no YouTube ou tente de novo dentro da app.',
+        ),
+        canRetry: true,
+      );
+      return;
+    }
     final installed = await webView2Installed();
     if (installed == false) {
       fail(
@@ -248,6 +285,9 @@ class _TrailerScreenState extends State<TrailerScreen> {
     }
     final e = await trailerWebViewEnvironment(fresh: fresh);
     if (!mounted) return;
+    await setTrailerOpen(true);
+    marked = true;
+    if (!mounted) return;
     setState(() {
       env = e;
       envReady = true;
@@ -258,6 +298,7 @@ class _TrailerScreenState extends State<TrailerScreen> {
   void dispose() {
     watchdog?.cancel();
     hideTimer?.cancel();
+    if (marked) unawaited(setTrailerOpen(false));
     if (!widget.compact) unawaited(desktopFullScreen.release());
     super.dispose();
   }

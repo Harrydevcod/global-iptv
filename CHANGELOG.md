@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.2 — Trailer no PC sem fechar a app
+
+- Windows: o trailer abre sempre sem aceleração gráfica (o leitor interno
+  fazia a app fechar no PC com placa Intel).
+- Se a app fechar com o trailer aberto, da vez seguinte pergunta antes de
+  abrir o leitor interno (YouTube ou tentar de novo).
+- Compilação do APK: cache do Gradle e até 3 tentativas (o Maven Central
+  respondia 429).
+
 ## 0.38.1 — SubDL e trailer: novas tentativas
 
 - SubDL: se a descarga anónima for recusada, tenta de novo com a chave
