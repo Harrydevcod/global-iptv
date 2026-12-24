@@ -8,6 +8,7 @@ linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 - Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, OpenSubtitles, SubDL) num só sítio, guardadas cifradas nesta TV. As que estavam em claro passam para lá sozinhas.
 - Basta escrever ou colar a chave: a app reconhece de que serviço é, testa-a e diz se é válida. No ecrã só aparecem os 4 últimos caracteres.
 - Gemini e Groq podem ter chave os dois: se a IA preferida recusar a chave, usa a outra. Trocar de IA já não apaga a chave.
+- Ao guardar uma chave aparece uma janela a confirmar: guardada e válida, recusada (com opção de a apagar) ou guardada sem teste. Trocar uma chave que já existe e apagar uma chave pedem confirmação.
 - As chaves voltam a ser testadas sozinhas uma vez por semana. A chave do TMDB também aceita o token v4.
 
 ## 0.31.1

@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../app/state';
 import {
   checkKey,
+  cleanKey,
+  detectKind,
   getKey,
   keyKinds,
   loadVault,
@@ -22,6 +24,8 @@ import { tr } from '../i18n';
 import { defaultFetcher } from '../subtitles/online';
 import { parsePhoneKeys } from '../subtitles/phone';
 import { Button, Segmented } from '../ui/Button';
+import { ConfirmDialog, type DialogSpec } from '../ui/ConfirmDialog';
+import { setFocus } from '../ui/focus';
 import { Icon } from '../ui/Icon';
 import { TextField } from '../ui/TextField';
 import { PhonePanel } from './PhoneLoginPanel';
@@ -63,12 +67,46 @@ export function useVault(): KeyVault {
   return v;
 }
 
-/** Resultado de guardar uma chave, em texto para o aviso. */
-export function placedText(r: { kind: KeyKind | null; ok?: boolean }): string {
-  if (!r.kind) return tr('Nenhum serviço aceitou esta chave. Confirme se está completa.');
-  if (r.ok === true) return tr('Chave do {0} guardada e válida.', kindName(r.kind));
-  if (r.ok === false) return tr('Chave do {0} guardada, mas o serviço recusou-a.', kindName(r.kind));
-  return tr('Chave do {0} guardada. Não deu para a testar agora.', kindName(r.kind));
+type Placed = { kind: KeyKind | null; ok?: boolean };
+
+/** Janela com o resultado de guardar uma chave. */
+export function placedDialog(r: Placed, close: () => void, removeBad: (k: KeyKind) => void): DialogSpec {
+  if (!r.kind)
+    return {
+      icon: 'error_outline',
+      tone: 'bad',
+      title: tr('Chave não reconhecida'),
+      text: tr('Nenhum serviço aceitou esta chave, por isso não foi guardada. Confirme se copiou a chave inteira.'),
+      primary: { label: tr('OK'), onPress: close },
+    };
+  const name = kindName(r.kind);
+  const masked = maskKey(getKey(r.kind));
+  if (r.ok === true)
+    return {
+      icon: 'check_circle',
+      tone: 'ok',
+      title: tr('Chave guardada'),
+      text: tr('{0} ({1}) confirmou que a chave é válida. Ficou guardada cifrada nesta TV.', name, masked),
+      primary: { label: tr('OK'), icon: 'check', onPress: close },
+    };
+  if (r.ok === false) {
+    const kind = r.kind;
+    return {
+      icon: 'error_outline',
+      tone: 'bad',
+      title: tr('O serviço recusou a chave'),
+      text: tr('{0} não aceitou a chave {1}. Assim não vai funcionar: confirme se a copiou inteira ou crie outra no site do serviço.', name, masked),
+      primary: { label: tr('Apagar esta chave'), icon: 'delete', onPress: () => removeBad(kind) },
+      secondary: { label: tr('Manter'), onPress: close },
+    };
+  }
+  return {
+    icon: 'key',
+    tone: 'info',
+    title: tr('Chave guardada sem teste'),
+    text: tr('A chave do {0} ({1}) ficou guardada, mas não deu para a testar agora. A app volta a testá-la sozinha.', name, masked),
+    primary: { label: tr('OK'), onPress: close },
+  };
 }
 
 export function ApiKeys() {
@@ -77,6 +115,16 @@ export function ApiKeys() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<KeyKind | 'new' | null>(null);
   const [phone, setPhone] = useState(false);
+  const [dialog, setDialog] = useState<DialogSpec | null>(null);
+  const close = () => {
+    setDialog(null);
+    setFocus('key-new');
+  };
+  const removeBad = (k: KeyKind) => {
+    setKey(k, '');
+    close();
+    app.toast(tr('Chave do {0} apagada.', kindName(k)));
+  };
 
   // Volta a testar sozinha as chaves com teste antigo (uma vez por semana).
   useEffect(() => {
@@ -87,14 +135,45 @@ export function ApiKeys() {
     }
   }, []);
 
-  const add = async () => {
-    if (!draft.trim() || busy) return;
+  const store = async (raw: string) => {
+    setDialog(null);
     setBusy('new');
-    const r = await placeKey(draft, defaultFetcher);
+    const r = await placeKey(raw, defaultFetcher);
     setBusy(null);
     if (r.kind) setDraft('');
-    app.toast(placedText(r));
+    setDialog(placedDialog(r, close, removeBad));
   };
+
+  const add = () => {
+    const raw = cleanKey(draft);
+    if (!raw || busy) return;
+    // Já há uma chave diferente para o mesmo serviço: pergunta antes de a trocar.
+    const kind = detectKind(raw);
+    const old = kind ? getKey(kind) : '';
+    if (kind && old && old !== raw) {
+      setDialog({
+        icon: 'swap_horiz',
+        tone: 'info',
+        title: tr('Substituir a chave do {0}?', kindName(kind)),
+        text: tr('Já tem uma chave guardada ({0}). A nova ({1}) fica no lugar dela.', maskKey(old), maskKey(raw)),
+        primary: { label: tr('Substituir'), icon: 'swap_horiz', onPress: () => void store(raw) },
+        secondary: { label: tr('Cancelar'), onPress: close },
+      });
+      return;
+    }
+    void store(raw);
+  };
+
+  const askDelete = (k: KeyKind) =>
+    setDialog({
+      icon: 'delete',
+      tone: 'bad',
+      title: tr('Apagar a chave do {0}?', kindName(k)),
+      text: tr('Esta chave serve para: {0}. Deixa de funcionar até guardar outra.', info[k].use()),
+      primary: { label: tr('Apagar'), icon: 'delete', onPress: () => removeBad(k) },
+      secondary: { label: tr('Cancelar'), onPress: close },
+      focusSecondary: true,
+    });
 
   const test = async (k: KeyKind) => {
     setBusy(k);
@@ -110,9 +189,9 @@ export function ApiKeys() {
       </div>
       <div className="mt-3 flex items-center">
         <div className="flex-1 mr-3">
-          <TextField label={tr('Nova chave')} value={draft} onChange={setDraft} onSubmit={() => void add()} focusKey="key-new" dense reveal />
+          <TextField label={tr('Nova chave')} value={draft} onChange={setDraft} onSubmit={add} focusKey="key-new" dense reveal />
         </div>
-        <Button focusKey="key-new-save" icon="key" variant="filled" label={busy === 'new' ? tr('A testar…') : tr('Guardar')} disabled={!draft.trim() || !!busy} onPress={() => void add()} />
+        <Button focusKey="key-new-save" icon="key" variant="filled" label={busy === 'new' ? tr('A testar…') : tr('Guardar')} disabled={!draft.trim() || !!busy} onPress={add} />
         {loginRelay && (
           <div className="ml-3">
             <Button focusKey="keys-phone" icon="qr_code" variant="tonal" label={tr('Pelo telemóvel')} onPress={() => setPhone(true)} />
@@ -143,10 +222,7 @@ export function ApiKeys() {
                     icon="delete"
                     variant="outlined"
                     label={tr('Apagar')}
-                    onPress={() => {
-                      setKey(k, '');
-                      app.toast(tr('Chave do {0} apagada.', kindName(k)));
-                    }}
+                    onPress={() => askDelete(k)}
                   />
                 </div>
               </>
@@ -173,6 +249,7 @@ export function ApiKeys() {
         />
       </div>
 
+      {dialog && <ConfirmDialog spec={dialog} onClose={close} />}
       {phone && (
         <PhonePanel
           title={tr('Chaves pelo telemóvel')}
@@ -192,8 +269,21 @@ export function ApiKeys() {
             if (keys.aiKey) got.push(placeKey(keys.aiKey, defaultFetcher, keys.aiEngine ?? 'gemini'));
             if (keys.aiEngine) setPreferredAi(keys.aiEngine);
             const res = await Promise.all(got);
-            const bad = res.filter((r) => r.ok === false).map((r) => (r.kind ? kindName(r.kind) : '?'));
-            app.toast(bad.length ? tr('Chaves guardadas. Recusadas: {0}.', bad.join(', ')) : tr('{0} chaves guardadas.', res.length));
+            setDialog({
+              icon: res.some((r) => r.ok === false || !r.kind) ? 'error_outline' : 'check_circle',
+              tone: res.some((r) => r.ok === false || !r.kind) ? 'bad' : 'ok',
+              title: res.length ? tr('{0} chaves recebidas do telemóvel', res.length) : tr('Nenhuma chave recebida'),
+              lines: res.map((r) =>
+                !r.kind
+                  ? { text: tr('Uma chave não foi reconhecida e não ficou guardada.'), tone: 'bad' as const }
+                  : r.ok === true
+                    ? { text: tr('{0}: guardada e válida.', kindName(r.kind)), tone: 'ok' as const }
+                    : r.ok === false
+                      ? { text: tr('{0}: guardada, mas o serviço recusou-a.', kindName(r.kind)), tone: 'bad' as const }
+                      : { text: tr('{0}: guardada, por testar.', kindName(r.kind)) },
+              ),
+              primary: { label: tr('OK'), icon: 'check', onPress: close },
+            });
             return null;
           }}
           onClose={() => setPhone(false)}
