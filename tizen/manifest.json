@@ -1,13 +1,13 @@
 {
-  "build": 1798106338,
-  "version": "0.37.0",
-  "commit": "f6e5db6",
-  "file": "app-1798106338.js",
-  "size": 1655324,
-  "sig": "RNOHAPy1fblvbsBiwxYMMtgUEjvsZj74L22Uw12tomWp7PnECo2G2FHpcCXuK9jyTRQlz7OVnQyuKXqrSFSvAg==",
+  "build": 1798110689,
+  "version": "0.37.1",
+  "commit": "85a146d",
+  "file": "app-1798110689.js",
+  "size": 1656225,
+  "sig": "RpaKp9qu84opdm7u0RBtD6N1VNO+EX+Y3sSKffcZ8El/b3dRNTjPO+AmwXSbpPBnySLY3hL/GUvSChYh5HZRDg==",
   "shell": 1,
   "notes": [
-    "Mini-leitor nos filmes e episódios: Voltar no ecrã inteiro já não pára o vídeo. Fica a tocar num canto enquanto navega na app. ⏯ volta ao ecrã inteiro, no mesmo ponto; ■ fecha, e Voltar no Início também. Abrir um canal ou outro vídeo fecha-o, e o ponto onde ficou é guardado.",
-    "TV em direto: Voltar continua a levar à lista com a pré-visualização a tocar."
+    "Mini-leitor: já não fica preto (só com som) na TV. Passa a tocar com o motor HTML5, no mesmo ponto, como a pré-visualização dos canais. O mesmo vale ao voltar do ecrã inteiro de um canal para a lista.",
+    "Mini-leitor: Voltar fecha-o sempre, e o ponto onde parou fica guardado. ⏯ volta ao ecrã inteiro."
   ]
 }
