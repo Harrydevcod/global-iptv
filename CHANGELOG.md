@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.39.1 — "Abrir no último canal" nas definições do Leitor
+
+- A opção passa da secção "Ao abrir" para a secção "Leitor" das
+  Definições. Continua desligada por defeito: a app só abre no último canal
+  se a ligar.
+
 ## 0.39.0 — Lista rápida no leitor
 
 - No ecrã inteiro, OK duas vezes seguidas no comando (ou clique direito

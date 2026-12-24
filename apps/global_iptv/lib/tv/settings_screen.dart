@@ -44,7 +44,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.39.0',
+  defaultValue: '0.39.1',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -856,14 +856,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ]),
                       section(tr('Som'), [const SoundPanel()]),
-                      section(tr('Ao abrir'), [
+                      section(tr('Leitor'), [
                         SwitchListTile(
                           key: const ValueKey('abrir-ultimo-canal'),
                           secondary: const Icon(Icons.live_tv_outlined),
                           title: Text(tr('Abrir no último canal')),
                           subtitle: Text(
                             tr(
-                              'A app liga logo no canal que estava a ver, como uma box. Voltar mostra o Início.',
+                              'Desligado: a app abre no Início. Ligado: ao abrir a app, liga logo no canal que estava a ver, como uma box; Voltar mostra o Início.',
                             ),
                           ),
                           value: startPrefs.openLastChannel,
