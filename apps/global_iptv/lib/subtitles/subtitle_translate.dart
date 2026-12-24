@@ -142,10 +142,28 @@ class SubtitleTranslator {
     required this.engine,
     required this.apiKey,
     SubtitleHttp? http,
-    this.batchSize = 20,
-    this.parallel = 3,
+    int? batchSize,
+    int? parallel,
     this.retryWait = const Duration(seconds: 20),
-  }) : _http = http ?? _slowHttp;
+  }) : batchSize = batchSize ?? _batchFor(engine.id),
+       parallel = parallel ?? _parallelFor(engine.id),
+       _http = http ?? _slowHttp;
+
+  /// Falas por pedido e pedidos ao mesmo tempo, por motor, para um filme
+  /// (~1200 falas) ficar em 30 s a 1 min:
+  /// - DeepL aceita 50 textos por pedido e responde em 1–2 s;
+  /// - Gemini grátis aceita ~15 pedidos/min, por isso vão blocos grandes;
+  /// - Groq grátis tem poucos tokens por minuto: blocos médios, um a um.
+  static int _batchFor(String id) => switch (id) {
+    'deepl' => 50,
+    'gemini' => 80,
+    _ => 25,
+  };
+  static int _parallelFor(String id) => switch (id) {
+    'deepl' => 4,
+    'gemini' => 4,
+    _ => 1,
+  };
   final AiEngine engine;
   final String apiKey;
   final SubtitleHttp _http;

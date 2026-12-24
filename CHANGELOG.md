@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.44.2 — Tradução de um filme em 30 s a 1 min
+
+- DeepL: 50 falas por pedido, 4 pedidos ao mesmo tempo (um filme de
+  ~1200 falas em cerca de 20–40 s).
+- Gemini: 80 falas por pedido, 4 ao mesmo tempo (cabe no limite grátis de
+  ~15 pedidos por minuto: cerca de 1 min).
+- Groq: 25 falas, um pedido de cada vez (o limite grátis de tokens por
+  minuto é pequeno; é o mais lento).
+
 ## 0.44.1 — Esc no PC faz de Voltar
 
 - No Windows, Esc fecha o que estiver aberto (janela, menu, lista rápida)
