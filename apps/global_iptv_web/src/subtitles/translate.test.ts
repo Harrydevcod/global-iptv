@@ -59,16 +59,16 @@ describe('tradução de legendas', () => {
       const b = JSON.parse(init!.body!);
       bodies.push({ model: b.model, effort: b.reasoning_effort });
       if (b.reasoning_effort) return bad('Unknown name "reasoning_effort"');
-      if (b.model === 'gemini-2.5-flash-lite') return bad('model not found', 404);
+      if (b.model === 'gemini-3.5-flash-lite') return bad('model not found', 404);
       return ok('["PT"]');
     };
     const t = new SubtitleTranslator(engines.gemini, 'k', http, 25, 0);
     const out = await t.translate([{ start: 0, end: 1, text: 'x' }]);
     expect(out[0].text).toBe('PT');
     expect(bodies).toEqual([
-      { model: 'gemini-2.5-flash-lite', effort: 'low' },
-      { model: 'gemini-2.5-flash-lite', effort: undefined },
-      { model: 'gemini-flash-lite-latest', effort: undefined },
+      { model: 'gemini-3.5-flash-lite', effort: 'low' },
+      { model: 'gemini-3.5-flash-lite', effort: undefined },
+      { model: 'gemini-3.1-flash-lite', effort: undefined },
     ]);
   });
 
@@ -88,5 +88,48 @@ describe('tradução de legendas', () => {
     t.onBatch = (from, texts) => got.push([from, texts]);
     await t.translate(['a', 'b', 'c'].map((text, i) => ({ start: i, end: i + 1, text })));
     expect(got).toEqual([[0, ['PT:a', 'PT:b']], [2, ['PT:c']]]);
+  });
+
+  it('segue o modelo que o serviço sugere e só avança uma vez com lotes em paralelo', async () => {
+    const used: string[] = [];
+    const http: Fetcher = async (_u, init) => {
+      const b = JSON.parse(init!.body!);
+      used.push(b.model);
+      if (b.model === 'gemini-3.5-flash-lite') {
+        await new Promise((r) => setTimeout(r, 5));
+        return { status: 404, bytes: async () => new TextEncoder().encode(JSON.stringify({ error: { message: 'This model models/gemini-3.5-flash-lite is no longer available. Please use models/gemini-9-lite.' } })) };
+      }
+      const lines = JSON.parse(b.messages[1].content) as string[];
+      return ok(JSON.stringify(lines.map((l) => `PT:${l}`)));
+    };
+    const t = new SubtitleTranslator(engines.gemini, 'k', http, 1, 0, 3);
+    const out = await t.translate(['a', 'b', 'c'].map((text, i) => ({ start: i, end: i + 1, text })));
+    expect(out.map((c) => c.text)).toEqual(['PT:a', 'PT:b', 'PT:c']);
+    expect(t.model).toBe('gemini-9-lite');
+    expect(used.filter((m) => m !== 'gemini-3.5-flash-lite').every((m) => m === 'gemini-9-lite')).toBe(true);
+  });
+
+  it('ao primeiro limite (429) passa a um lote de cada vez', async () => {
+    let active = 0;
+    const atStart: number[] = [];
+    let limited = false;
+    const http: Fetcher = async (_u, init) => {
+      active++;
+      atStart.push(active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      if (!limited) {
+        limited = true;
+        return { status: 429, bytes: async () => new Uint8Array() };
+      }
+      const lines = JSON.parse(JSON.parse(init!.body!).messages[1].content) as string[];
+      return ok(JSON.stringify(lines.map((l) => `PT:${l}`)));
+    };
+    const t = new SubtitleTranslator(engines.groq, 'k', http, 1, 0, 3);
+    const out = await t.translate(Array.from({ length: 9 }, (_, i) => ({ start: i, end: i + 1, text: 'x' + i })));
+    expect(out.every((c) => c.text.startsWith('PT:'))).toBe(true);
+    // Os 3 primeiros iam juntos; depois do 429 só vai um de cada vez.
+    expect(atStart.slice(0, 3)).toEqual([1, 2, 3]);
+    expect(atStart.slice(5).every((n) => n === 1)).toBe(true);
   });
 });

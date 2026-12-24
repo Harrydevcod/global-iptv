@@ -598,7 +598,7 @@ export function TranslateBadge() {
           {job.error ? tr('A tradução falhou') : job.running ? tr('A traduzir a legenda: {0}%', pct) : tr('Legenda traduzida')}
         </span>
       </div>
-      {(job.error || job.note) && <div className="mt-1 text-[12.5px] text-muted">{job.error || job.note}</div>}
+      {(job.error || job.note) && <div className="mt-1 text-[12.5px] text-muted">{[job.error, job.note].filter(Boolean).join(" ")}</div>}
       {job.running && (
         <div className="mt-2 h-[5px] rounded bg-[var(--c-white-20)]">
           <div className="h-[5px] rounded bg-accent" style={{ width: `${pct}%` }} />

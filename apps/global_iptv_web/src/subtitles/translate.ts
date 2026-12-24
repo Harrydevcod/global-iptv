@@ -14,7 +14,7 @@ export interface AiEngine {
 }
 
 export const engines: Record<AiEngine['id'], AiEngine> = {
-  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash-lite', fallbackModels: ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-flash-latest'] },
+  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-3.5-flash-lite', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'] },
   groq: { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', fallbackModels: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] },
 };
 
@@ -82,6 +82,8 @@ export class SubtitleTranslator {
   onWait?: (seconds: number) => void;
   private readonly models: string[];
   private modelIndex = 0;
+  /** Lotes ao mesmo tempo agora (desce para 1 ao primeiro limite grátis). */
+  private lanes: number;
   // O Gemini "pensa" muito por omissão e passava o tempo limite: pede-se pouco.
   private thinkLess: boolean;
   constructor(
@@ -93,6 +95,7 @@ export class SubtitleTranslator {
     private readonly parallel = 3,
   ) {
     this.models = [engine.model, ...engine.fallbackModels];
+    this.lanes = parallel;
     this.thinkLess = engine.id === 'gemini';
   }
 
@@ -108,10 +111,19 @@ export class SubtitleTranslator {
     for (let i = 0; i < cues.length; i += this.batchSize) starts.push(i);
     let next = 0;
     let done = 0;
-    const run = async () => {
-      while (next < starts.length && !this.cancelled) {
+    // Um lote falhou: não começa outros, mas os que já vão a caminho
+    // terminam e entram (ficam guardados para a próxima tentativa).
+    let failure: unknown = null;
+    const run = async (lane: number) => {
+      while (next < starts.length && !this.cancelled && failure === null && lane < this.lanes) {
         const i = starts[next++];
-        const texts = await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target);
+        let texts: string[];
+        try {
+          texts = await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target);
+        } catch (e) {
+          if (failure === null) failure = e;
+          return;
+        }
         if (this.cancelled) return;
         texts.forEach((t, k) => (out[i + k] = t));
         this.onBatch?.(i, texts);
@@ -119,7 +131,8 @@ export class SubtitleTranslator {
         onProgress?.(done, cues.length);
       }
     };
-    await Promise.all(Array.from({ length: Math.min(this.parallel, starts.length) }, run));
+    await Promise.all(Array.from({ length: Math.min(this.parallel, starts.length) }, (_, lane) => run(lane)));
+    if (failure !== null) throw failure;
     if (this.cancelled) throw new SubtitleError(tr('Tradução cancelada.'));
     return cues.map((c, i) => ({ ...c, text: out[i] ?? c.text }));
   }
@@ -132,15 +145,35 @@ export class SubtitleTranslator {
     return [...(await this.batch(lines.slice(0, half), target)), ...(await this.batch(lines.slice(half), target))];
   }
 
+  /**
+   * O modelo [used] foi recusado: passa ao seguinte, ou ao que o próprio
+   * serviço sugere ("use models/x"). Com vários lotes ao mesmo tempo, só o
+   * primeiro a falhar com o modelo em uso avança a lista.
+   */
+  private nextModel(used: string, detail: string): boolean {
+    if (used !== this.models[this.modelIndex]) return true;
+    const hint = /use models\/([A-Za-z0-9.-]+)/.exec(detail)?.[1]?.replace(/\.$/, '');
+    if (hint && !this.models.includes(hint)) this.models.splice(this.modelIndex + 1, 0, hint);
+    if (this.modelIndex >= this.models.length - 1) return false;
+    this.modelIndex++;
+    return true;
+  }
+
+  /** Modelo em uso (para testes e para o ecrã). */
+  get model(): string {
+    return this.models[this.modelIndex];
+  }
+
   private async ask(lines: string[], target: string): Promise<string[] | null> {
     const system =
       `És um tradutor profissional de legendas. Traduz cada elemento do array JSON para ${target}, natural e curto como uma legenda. ` +
       `Mantém quebras de linha (\\n) e etiquetas como <i>. Não juntes nem separes elementos. ` +
       `Responde só com um array JSON com ${lines.length} textos, pela mesma ordem.`;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 5; attempt++) {
       if (this.cancelled) return lines;
+      const used = this.models[this.modelIndex];
       const body = JSON.stringify({
-        model: this.models[this.modelIndex],
+        model: used,
         temperature: 0.2,
         messages: [
           { role: 'system', content: system },
@@ -159,14 +192,13 @@ export class SubtitleTranslator {
         if (!(e instanceof AiTimeout)) throw e;
         // Lote grande demais para o tempo: parte em dois; com uma linha, outro modelo.
         if (lines.length > 1) return null;
-        if (this.modelIndex < this.models.length - 1) {
-          this.modelIndex++;
-          continue;
-        }
+        if (this.nextModel(used, '')) continue;
         throw e;
       }
       if (r.status === 401 || r.status === 403) throw new SubtitleError(tr('{0} recusou a chave. Confirme-a em Definições.', this.engine.name));
       if (r.status === 429 || r.status >= 500) {
+        // Limite grátis por minuto: um lote de cada vez e esperas maiores.
+        if (r.status === 429) this.lanes = 1;
         const wait = this.retryWait * (attempt + 1);
         this.onWait?.(Math.round(wait / 1000));
         await sleep(wait);
@@ -183,8 +215,7 @@ export class SubtitleTranslator {
           attempt--;
           continue;
         }
-        if ((r.status === 404 || (r.status === 400 && /model/i.test(detail))) && this.modelIndex < this.models.length - 1) {
-          this.modelIndex++;
+        if ((r.status === 404 || (r.status === 400 && /model/i.test(detail))) && this.nextModel(used, detail)) {
           attempt--;
           continue;
         }

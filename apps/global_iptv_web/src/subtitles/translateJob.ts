@@ -86,29 +86,55 @@ export async function startTranslation(engine: AiEngine, key: string, target: st
     return;
   }
   // Cópia que o vídeo passa a usar; cada lote traduzido muda-a no sítio.
+  // O que já foi traduzido numa tentativa anterior (falhada ou cancelada)
+  // fica guardado e não se volta a pedir.
+  const pk = 'part|' + ck;
+  const part = await readList<{ texts: string[]; done: number[] }>(pk).catch(() => null);
   const live = original.map((c) => ({ ...c }));
+  const done = new Set<number>();
+  if (part && part.texts.length === original.length) {
+    for (const i of part.done) {
+      if (live[i]) {
+        live[i].text = part.texts[i];
+        done.add(i);
+      }
+    }
+  }
+  const todo = original.map((_, i) => i).filter((i) => !done.has(i));
   video.setExternal(live, `${base} (${suffix}…)`);
   const still = () => video.externalCues() === live;
+  remember(pk);
+  const savePart = () => writeList(pk, { texts: live.map((c) => c.text), done: [...done] }).catch(() => undefined);
   worker = new SubtitleTranslator(engine, key);
   const w = worker;
   w.onBatch = (from, texts) => {
     if (!still()) return w.cancel();
     texts.forEach((t, k) => {
-      if (live[from + k]) live[from + k].text = t;
+      const i = todo[from + k];
+      if (i !== undefined && live[i]) {
+        live[i].text = t;
+        done.add(i);
+      }
     });
+    void savePart();
   };
   w.onWait = (s) => set({ note: tr('{0} pediu uma pausa (limite grátis). A continuar daqui a {1} s…', engine.name, s) });
-  set({ running: true, done: 0, total: original.length, note: '', error: '' });
+  set({ running: true, done: done.size, total: original.length, note: '', error: '' });
   try {
-    const out = await w.translate(original, target, (d, t) => set({ done: d, total: t, note: '' }));
-    if (worker !== w) return;
-    await writeList(ck, out.map((c) => c.text));
+    await w.translate(todo.map((i) => original[i]), target, () => set({ done: done.size, total: original.length, note: '' }));
+    if (worker !== w) throw new Error('cancelada');
+    await writeList(ck, live.map((c) => c.text));
+    void deleteList(pk);
     remember(ck);
     if (still()) video.setExternal(live, `${base} (${suffix})`);
     set({ running: false, done: original.length, note: tr('Legenda traduzida e guardada.') });
   } catch (e) {
+    // Falhou ou foi cancelada: volta à legenda original (a parte traduzida
+    // fica guardada para a próxima vez).
+    await savePart();
+    if (still()) video.setExternal(original, label);
     if (worker !== w) return;
-    set({ running: false, error: describeError(e), note: '' });
+    set({ running: false, error: describeError(e), note: done.size ? tr('{0} de {1} falas já traduzidas ficaram guardadas.', done.size, original.length) : '' });
   } finally {
     if (worker === w) worker = null;
   }

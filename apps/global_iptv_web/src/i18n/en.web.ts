@@ -487,4 +487,5 @@ export const enWeb: Record<string, string> = {
   "Ponha a chave grátis do Gemini ou do Groq em Definições > Chaves de API.": "Add a free Gemini or Groq key in Settings > API keys.",
   "Usada a tradução guardada na TV.": "Using the translation saved on the TV.",
   "{0} pediu uma pausa (limite grátis). A continuar daqui a {1} s…": "{0} asked for a pause (free limit). Continuing in {1} s…",
+  "{0} de {1} falas já traduzidas ficaram guardadas.": "{0} of {1} lines already translated were saved.",
 };

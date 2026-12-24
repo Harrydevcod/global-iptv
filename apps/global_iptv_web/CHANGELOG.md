@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.38.2
+
+- Tradução de legendas: o Gemini usa o modelo 3.5 Flash-Lite (os 2.5 fecharam a chaves novas) e segue o modelo que o próprio serviço indicar.
+- Ao primeiro limite grátis, a tradução passa a uma parte de cada vez e tenta até 5 vezes, com esperas maiores.
+- Se a tradução falhar ou for cancelada, a legenda original volta ao vídeo. O que já estava traduzido fica guardado e não se volta a pedir.
+
 ## 0.38.1
 
 - Tradução de legendas mais rápida: o Gemini usa agora o modelo Flash-Lite e traduz três partes ao mesmo tempo.
