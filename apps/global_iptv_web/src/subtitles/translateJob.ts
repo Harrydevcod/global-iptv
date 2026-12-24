@@ -7,7 +7,7 @@ import { video } from '../player';
 import { tr } from '../i18n';
 import { describeError } from './online';
 import type { Cue } from './parse';
-import { SubtitleTranslator, type AiEngine } from './translate';
+import { SubtitleTranslator, enginePace, type AiEngine } from './translate';
 
 export interface JobState {
   running: boolean;
@@ -105,7 +105,7 @@ export async function startTranslation(engine: AiEngine, key: string, target: st
   const still = () => video.externalCues() === live;
   remember(pk);
   const savePart = () => writeList(pk, { texts: live.map((c) => c.text), done: [...done] }).catch(() => undefined);
-  worker = new SubtitleTranslator(engine, key);
+  worker = new SubtitleTranslator(engine, key, undefined, enginePace[engine.id].batch, undefined, enginePace[engine.id].parallel);
   const w = worker;
   w.onBatch = (from, texts) => {
     if (!still()) return w.cancel();

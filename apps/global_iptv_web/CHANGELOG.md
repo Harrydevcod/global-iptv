@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.38.6
+
+- Tradução de legendas mais rápida: o Gemini traduz 80 falas por pedido, 4 pedidos ao mesmo tempo. O Groq faz um pedido de cada vez, para não passar o limite grátis.
+
 ## 0.38.5
 
 - Teclas: Return volta atrás e, no Início, pergunta "Sair da app?" antes de fechar. Exit fecha a app logo.

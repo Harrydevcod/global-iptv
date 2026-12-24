@@ -13,6 +13,12 @@ export interface AiEngine {
   fallbackModels: string[];
 }
 
+/** Falas por pedido e pedidos ao mesmo tempo, por motor (igual à app PC/Android 0.44.3). */
+export const enginePace: Record<AiEngine['id'], { batch: number; parallel: number }> = {
+  gemini: { batch: 80, parallel: 4 },
+  groq: { batch: 25, parallel: 1 },
+};
+
 export const engines: Record<AiEngine['id'], AiEngine> = {
   gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-3.5-flash-lite', fallbackModels: ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'] },
   groq: { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', fallbackModels: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] },
