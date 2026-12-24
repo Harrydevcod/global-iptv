@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.40.3 — Tradução de legendas com IA sem "demorou a responder"
+
+- O Gemini levava mais de 25 s a traduzir cada bloco e a app desistia.
+  Agora espera até 90 s, pede menos raciocínio ao Gemini (resposta mais
+  rápida), envia blocos de 25 falas e, se um bloco ainda demorar, parte-o
+  em dois em vez de parar a tradução.
+
 ## 0.40.2 — Botões dentro da pré-visualização
 
 - Na pré-visualização (TV em direto, filmes e séries), ecrã inteiro e

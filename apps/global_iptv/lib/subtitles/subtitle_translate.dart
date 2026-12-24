@@ -49,6 +49,20 @@ class AiEngine {
   static AiEngine byId(String id) => id == 'groq' ? groq : gemini;
 }
 
+/// A IA pode levar mais de 25 s a traduzir um bloco: espera até 90 s.
+Future<SubtitleHttpReply> _slowHttp(
+  String method,
+  Uri url, {
+  Map<String, String> headers = const {},
+  Object? body,
+}) => defaultSubtitleHttp(
+  method,
+  url,
+  headers: headers,
+  body: body,
+  timeout: const Duration(seconds: 90),
+);
+
 /// Mensagem de erro curta da resposta (campo error.message das APIs
 /// compatíveis com OpenAI), até 160 caracteres.
 String _errorText(SubtitleHttpReply reply) {
@@ -91,12 +105,13 @@ class SubtitleTranslator {
     required this.engine,
     required this.apiKey,
     SubtitleHttp? http,
-    this.batchSize = 40,
+    this.batchSize = 25,
     this.retryWait = const Duration(seconds: 20),
-  }) : _http = http ?? defaultSubtitleHttp;
+  }) : _http = http ?? _slowHttp;
   final AiEngine engine;
   final String apiKey;
   final SubtitleHttp _http;
+  late bool _thinkLess = engine.id == 'gemini';
   final int batchSize;
   final Duration retryWait;
   bool _cancelled = false;
@@ -161,16 +176,31 @@ class SubtitleTranslator {
         },
         {'role': 'user', 'content': jsonEncode(lines)},
       ],
+      // Menos "raciocínio" = resposta mais rápida (o Gemini pensa muito
+      // por omissão e chegava a passar o limite de tempo).
+      if (_thinkLess) 'reasoning_effort': 'low',
     };
     for (var attempt = 0; attempt < 3; attempt++) {
       if (_cancelled) return lines;
       body['model'] = model;
-      final reply = await _http(
-        'POST',
-        engine.endpoint,
-        headers: {'Authorization': 'Bearer ${apiKey.trim()}'},
-        body: body,
-      );
+      final SubtitleHttpReply reply;
+      try {
+        reply = await _http(
+          'POST',
+          engine.endpoint,
+          headers: {'Authorization': 'Bearer ${apiKey.trim()}'},
+          body: body,
+        );
+      } on SubtitleTimeoutException {
+        // Bloco grande demais para o tempo: parte em dois (ver
+        // _translateBatch); com uma linha só, tenta o modelo seguinte.
+        if (lines.length > 1) return null;
+        if (_modelIndex < _models.length - 1) {
+          _modelIndex++;
+          continue;
+        }
+        rethrow;
+      }
       if (reply.status == 401 || reply.status == 403) {
         throw SubtitleProviderException(
           tr('{0} recusou a chave. Confirme-a nas definições.', [engine.name]),
@@ -187,6 +217,13 @@ class SubtitleTranslator {
         throw SubtitleProviderException(
           tr('{0} recusou a chave. Confirme-a nas definições.', [engine.name]),
         );
+      }
+      // Um modelo que não aceite reasoning_effort: repete sem ele.
+      if (reply.status == 400 && _thinkLess) {
+        _thinkLess = false;
+        body.remove('reasoning_effort');
+        attempt--;
+        continue;
       }
       final modelGone =
           reply.status == 404 ||

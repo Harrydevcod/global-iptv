@@ -32,6 +32,7 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
   Uri url, {
   Map<String, String> headers = const {},
   Object? body,
+  Duration timeout = const Duration(seconds: 25),
 }) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   try {
@@ -42,7 +43,7 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
-    final response = await request.close().timeout(const Duration(seconds: 25));
+    final response = await request.close().timeout(timeout);
     final out = BytesBuilder(copy: false);
     await for (final chunk in response) {
       out.add(chunk);
@@ -54,10 +55,16 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
   } on SocketException {
     throw SubtitleProviderException(tr('Sem ligação ao serviço.'));
   } on TimeoutException {
-    throw SubtitleProviderException(tr('O serviço demorou a responder.'));
+    throw SubtitleTimeoutException(tr('O serviço demorou a responder.'));
   } finally {
     client.close(force: true);
   }
+}
+
+/// O serviço não respondeu a tempo (a tradução tenta de novo com menos
+/// linhas de cada vez).
+class SubtitleTimeoutException extends SubtitleProviderException {
+  const SubtitleTimeoutException(super.message);
 }
 
 class SubtitleProviderException implements Exception {
