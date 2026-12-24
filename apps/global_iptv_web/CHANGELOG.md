@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.34.2
+
+- Procurar legendas: "IT" (Itália) também sai do título quando vem como sigla ("IT - ", "|IT|", "[IT]", "IT:"). Sem separador fica, porque pode ser o próprio título ("IT", de Stephen King).
+
 ## 0.34.1
 
 - Procurar legendas: as siglas de língua ou país que vêm no título ("EN - ", "PT|", "[PT-BR]", "4K-FR", "… EN" no fim) saem antes de procurar, para encontrar a legenda certa à primeira.

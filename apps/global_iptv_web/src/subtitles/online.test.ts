@@ -21,6 +21,14 @@ describe('legendas online', () => {
       ['The Matrix - PT', 'The Matrix'],
       ['Matrix (EN)', 'Matrix'],
       ['It Follows', 'It Follows'],
+      ['IT - La grande bellezza', 'La grande bellezza'],
+      ['|IT| Gomorra S01E01', 'Gomorra'],
+      ['[IT] Suburra', 'Suburra'],
+      ['IT: Il Divo', 'Il Divo'],
+      ['ITA - Perfetti sconosciuti', 'Perfetti sconosciuti'],
+      ['IT (2017)', 'IT'],
+      ['IT Chapter Two', 'IT Chapter Two'],
+      ['IT Capítulo Dois - PT', 'IT Capítulo Dois'],
       ['PT', 'PT'],
     ]) expect(queryFromTitle(raw).title).toBe(title);
   });

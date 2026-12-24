@@ -40,17 +40,22 @@ const TAG = String.raw`[A-Z0-9]{2,6}(?:-[A-Z]{2})?`;
 const LEAD = new RegExp(String.raw`^[\s\-|:•·]*(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?(?:\s*[-|:•·]\s*|\s+)`);
 const TRAIL = new RegExp(String.raw`(?:\s*[-|:•·]\s*|\s+)(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?\s*$`);
 
+// Siglas que também são títulos ("IT", de Stephen King): só saem com separador
+// ou entre parênteses ("IT - ", "|IT|", "[IT]", "IT:"), nunca soltas.
+const NEEDS_MARK = new Set(['IT']);
+const marked = (m: RegExpExecArray): boolean => /[-|:•·[\]()]/.test(m[0]);
+
 /** Tira siglas de língua/país do início e do fim do título (várias seguidas também). */
 export function stripLangTags(title: string): string {
   let t = title;
   for (let i = 0; i < 4; i++) {
     const m = LEAD.exec(t);
-    if (!m || !LANG_TAGS.has(m[1]) || !t.slice(m[0].length).trim()) break;
+    if (!m || !LANG_TAGS.has(m[1]) || (NEEDS_MARK.has(m[1]) && !marked(m)) || !t.slice(m[0].length).trim()) break;
     t = t.slice(m[0].length);
   }
   for (let i = 0; i < 4; i++) {
     const m = TRAIL.exec(t);
-    if (!m || !LANG_TAGS.has(m[1]) || !t.slice(0, m.index).trim()) break;
+    if (!m || !LANG_TAGS.has(m[1]) || (NEEDS_MARK.has(m[1]) && !marked(m)) || !t.slice(0, m.index).trim()) break;
     t = t.slice(0, m.index);
   }
   return t.trim();
