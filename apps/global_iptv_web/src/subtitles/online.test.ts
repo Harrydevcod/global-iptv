@@ -27,8 +27,9 @@ describe('legendas online', () => {
       ['IT: Il Divo', 'Il Divo'],
       ['ITA - Perfetti sconosciuti', 'Perfetti sconosciuti'],
       ['IT (2017)', 'IT'],
-      ['IT Chapter Two', 'IT Chapter Two'],
-      ['IT Capítulo Dois - PT', 'IT Capítulo Dois'],
+      ['IT Chapter Two', 'Chapter Two'],
+      ['IT Capítulo Dois - PT', 'Capítulo Dois'],
+      ['Gomorra IT', 'Gomorra'],
       ['PT', 'PT'],
     ]) expect(queryFromTitle(raw).title).toBe(title);
   });

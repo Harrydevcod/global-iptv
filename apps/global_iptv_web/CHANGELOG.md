@@ -5,7 +5,7 @@ linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
 ## 0.34.2
 
-- Procurar legendas: "IT" (Itália) também sai do título quando vem como sigla ("IT - ", "|IT|", "[IT]", "IT:"). Sem separador fica, porque pode ser o próprio título ("IT", de Stephen King).
+- Procurar legendas: todas as siglas de língua e país saem do título, também "IT" (Itália), com ou sem separador ("IT - ", "|IT|", "[IT]", "IT Gomorra", "Gomorra IT"). Palavras escritas em minúsculas, como "It Follows", não são siglas e ficam.
 
 ## 0.34.1
 
