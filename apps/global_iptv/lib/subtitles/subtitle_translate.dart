@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../core/api_keys.dart';
 import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
 import '../l10n/strings.dart';
@@ -47,7 +48,22 @@ class AiEngine {
     keyHelp: tr('Chave grátis em console.groq.com → API Keys.'),
   );
 
-  static AiEngine byId(String id) => id == 'groq' ? groq : gemini;
+  /// DeepL não é IA de conversa: tem API própria (lista de textos).
+  static final deepl = AiEngine(
+    id: 'deepl',
+    name: 'DeepL',
+    endpoint: Uri.parse('https://api-free.deepl.com/v2/translate'),
+    model: 'deepl',
+    keyHelp: tr(
+      'Chave grátis em deepl.com/pro-api → DeepL API Free (500 mil caracteres por mês).',
+    ),
+  );
+
+  static AiEngine byId(String id) => switch (id) {
+    'groq' => groq,
+    'deepl' => deepl,
+    _ => gemini,
+  };
 }
 
 /// A IA pode levar mais de 25 s a traduzir um bloco: espera até 45 s
@@ -157,6 +173,7 @@ class SubtitleTranslator {
     void Function(List<String?> texts)? onPartial,
     List<String?>? previous,
   }) async {
+    _targetCode = targetCode;
     final total = doc.cues.length;
     final out = List<String?>.generate(
       total,
@@ -217,7 +234,73 @@ class SubtitleTranslator {
     ];
   }
 
+  /// Código da língua de destino da tradução em curso (ex.: pt-PT).
+  String _targetCode = 'pt-PT';
+
+  /// DeepL: lista de textos num só pedido; quebras de linha vão como <br>.
+  Future<List<String>?> _askDeepl(List<String> lines) async {
+    final key = apiKey.trim();
+    final body = {
+      'text': [for (final l in lines) l.replaceAll('\n', '<br>')],
+      'target_lang': _targetCode.toUpperCase() == 'PT-BR' ? 'PT-BR' : 'PT-PT',
+      'tag_handling': 'html',
+    };
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (_cancelled) return lines;
+      final reply = await _http(
+        'POST',
+        Uri.parse('${deeplBase(key)}/v2/translate'),
+        headers: {'Authorization': 'DeepL-Auth-Key $key'},
+        body: body,
+      );
+      if (reply.status == 401 || reply.status == 403) {
+        throw SubtitleProviderException(
+          tr('{0} recusou a chave. Confirme-a nas definições.', [engine.name]),
+        );
+      }
+      if (reply.status == 456) {
+        throw SubtitleProviderException(
+          tr(
+            'Acabaram os caracteres grátis do DeepL este mês. Use o Gemini ou o Groq.',
+          ),
+        );
+      }
+      if (reply.status == 429 || reply.status >= 500) {
+        await Future<void>.delayed(retryWait * (attempt + 1));
+        continue;
+      }
+      if (reply.status != 200) {
+        final detail = _errorText(reply);
+        throw SubtitleProviderException(
+          detail.isEmpty
+              ? tr('{0} respondeu {1}.', [engine.name, reply.status])
+              : tr('{0} respondeu {1}: {2}', [
+                  engine.name,
+                  reply.status,
+                  detail,
+                ]),
+        );
+      }
+      final data = reply.json;
+      final list = data is Map ? data['translations'] : null;
+      if (list is! List || list.length != lines.length) return null;
+      return [
+        for (final t in list)
+          '${(t as Map)['text'] ?? ''}'.replaceAll(
+            RegExp(r'\s*<br\s*/?>\s*', caseSensitive: false),
+            '\n',
+          ),
+      ];
+    }
+    throw SubtitleProviderException(
+      tr('{0} está ocupado (limite grátis). Tente daqui a pouco.', [
+        engine.name,
+      ]),
+    );
+  }
+
   Future<List<String>?> _ask(List<String> lines, String target) async {
+    if (engine.id == 'deepl') return _askDeepl(lines);
     final body = {
       'model': model,
       'temperature': 0.2,

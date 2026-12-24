@@ -21,6 +21,9 @@ void main() {
   test('reconhece o serviço pelo formato da chave', () {
     expect(ApiKeyVault.detect(gemini), [ApiService.gemini, ApiService.youtube]);
     expect(ApiKeyVault.detect(' "$groq" '), [ApiService.groq]);
+    expect(ApiKeyVault.detect('11111111-2222-3333-4444-555555555555:fx'), [
+      ApiService.deepl,
+    ]);
     expect(ApiKeyVault.detect(tmdb).first, ApiService.tmdb);
     expect(
       ApiKeyVault.detect('eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIxIn0.abc_DEF-1'),
@@ -206,6 +209,12 @@ void main() {
     expect(vault.has(ApiService.gemini), isFalse);
 
     // Apagar pede confirmação.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('apagar-youtube')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('apagar-youtube')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));

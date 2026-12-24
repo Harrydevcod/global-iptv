@@ -45,8 +45,8 @@ const enStrings = <String, String>{
   '"Continuar a ver" apagado.': '"Continue watching" cleared.',
   '"{0}" adicionado às Transferências.': '"{0}" added to Downloads.',
   '"{0}" foi removida.': '"{0}" was removed.',
-  '"{0}" tem {1} falas. A tradução usa uma IA gratuita com a sua chave, guardada só neste aparelho.':
-      '"{0}" has {1} lines. Translation uses a free AI with your key, stored only on this device.',
+  '"{0}" tem {1} falas. A tradução usa um serviço gratuito (Gemini, Groq ou DeepL) com a sua chave, guardada só neste aparelho.':
+      '"{0}" has {1} lines. Translation uses a free service (Gemini, Groq or DeepL) with your key, stored only on this device.',
   '1.ª imagem': '1st frame',
   '2 canais': '2 channels',
   '4 canais': '4 channels',
@@ -1293,4 +1293,11 @@ const enStrings = <String, String>{
       'Translating subtitle {0} % ({1} of {2})',
   'A legenda traduzida aparece no vídeo à medida que avança e fica guardada neste aparelho.':
       'The translated subtitle appears on the video as it progresses and is saved on this device.',
+  'Chave grátis em deepl.com/pro-api → DeepL API Free (500 mil caracteres por mês).':
+      'Free key at deepl.com/pro-api → DeepL API Free (500,000 characters a month).',
+  'Acabaram os caracteres grátis do DeepL este mês. Use o Gemini ou o Groq.':
+      'DeepL free characters are used up this month. Use Gemini or Groq.',
+  'DeepL': 'DeepL',
+  'Tradução de legendas (500 mil caracteres grátis por mês)':
+      'Subtitle translation (500,000 free characters a month)',
 };

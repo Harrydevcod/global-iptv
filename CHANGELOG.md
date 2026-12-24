@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.43.0 — DeepL na tradução de legendas
+
+- Traduzir legenda tem um 3.º motor, o DeepL (como no Subtitle Edit), ao
+  lado do Gemini e do Groq. Chave grátis em deepl.com/pro-api (DeepL API
+  Free, 500 mil caracteres por mês); a app reconhece-a ao colar e testa-a
+  em Definições > Chaves de API. O motor escolhido fica lembrado.
+- O Google Tradutor sem chave (outra opção do Subtitle Edit) não foi
+  incluído: o Google recusa estes pedidos automáticos.
+
 ## 0.42.0 — Tradução de legendas em segundo plano
 
 - Traduzir já não prende o ecrã: a janela só escolhe a língua e a chave, e

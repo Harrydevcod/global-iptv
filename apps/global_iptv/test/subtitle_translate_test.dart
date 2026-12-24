@@ -277,4 +277,42 @@ void main() {
     expect(await cache.load(key), ['a', null]);
     await dir.delete(recursive: true);
   });
+
+  test('DeepL: lista de textos, servidor grátis e quebras de linha', () async {
+    Uri? used;
+    Map? sent;
+    final t = SubtitleTranslator(
+      engine: AiEngine.deepl,
+      apiKey: '11111111-2222-3333-4444-555555555555:fx',
+      http: (method, url, {headers = const {}, body}) async {
+        used = url;
+        sent = body as Map;
+        expect(headers['Authorization'], startsWith('DeepL-Auth-Key '));
+        final texts = (body['text'] as List).cast<String>();
+        return SubtitleHttpReply(
+          200,
+          Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'translations': [
+                  for (final x in texts) {'text': x.replaceAll('Hello', 'Olá')},
+                ],
+              }),
+            ),
+          ),
+        );
+      },
+    );
+    final doc = SubtitleDocument(
+      cues: [
+        SubtitleCue(Duration.zero, const Duration(seconds: 1), 'Hello\nyou'),
+      ],
+      label: 'x.srt',
+    );
+    final out = await t.translate(doc, targetCode: 'pt-BR');
+    expect(used!.host, 'api-free.deepl.com');
+    expect(sent!['target_lang'], 'PT-BR');
+    expect((sent!['text'] as List).first, 'Hello<br>you');
+    expect(out.cues.first.text, 'Olá\nyou');
+  });
 }

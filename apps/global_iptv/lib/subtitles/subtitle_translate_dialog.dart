@@ -75,9 +75,9 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
         if (!mounted) return;
         setState(() {
           loading = false;
-          engineId = settings.aiProvider;
-          keyField.text = settings.aiKey;
-          editingKey = settings.aiKey.trim().isEmpty;
+          engineId = settings.translateWith;
+          keyField.text = settings.keyFor(engineId);
+          editingKey = keyField.text.trim().isEmpty;
         });
       }),
     );
@@ -91,14 +91,13 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
 
   Future<void> start() async {
     if (keyField.text.trim().isEmpty) return;
-    settings
-      ..aiProvider = engineId
-      ..aiKey = keyField.text.trim();
-    unawaited(settings.save());
+    final key = keyField.text.trim();
+    await settings.saveTranslate(engineId, key);
+    if (!mounted) return;
     final translator = SubtitleTranslator(
-      // save() já trocou o fornecedor se a chave for do outro.
-      engine: AiEngine.byId(settings.aiProvider),
-      apiKey: settings.aiKey,
+      // saveTranslate() já trocou o motor se a chave for de outro.
+      engine: AiEngine.byId(settings.translateEngine),
+      apiKey: key,
       http: widget.http,
       retryWait: widget.retryWait,
     );
@@ -122,7 +121,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       children: [
         Text(
           tr(
-            '"{0}" tem {1} falas. A tradução usa uma IA gratuita com a sua chave, guardada só neste aparelho.',
+            '"{0}" tem {1} falas. A tradução usa um serviço gratuito (Gemini, Groq ou DeepL) com a sua chave, guardada só neste aparelho.',
             [widget.doc.label, widget.doc.cues.length],
           ),
         ),
@@ -147,6 +146,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
             segments: [
               ButtonSegment(value: 'gemini', label: Text(tr('Gemini'))),
               ButtonSegment(value: 'groq', label: Text(tr('Groq'))),
+              ButtonSegment(value: 'deepl', label: Text(tr('DeepL'))),
             ],
             selected: {engineId},
             onSelectionChanged: (s) => setState(() {
