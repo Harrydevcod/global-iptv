@@ -499,4 +499,7 @@ export const enWeb: Record<string, string> = {
   "O PC recusou o código. Confirme os 6 dígitos.": "The PC refused the code. Check the 6 digits.",
   "Receber": "Receive",
   "{0} chaves recebidas do PC": "{0} keys received from the PC",
+  "Sair da app?": "Exit the app?",
+  "Sair": "Exit",
+  "Ficar": "Stay",
 };

@@ -209,10 +209,13 @@ export function App() {
     if (list.length) setDialog({ kind: 'news', releases: list });
   }, []);
 
+  // No primeiro ecrã, Voltar pergunta antes de fechar (pedido do utilizador);
+  // a tecla Exit do comando continua a fechar logo (é do próprio Tizen).
+  const [askExit, setAskExit] = useState(false);
   const back = useCallback(() => {
     setStack((s) => {
       if (s.length > 1) return s.slice(0, -1);
-      exitApp();
+      setAskExit(true);
       return s;
     });
   }, []);
@@ -472,6 +475,18 @@ export function App() {
             onClose={() => setDialog(null)}
           />
         )
+      )}
+      {askExit && (
+        <ConfirmDialog
+          spec={{
+            icon: 'logout',
+            title: tr('Sair da app?'),
+            primary: { label: tr('Sair'), icon: 'logout', onPress: () => exitApp() },
+            secondary: { label: tr('Ficar'), onPress: () => setAskExit(false) },
+            focusSecondary: true,
+          }}
+          onClose={() => setAskExit(false)}
+        />
       )}
       {opMessage && !dialog && !alert && route.name === 'home' && (
         <ConfirmDialog
