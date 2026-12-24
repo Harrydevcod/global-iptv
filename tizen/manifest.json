@@ -1,16 +1,13 @@
 {
-  "build": 1798077467,
-  "version": "0.32.0",
-  "commit": "147f732",
-  "file": "app-1798077467.js",
-  "size": 1624947,
-  "sig": "f1eHeVb5K2SZ8PaIGxe3qFLdEtQOG8E10WtV+1wfDM+iRygVthrJR7GDFSgW2reHZCeZe4oEPAu6hB2rVJs2BA==",
+  "build": 1798083314,
+  "version": "0.33.0",
+  "commit": "3548612",
+  "file": "app-1798083314.js",
+  "size": 1629176,
+  "sig": "XbtIn7Be0nm8NDRbk2uJdhi57blEOX/Cvd/3ZyRKTL7g/ktWsIHopHdxyRSin1rs9/TGNPA1495pu1FFpwN9DQ==",
   "shell": 1,
   "notes": [
-    "Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, OpenSubtitles, SubDL) num só sítio, guardadas cifradas nesta TV. As que estavam em claro passam para lá sozinhas.",
-    "Basta escrever ou colar a chave: a app reconhece de que serviço é, testa-a e diz se é válida. No ecrã só aparecem os 4 últimos caracteres.",
-    "Gemini e Groq podem ter chave os dois: se a IA preferida recusar a chave, usa a outra. Trocar de IA já não apaga a chave.",
-    "Ao guardar uma chave aparece uma janela a confirmar: guardada e válida, recusada (com opção de a apagar) ou guardada sem teste. Trocar uma chave que já existe e apagar uma chave pedem confirmação.",
-    "As chaves voltam a ser testadas sozinhas uma vez por semana. A chave do TMDB também aceita o token v4."
+    "Privacidade: favoritos, recentes, \"Continuar a ver\" e o endereço do guia XMLTV passam a ficar cifrados na TV. Nas cópias dos catálogos, o utilizador e a palavra-passe saem dos endereços dos canais das listas M3U. Os nomes guardados já não mostram o servidor nem o utilizador. Tudo o que já estava guardado passa sozinho para o formato novo.",
+    "Legendas do SubDL: a descarga aceita os endereços novos do SubDL e tenta outra vez com a sua chave. Quando o site bloqueia, a mensagem diz isso e sugere o OpenSubtitles."
   ]
 }
