@@ -439,6 +439,7 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
   const [results, setResults] = useState<SubtitleResult[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
+  const [queryTitle, setQueryTitle] = useState(() => queryFromTitle(title).title);
 
   useBack(() => {
     onDone();
@@ -451,7 +452,17 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
       return;
     }
     let alive = true;
-    void searchAll(queryFromTitle(title, onlineLangs()), providers).then(({ results: r, errors: e }) => {
+    void (async () => {
+      const clean = queryFromTitle(title, onlineLangs());
+      let { results: r, errors: e } = await searchAll(clean, providers);
+      // Nada com o título limpo: tenta com as siglas (podem fazer parte do nome).
+      const raw = queryFromTitle(title, onlineLangs(), true);
+      if (!r.length && raw.title !== clean.title && alive) {
+        setQueryTitle(raw.title);
+        ({ results: r, errors: e } = await searchAll(raw, providers));
+      }
+      return { results: r, errors: e };
+    })().then(({ results: r, errors: e }) => {
       if (!alive) return;
       setResults(r.slice(0, 60));
       setErrors(e);
@@ -482,7 +493,7 @@ function OnlinePicker({ title, onDone }: { title: string; onDone(): void }) {
         <Icon name="search" size={24} />
         <span className="ml-3 text-[20px] font-bold">{tr('Legendas online')}</span>
       </div>
-      <Note>{queryFromTitle(title).title}</Note>
+      <Note>{queryTitle}</Note>
       {!providers.length ? (
         <Note>{tr('Ponha a chave grátis do OpenSubtitles ou do SubDL em Definições > Legendas online.')}</Note>
       ) : results === null || busy ? (

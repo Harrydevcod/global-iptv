@@ -40,10 +40,19 @@ const TAG = String.raw`[A-Z0-9]{2,6}(?:-[A-Z]{2})?`;
 const LEAD = new RegExp(String.raw`^[\s\-|:•·]*(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?(?:\s*[-|:•·]\s*|\s+)`);
 const TRAIL = new RegExp(String.raw`(?:\s*[-|:•·]\s*|\s+)(?:[|\[(]\s*)?(${TAG})(?:\s*[|\])])?\s*$`);
 
+// Siglas que também são palavras: seguidas de ":" no início fazem parte do
+// título ("IT: Capítulo Dois", "Up: Altamente"), como na app PC/Android 0.38.7.
+const WORD_TAGS = new Set(['IT', 'UP', 'US', 'NO', 'IN', 'TOP', 'TV']);
+const wordWithColon = (t: string): boolean => {
+  const m = /^\s*([A-Z]{2,3})\s*:/.exec(t);
+  return !!m && WORD_TAGS.has(m[1]);
+};
+
 /** Tira siglas de língua/país do início e do fim do título (várias seguidas também). */
 export function stripLangTags(title: string): string {
   let t = title;
   for (let i = 0; i < 4; i++) {
+    if (wordWithColon(t)) break;
     const m = LEAD.exec(t);
     if (!m || !LANG_TAGS.has(m[1]) || !t.slice(m[0].length).trim()) break;
     t = t.slice(m[0].length);
@@ -56,7 +65,8 @@ export function stripLangTags(title: string): string {
   return t.trim();
 }
 
-export function queryFromTitle(raw: string, languages = ['pt-pt', 'pt-br', 'en']): SubtitleQuery {
+/** keepTags: não tira siglas de língua/país (2.ª tentativa quando a 1.ª não dá nada). */
+export function queryFromTitle(raw: string, languages = ['pt-pt', 'pt-br', 'en'], keepTags = false): SubtitleQuery {
   let text = raw;
   let season: number | undefined;
   let episode: number | undefined;
@@ -75,9 +85,9 @@ export function queryFromTitle(raw: string, languages = ['pt-pt', 'pt-br', 'en']
   text = text
     .replace(/\|[^|]*\|/g, ' ')
     .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
-    .replace(/\b(4k|2160p|1080p|720p|480p|hd|fhd|uhd|hdr|x264|x265|hevc|web-?dl|bluray|dublado|legendado|multi)\b/gi, ' ')
-    .replace(/^[A-Z]{2,3}\s*[-|:]\s+/, ' ');
-  text = stripLangTags(text)
+    .replace(/\b(4k|2160p|1080p|720p|480p|hd|fhd|uhd|hdr|x264|x265|hevc|web-?dl|bluray|dublado|legendado|multi)\b/gi, ' ');
+  if (!keepTags && !wordWithColon(text)) text = text.replace(/^[A-Z]{2,3}\s*[-|:]\s+/, ' ');
+  text = (keepTags ? text : stripLangTags(text))
     .replace(/[._\-:]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

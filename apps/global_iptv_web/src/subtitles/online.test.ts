@@ -24,7 +24,7 @@ describe('legendas online', () => {
       ['IT - La grande bellezza', 'La grande bellezza'],
       ['|IT| Gomorra S01E01', 'Gomorra'],
       ['[IT] Suburra', 'Suburra'],
-      ['IT: Il Divo', 'Il Divo'],
+      ['IT: Il Divo', 'IT Il Divo'],
       ['ITA - Perfetti sconosciuti', 'Perfetti sconosciuti'],
       ['IT (2017)', 'IT'],
       ['IT Chapter Two', 'Chapter Two'],
@@ -43,8 +43,14 @@ describe('legendas online', () => {
       ['La vita è bella IT', 'La vita è bella'],
       ['Up: Altamente', 'Up Altamente'],
       ['La.Casa.de.Papel.S02E05.720p', 'La Casa de Papel'],
+      // Sigla que é palavra, seguida de ":" no início: faz parte do título.
+      ['IT: Capítulo Dois', 'IT Capítulo Dois'],
+      ['TV: O Filme', 'TV O Filme'],
+      ['EN: Gladiator (2000)', 'Gladiator'],
       ['PT', 'PT'],
     ]) expect(queryFromTitle(raw).title).toBe(title);
+    // 2.ª tentativa (sem resultados): mantém as siglas.
+    expect(queryFromTitle('IT Gomorra', undefined, true).title).toBe('IT Gomorra');
   });
 
   it('OpenSubtitles: procura, descarrega e manda a chave só no cabeçalho', async () => {

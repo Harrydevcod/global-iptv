@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.34.3
+
+- Procurar legendas: uma sigla que também é palavra (IT, UP, TV…) seguida de ":" no início fica, porque faz parte do título ("IT: Capítulo Dois").
+- Se a procura com o título limpo não encontrar nada, a app procura outra vez com as siglas.
+
 ## 0.34.2
 
 - Procurar legendas: todas as siglas de língua e país saem do título, também "IT" (Itália), com ou sem separador ("IT - ", "|IT|", "[IT]", "IT Gomorra", "Gomorra IT"). Palavras escritas em minúsculas, como "It Follows", não são siglas e ficam.
