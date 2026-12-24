@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.45.0 — Mini-leitor arrastável e visível com a app minimizada
+
+- O mini-leitor dos filmes e séries arrasta-se para qualquer sítio da
+  janela e fica nesse sítio nos filmes seguintes.
+- PC: ao minimizar a app com o mini-leitor aberto, a janela passa a um
+  mini-leitor sempre por cima das outras janelas (arrasta-se pelo ecrã,
+  duplo clique ou Esc volta à app, ecrã inteiro abre o filme).
+
 ## 0.44.4 — Sem o botão antigo "Ecrã inteiro" na pré-visualização
 
 - Retirado o botão "Ecrã inteiro" por baixo da pré-visualização; ficam

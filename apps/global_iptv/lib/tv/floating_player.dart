@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'package:window_manager/window_manager.dart';
+
 import '../core/m3u.dart';
 import '../l10n/strings.dart';
+import 'mini_window.dart';
 
 /// Filme ou episódio que continua a tocar num mini-leitor dentro da app
 /// depois de sair do ecrã inteiro com Voltar.
@@ -38,6 +41,10 @@ class FloatingSession {
 class FloatingPlayer {
   final session = ValueNotifier<FloatingSession?>(null);
 
+  /// Canto superior esquerdo escolhido ao arrastar (fica entre filmes).
+  /// Nulo = canto inferior direito.
+  final position = ValueNotifier<Offset?>(null);
+
   void show(FloatingSession value) {
     close();
     session.value = value;
@@ -65,42 +72,166 @@ class FloatingPlayer {
 
 final floatingPlayer = FloatingPlayer();
 
-/// Mini-leitor no canto inferior direito, por cima de todos os ecrãs.
-class FloatingPlayerLayer extends StatelessWidget {
-  const FloatingPlayerLayer({super.key, required this.child});
+/// Mini-leitor por cima de todos os ecrãs. Arrasta-se para qualquer
+/// sítio; no PC, ao minimizar a app, a janela passa a um mini-leitor
+/// sempre visível (como a imagem sobre imagem do Android).
+class FloatingPlayerLayer extends StatefulWidget {
+  const FloatingPlayerLayer({super.key, required this.child, this.window});
 
   final Widget child;
 
+  /// Mini-janela do PC (nos testes, uma que não faz nada).
+  final MiniWindow? window;
+
+  @override
+  State<FloatingPlayerLayer> createState() => _FloatingPlayerLayerState();
+}
+
+class _FloatingPlayerLayerState extends State<FloatingPlayerLayer>
+    with WindowListener {
+  MiniWindow get window => widget.window ?? miniWindow;
+
+  /// A janela está em mini-leitor por causa deste leitor flutuante.
+  bool ours = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (window.enabled) windowManager.addListener(this);
+    window.active.addListener(onWindow);
+    floatingPlayer.session.addListener(onSession);
+  }
+
+  @override
+  void dispose() {
+    if (window.enabled) windowManager.removeListener(this);
+    window.active.removeListener(onWindow);
+    floatingPlayer.session.removeListener(onSession);
+    super.dispose();
+  }
+
+  void onWindow() {
+    if (!window.active.value) ours = false;
+    if (mounted) setState(() {});
+  }
+
+  void onSession() {
+    // Fechou o filme com a janela pequena: devolve a janela e minimiza,
+    // que era o que tinha pedido.
+    if (ours && floatingPlayer.session.value == null) {
+      ours = false;
+      unawaited(window.exit().then((_) => windowManager.minimize()));
+    }
+  }
+
+  @override
+  void onWindowMinimize() {
+    if (floatingPlayer.session.value == null || window.active.value) return;
+    ours = true;
+    unawaited(() async {
+      await windowManager.restore();
+      await window.enter();
+    }());
+  }
+
+  /// Volta à janela normal (e opcionalmente ao ecrã inteiro).
+  void restore(FloatingSession s, {bool open = false}) {
+    ours = false;
+    unawaited(
+      window.exit().then((_) {
+        if (open && floatingPlayer.session.value == s) s.reopen(s);
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final value = floatingPlayer.session.value;
+    if (ours && window.active.value && value != null) {
+      // Janela pequena sempre por cima: só o vídeo.
+      return Stack(
+        children: [
+          Offstage(child: widget.child),
+          Positioned.fill(
+            child: MiniPlayerFrame(
+              draggable: window.enabled,
+              onRestore: () => restore(value),
+              child: _FloatingView(
+                key: ValueKey(value),
+                session: value,
+                fill: true,
+                onOpen: () => restore(value, open: true),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Stack(
       children: [
-        child,
-        ValueListenableBuilder<FloatingSession?>(
-          valueListenable: floatingPlayer.session,
-          builder: (context, value, _) {
-            if (value == null) return const SizedBox.shrink();
-            final width = MediaQuery.sizeOf(context).width < 600
-                ? 240.0
-                : 360.0;
-            return Positioned(
-              right: 16,
-              bottom: 16,
-              width: width,
-              height: width * 9 / 16,
-              child: _FloatingView(key: ValueKey(value), session: value),
-            );
-          },
-        ),
+        widget.child,
+        if (value != null)
+          LayoutBuilder(
+            builder: (context, box) {
+              final area = box.biggest;
+              final width = area.width < 600 ? 240.0 : 360.0;
+              final size = Size(width, width * 9 / 16);
+              Offset clamp(Offset o) => Offset(
+                o.dx.clamp(0, (area.width - size.width).clamp(0, 1e9)),
+                o.dy.clamp(0, (area.height - size.height).clamp(0, 1e9)),
+              );
+              return ValueListenableBuilder<Offset?>(
+                valueListenable: floatingPlayer.position,
+                builder: (context, pos, _) {
+                  final at = clamp(
+                    pos ??
+                        Offset(
+                          area.width - size.width - 16,
+                          area.height - size.height - 16,
+                        ),
+                  );
+                  return Stack(
+                    children: [
+                      Positioned(
+                        left: at.dx,
+                        top: at.dy,
+                        width: size.width,
+                        height: size.height,
+                        child: GestureDetector(
+                          key: const ValueKey('mini-leitor-arrastar'),
+                          onPanUpdate: (d) => floatingPlayer.position.value =
+                              clamp(at + d.delta),
+                          child: _FloatingView(
+                            key: ValueKey(value),
+                            session: value,
+                            onOpen: () => value.reopen(value),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
       ],
     );
   }
 }
 
 class _FloatingView extends StatefulWidget {
-  const _FloatingView({super.key, required this.session});
+  const _FloatingView({
+    super.key,
+    required this.session,
+    required this.onOpen,
+    this.fill = false,
+  });
 
   final FloatingSession session;
+  final VoidCallback onOpen;
+
+  /// Ocupa a janela pequena do PC (sem cantos redondos).
+  final bool fill;
 
   @override
   State<_FloatingView> createState() => _FloatingViewState();
@@ -156,18 +287,19 @@ class _FloatingViewState extends State<_FloatingView> {
       onExit: (_) => setState(() => hover = false),
       child: Material(
         key: const ValueKey('mini-leitor'),
-        elevation: 12,
+        elevation: widget.fill ? 0 : 12,
         color: Colors.black,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(widget.fill ? 0 : 12),
         clipBehavior: Clip.antiAlias,
         child: Stack(
           fit: StackFit.expand,
           children: [
             Video(controller: s.controller, controls: NoVideoControls),
-            InkWell(canRequestFocus: false, onTap: () => s.reopen(s)),
+            if (!widget.fill)
+              InkWell(canRequestFocus: false, onTap: widget.onOpen),
             Positioned(
               top: 6,
-              right: 6,
+              right: widget.fill ? 48 : 6,
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 150),
                 opacity: hover ? 1 : 0.7,
@@ -189,7 +321,7 @@ class _FloatingViewState extends State<_FloatingView> {
                       'mini-leitor-maximizar',
                       Icons.fullscreen,
                       tr('Ecrã inteiro'),
-                      () => s.reopen(s),
+                      widget.onOpen,
                     ),
                     const SizedBox(width: 6),
                     button(
