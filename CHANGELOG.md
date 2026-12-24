@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.8 — Transições de janela suaves no PC
+
+- Ecrã inteiro, janela e mini-leitor: a janela esmaece, muda de tamanho e
+  de sítio enquanto está invisível e volta já no estado final (antes viam-se
+  os saltos de tirar o maximizar, redimensionar e mover).
+- O mini-leitor só troca de ecrã com a janela invisível.
+
 ## 0.38.7 — Sigla que faz parte do título fica
 
 - "IT: Capítulo Dois" mantém o IT (sigla que também é palavra, seguida de
