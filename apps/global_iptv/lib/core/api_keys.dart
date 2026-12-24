@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Serviços externos que pedem uma chave pessoal.
-enum ApiService { gemini, groq, tmdb, youtube, openSubtitles, subdl }
+enum ApiService { gemini, groq, deepl, tmdb, youtube, openSubtitles, subdl }
 
 /// Resultado do último teste de uma chave.
 enum KeyStatus { untested, ok, invalid, limited, offline }
@@ -28,6 +28,11 @@ const apiServiceInfo = <ApiService, ApiServiceInfo>{
     'Groq',
     'Tradução de legendas, resumos e descrições',
     'console.groq.com → API Keys',
+  ),
+  ApiService.deepl: ApiServiceInfo(
+    'DeepL',
+    'Tradução de legendas (500 mil caracteres grátis por mês)',
+    'deepl.com/pro-api → DeepL API Free',
   ),
   ApiService.tmdb: ApiServiceInfo(
     'TMDB',
@@ -191,6 +196,12 @@ class ApiKeyVault {
     if (RegExp(r'^AIza[0-9A-Za-z_\-]{30,}$').hasMatch(k)) {
       return const [ApiService.gemini, ApiService.youtube];
     }
+    // DeepL: UUID, com ":fx" no fim nas contas grátis.
+    if (RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:fx)?$',
+    ).hasMatch(k)) {
+      return const [ApiService.deepl];
+    }
     if (RegExp(r'^gsk_[0-9A-Za-z]{20,}$').hasMatch(k)) {
       return const [ApiService.groq];
     }
@@ -233,6 +244,10 @@ Future<KeyStatus> testKey(ApiService s, String key, KeyProbe probe) async {
       Uri.parse('https://api.groq.com/openai/v1/models'),
       {'Authorization': 'Bearer $key'},
     ),
+    ApiService.deepl => (
+      Uri.parse('${deeplBase(key)}/v2/usage'),
+      {'Authorization': 'DeepL-Auth-Key $key'},
+    ),
     ApiService.tmdb =>
       key.startsWith('eyJ')
           ? (
@@ -274,6 +289,11 @@ Future<KeyStatus> testKey(ApiService s, String key, KeyProbe probe) async {
     return KeyStatus.offline;
   }
 }
+
+/// As chaves grátis do DeepL (":fx") usam outro servidor.
+String deeplBase(String key) => key.trim().endsWith(':fx')
+    ? 'https://api-free.deepl.com'
+    : 'https://api.deepl.com';
 
 Future<int> _httpProbe(Uri url, Map<String, String> headers) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);

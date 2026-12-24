@@ -3,22 +3,34 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
-import '../core/error_log.dart';
 import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
 import 'subtitle_settings.dart';
 import 'subtitle_translate.dart';
 import '../l10n/strings.dart';
 
-/// Traduz a legenda para português com IA. Devolve a legenda traduzida, ou
-/// null se o utilizador fechar.
-Future<SubtitleDocument?> showTranslateDialog(
+/// Tradução escolhida na janela: corre no leitor, em segundo plano.
+class SubtitleTranslationJob {
+  const SubtitleTranslationJob({
+    required this.translator,
+    required this.target,
+    required this.targetCode,
+  });
+  final SubtitleTranslator translator;
+
+  /// Língua por extenso (para a IA) e código (ex.: pt-PT).
+  final String target, targetCode;
+}
+
+/// Escolhe língua e chave para traduzir a legenda com IA. Devolve a
+/// tradução a fazer, ou null se o utilizador fechar.
+Future<SubtitleTranslationJob?> showTranslateDialog(
   BuildContext context,
   SubtitleDocument doc, {
   SubtitleSettings? settings,
   SubtitleHttp? http,
   Duration retryWait = const Duration(seconds: 20),
-}) => showDialog<SubtitleDocument>(
+}) => showDialog<SubtitleTranslationJob>(
   context: context,
   barrierDismissible: false,
   builder: (_) => SubtitleTranslateDialog(
@@ -51,8 +63,6 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
   bool loading = true, editingKey = false;
   String engineId = 'gemini';
   String target = 'pt-PT';
-  SubtitleTranslator? running;
-  int done = 0;
   String? error;
 
   SubtitleSettings get settings => widget.settings;
@@ -65,9 +75,9 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
         if (!mounted) return;
         setState(() {
           loading = false;
-          engineId = settings.aiProvider;
-          keyField.text = settings.aiKey;
-          editingKey = settings.aiKey.trim().isEmpty;
+          engineId = settings.translateWith;
+          keyField.text = settings.keyFor(engineId);
+          editingKey = keyField.text.trim().isEmpty;
         });
       }),
     );
@@ -75,57 +85,32 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
 
   @override
   void dispose() {
-    running?.cancel();
     keyField.dispose();
     super.dispose();
   }
 
   Future<void> start() async {
     if (keyField.text.trim().isEmpty) return;
-    settings
-      ..aiProvider = engineId
-      ..aiKey = keyField.text.trim();
-    unawaited(settings.save());
+    final key = keyField.text.trim();
+    await settings.saveTranslate(engineId, key);
+    if (!mounted) return;
     final translator = SubtitleTranslator(
-      // save() já trocou o fornecedor se a chave for do outro.
-      engine: AiEngine.byId(settings.aiProvider),
-      apiKey: settings.aiKey,
+      // saveTranslate() já trocou o motor se a chave for de outro.
+      engine: AiEngine.byId(settings.translateEngine),
+      apiKey: key,
       http: widget.http,
       retryWait: widget.retryWait,
     );
-    setState(() {
-      running = translator;
-      editingKey = false;
-      done = 0;
-      error = null;
-    });
-    try {
-      final result = await translator.translate(
-        widget.doc,
+    Navigator.pop(
+      context,
+      SubtitleTranslationJob(
+        translator: translator,
         target: target == 'pt-BR'
             ? 'português do Brasil'
             : 'português de Portugal',
         targetCode: target,
-        onProgress: (d, _) {
-          if (mounted) setState(() => done = d);
-        },
-      );
-      if (mounted) Navigator.pop(context, result);
-    } catch (e) {
-      unawaited(
-        errorLog.record(
-          'Tradução ${translator.engine.name} '
-          '(${translator.model}): $e',
-          null,
-          context: 'legendas',
-        ),
-      );
-      if (!mounted) return;
-      setState(() {
-        running = null;
-        error = SubtitleProviderException.describe(e);
-      });
-    }
+      ),
+    );
   }
 
   Widget setup() {
@@ -136,8 +121,14 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       children: [
         Text(
           tr(
-            '"{0}" tem {1} falas. A tradução usa uma IA gratuita com a sua chave, guardada só neste aparelho.',
+            '"{0}" tem {1} falas. A tradução usa um serviço gratuito (Gemini, Groq ou DeepL) com a sua chave, guardada só neste aparelho.',
             [widget.doc.label, widget.doc.cues.length],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr(
+            'A legenda traduzida aparece no vídeo à medida que avança e fica guardada neste aparelho.',
           ),
         ),
         const SizedBox(height: 12),
@@ -155,6 +146,7 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
             segments: [
               ButtonSegment(value: 'gemini', label: Text(tr('Gemini'))),
               ButtonSegment(value: 'groq', label: Text(tr('Groq'))),
+              ButtonSegment(value: 'deepl', label: Text(tr('DeepL'))),
             ],
             selected: {engineId},
             onSelectionChanged: (s) => setState(() {
@@ -205,30 +197,6 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
     );
   }
 
-  Widget progress() {
-    final total = widget.doc.cues.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(tr('A traduzir {0} de {1} falas…', [done, total])),
-        const SizedBox(height: 12),
-        LinearProgressIndicator(value: total == 0 ? null : done / total),
-        const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () {
-              running?.cancel();
-              Navigator.pop(context);
-            },
-            child: Text(tr('Cancelar')),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(tr('Traduzir legenda')),
@@ -236,8 +204,6 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       width: 520,
       child: loading
           ? const Center(child: CircularProgressIndicator())
-          : running != null
-          ? progress()
           : setup(),
     ),
   );

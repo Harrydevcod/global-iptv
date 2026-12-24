@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 // ignore: deprecated_member_use
@@ -10,6 +11,7 @@ import 'package:global_iptv/subtitles/subtitle_providers.dart';
 import 'package:global_iptv/subtitles/subtitle_settings.dart';
 import 'package:global_iptv/subtitles/subtitle_translate.dart';
 import 'package:global_iptv/subtitles/subtitle_translate_dialog.dart';
+import 'package:global_iptv/subtitles/translation_cache.dart';
 
 SubtitleDocument _doc(int n) => SubtitleDocument(
   cues: [
@@ -101,7 +103,7 @@ void main() {
   testWidgets('janela: pede a chave, traduz e devolve', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     final settings = SubtitleSettings();
-    SubtitleDocument? result;
+    SubtitleTranslationJob? result;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -124,7 +126,12 @@ void main() {
     await tester.enterText(find.byType(TextField), 'chave');
     await tester.tap(find.text('Traduzir'));
     await tester.pumpAndSettle();
-    expect(result?.cues.first.text, 'Olá 0');
+    final out = await result!.translator.translate(
+      _doc(3),
+      targetCode: result!.targetCode,
+    );
+    expect(out.cues.first.text, 'Olá 0');
+    expect(result!.targetCode, 'pt-PT');
     expect(settings.aiProvider, 'groq');
     expect(settings.aiKey, 'chave');
   });
@@ -138,7 +145,7 @@ void main() {
       http: (method, url, {headers = const {}, body}) async {
         final model = (body as Map)['model'] as String;
         models.add(model);
-        if (model == 'gemini-2.5-flash') {
+        if (model == 'gemini-2.5-flash-lite') {
           return SubtitleHttpReply(
             404,
             Uint8List.fromList(
@@ -146,7 +153,7 @@ void main() {
                 jsonEncode([
                   {
                     'error': {
-                      'message': 'models/gemini-2.5-flash is not found',
+                      'message': 'models/gemini-2.5-flash-lite is not found',
                     },
                   },
                 ]),
@@ -158,9 +165,12 @@ void main() {
       },
     );
     final out = await t.translate(_doc(2));
-    expect(models.take(2), ['gemini-2.5-flash', 'gemini-flash-latest']);
+    expect(models.take(2), [
+      'gemini-2.5-flash-lite',
+      'gemini-flash-lite-latest',
+    ]);
     expect(out.cues.first.text, 'Olá 0');
-    expect(t.model, 'gemini-flash-latest');
+    expect(t.model, 'gemini-flash-lite-latest');
   });
 
   test('Gemini: chave inválida vem como 400', () async {
@@ -194,46 +204,115 @@ void main() {
     );
   });
 
-  test(
-    'bloco que demora parte em dois e Gemini pede menos raciocínio',
-    () async {
-      final sizes = <int>[];
-      var calls = 0;
-      final translator = SubtitleTranslator(
-        engine: AiEngine.gemini,
-        apiKey: 'k',
-        batchSize: 4,
-        http: (method, url, {headers = const {}, body}) async {
-          calls++;
-          final map = body! as Map;
-          expect(map['reasoning_effort'], 'low');
-          final lines =
-              jsonDecode((map['messages'] as List).last['content'] as String)
-                  as List;
-          sizes.add(lines.length);
-          if (lines.length > 2) {
-            throw const SubtitleTimeoutException('lento');
-          }
-          return SubtitleHttpReply(
-            200,
+  test('bloco que demora parte em dois', () async {
+    final sizes = <int>[];
+    var calls = 0;
+    final translator = SubtitleTranslator(
+      engine: AiEngine.gemini,
+      apiKey: 'k',
+      batchSize: 4,
+      http: (method, url, {headers = const {}, body}) async {
+        calls++;
+        final map = body! as Map;
+        // O modelo lite não pensa: sem reasoning_effort.
+        expect(map.containsKey('reasoning_effort'), isFalse);
+        final lines =
+            jsonDecode((map['messages'] as List).last['content'] as String)
+                as List;
+        sizes.add(lines.length);
+        if (lines.length > 2) {
+          throw const SubtitleTimeoutException('lento');
+        }
+        return SubtitleHttpReply(
+          200,
+          utf8.encode(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'content': jsonEncode([for (final l in lines) 'T$l']),
+                  },
+                },
+              ],
+            }),
+          ),
+        );
+      },
+    );
+    final out = await translator.translate(_doc(4));
+    expect(out.cues.every((c) => c.text.startsWith('T')), isTrue);
+    expect(sizes.first, 4);
+    expect(calls, 3);
+  });
+
+  test('continua de onde ficou e mostra o que já está traduzido', () async {
+    final sizes = <int>[];
+    final partials = <int>[];
+    final t = SubtitleTranslator(
+      engine: AiEngine.groq,
+      apiKey: 'chave',
+      http: _ai(sizes: sizes),
+      batchSize: 2,
+    );
+    final out = await t.translate(
+      _doc(6),
+      previous: ['já 0', 'já 1', null, null, 'já 4', 'já 5'],
+      onPartial: (texts) => partials.add(texts.where((x) => x != null).length),
+    );
+    expect(sizes, [2]);
+    expect(partials, [6]);
+    expect(
+      [for (final c in out.cues) c.text],
+      ['já 0', 'já 1', 'Olá 2', 'Olá 3', 'já 4', 'já 5'],
+    );
+  });
+
+  test('guarda e lê a tradução no aparelho', () async {
+    final dir = await Directory.systemTemp.createTemp('trad');
+    final cache = TranslationCache(base: () async => dir);
+    final key = TranslationCache.keyFor(_doc(2), 'pt-PT');
+    expect(key, isNot(TranslationCache.keyFor(_doc(2), 'pt-BR')));
+    expect(await cache.load(key), isNull);
+    await cache.save(key, ['a', null]);
+    expect(await cache.load(key), ['a', null]);
+    await dir.delete(recursive: true);
+  });
+
+  test('DeepL: lista de textos, servidor grátis e quebras de linha', () async {
+    Uri? used;
+    Map? sent;
+    final t = SubtitleTranslator(
+      engine: AiEngine.deepl,
+      apiKey: '11111111-2222-3333-4444-555555555555:fx',
+      http: (method, url, {headers = const {}, body}) async {
+        used = url;
+        sent = body as Map;
+        expect(headers['Authorization'], startsWith('DeepL-Auth-Key '));
+        final texts = (body['text'] as List).cast<String>();
+        return SubtitleHttpReply(
+          200,
+          Uint8List.fromList(
             utf8.encode(
               jsonEncode({
-                'choices': [
-                  {
-                    'message': {
-                      'content': jsonEncode([for (final l in lines) 'T$l']),
-                    },
-                  },
+                'translations': [
+                  for (final x in texts) {'text': x.replaceAll('Hello', 'Olá')},
                 ],
               }),
             ),
-          );
-        },
-      );
-      final out = await translator.translate(_doc(4));
-      expect(out.cues.every((c) => c.text.startsWith('T')), isTrue);
-      expect(sizes.first, 4);
-      expect(calls, 3);
-    },
-  );
+          ),
+        );
+      },
+    );
+    final doc = SubtitleDocument(
+      cues: [
+        SubtitleCue(Duration.zero, const Duration(seconds: 1), 'Hello\nyou'),
+      ],
+      label: 'x.srt',
+    );
+    final out = await t.translate(doc, targetCode: 'pt-BR');
+    expect(used!.host, 'api-free.deepl.com');
+    expect(sent!['target_lang'], 'PT-BR');
+    expect((sent!['text'] as List).first, 'Hello<br>you');
+    expect(out.cues.first.text, 'Olá\nyou');
+  });
 }

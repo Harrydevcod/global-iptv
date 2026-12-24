@@ -23,6 +23,12 @@ class SubtitleSettings {
   String aiProvider = 'gemini';
   String aiKey = '';
 
+  /// Motor da tradução de legendas: "gemini", "groq" ou "deepl" (vazio =
+  /// o mesmo da IA).
+  String translateEngine = '';
+  String get translateWith =>
+      translateEngine.isEmpty ? aiProvider : translateEngine;
+
   /// Idiomas a procurar, por ordem de preferência.
   List<String> languages = ['pt-pt', 'pt-br', 'en'];
 
@@ -35,6 +41,10 @@ class SubtitleSettings {
       subdlKey = '${data['subdl'] ?? ''}';
       aiProvider = data['ai'] == 'groq' ? 'groq' : 'gemini';
       aiKey = '${data['aiKey'] ?? ''}';
+      final tr = '${data['tr'] ?? ''}';
+      translateEngine = const ['gemini', 'groq', 'deepl'].contains(tr)
+          ? tr
+          : '';
       final langs = data['langs'];
       if (langs is List && langs.isNotEmpty) {
         languages = [for (final l in langs) '$l'];
@@ -45,8 +55,33 @@ class SubtitleSettings {
     await _fromVault();
   }();
 
-  static ApiService serviceOf(String provider) =>
-      provider == 'groq' ? ApiService.groq : ApiService.gemini;
+  static ApiService serviceOf(String provider) => switch (provider) {
+    'groq' => ApiService.groq,
+    'deepl' => ApiService.deepl,
+    _ => ApiService.gemini,
+  };
+
+  /// Guarda o motor e a chave escolhidos na janela de tradução. Uma chave
+  /// colada no motor errado vai para o serviço a que pertence.
+  Future<void> saveTranslate(String engine, String key) async {
+    final kinds = ApiKeyVault.detect(key);
+    if (kinds.length == 1 && kinds.first == ApiService.deepl) {
+      engine = 'deepl';
+    } else if (kinds.length == 1 && kinds.first == ApiService.groq) {
+      engine = 'groq';
+    } else if (kinds.contains(ApiService.gemini)) {
+      engine = 'gemini';
+    }
+    translateEngine = engine;
+    if (engine == 'deepl') {
+      await _vault.setAll({ApiService.deepl: key});
+      await save();
+    } else {
+      aiProvider = engine;
+      aiKey = key;
+      await save();
+    }
+  }
 
   /// As chaves vivem no cofre único ([ApiKeyVault]). Chaves antigas, ainda
   /// guardadas aqui, passam para o cofre na primeira leitura.
@@ -99,7 +134,11 @@ class SubtitleSettings {
     try {
       await _storage.write(
         key: _key,
-        value: jsonEncode({'ai': aiProvider, 'langs': languages}),
+        value: jsonEncode({
+          'ai': aiProvider,
+          'tr': translateEngine,
+          'langs': languages,
+        }),
       );
     } catch (_) {
       // Sem armazenamento: vale só nesta sessão.

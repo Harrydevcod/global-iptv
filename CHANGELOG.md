@@ -9,6 +9,26 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.43.0 — DeepL na tradução de legendas
+
+- Traduzir legenda tem um 3.º motor, o DeepL (como no Subtitle Edit), ao
+  lado do Gemini e do Groq. Chave grátis em deepl.com/pro-api (DeepL API
+  Free, 500 mil caracteres por mês); a app reconhece-a ao colar e testa-a
+  em Definições > Chaves de API. O motor escolhido fica lembrado.
+- O Google Tradutor sem chave (outra opção do Subtitle Edit) não foi
+  incluído: o Google recusa estes pedidos automáticos.
+
+## 0.42.0 — Tradução de legendas em segundo plano
+
+- Traduzir já não prende o ecrã: a janela só escolhe a língua e a chave, e
+  o vídeo continua. Um indicador no canto mostra a percentagem (com
+  cancelar) e a legenda no vídeo vai sendo trocada pela parte traduzida.
+- No fim a legenda traduzida fica escolhida e lembrada para este título.
+- Cada tradução fica guardada no aparelho: a mesma legenda sai logo da
+  próxima vez, e uma tradução interrompida continua de onde ficou.
+- Mais rápida: Gemini 2.5 Flash-Lite por omissão (os outros ficam de
+  recurso), 3 blocos de 20 falas ao mesmo tempo, 45 s por bloco.
+
 ## 0.41.1 — Mini-leitor só com rato ou toque
 
 - Na box Android TV (comando), Voltar num filme fecha o leitor como antes:
