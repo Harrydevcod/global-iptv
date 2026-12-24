@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.41.1 — Mini-leitor só com rato ou toque
+
+- Na box Android TV (comando), Voltar num filme fecha o leitor como antes:
+  o mini-leitor só aparece no PC e no telemóvel usado ao toque, onde há
+  forma de o fechar.
+
 ## 0.41.0 — Voltar continua a tocar
 
 - Filmes e séries: Voltar no ecrã inteiro passa o vídeo para um mini-leitor

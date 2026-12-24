@@ -2566,6 +2566,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         MediaQuery.sizeOf(context).shortestSide < 600;
   }
 
+  /// Box de TV (ecrã de 540 dp também conta como "pequeno"): só com toque.
+  bool get floatNow =>
+      MiniWindow.isDesktopWindow ||
+      (floatAllowed &&
+          FocusManager.instance.highlightMode == FocusHighlightMode.touch);
+
   @override
   void initState() {
     super.initState();
@@ -3177,7 +3183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         !failed && !onBackup && version == null && casting == null && !inMini;
     if (keep &&
         !widget.live &&
-        floatAllowed &&
+        floatNow &&
         !player.state.completed &&
         player.state.duration > Duration.zero) {
       final episodes = widget.episodes;
