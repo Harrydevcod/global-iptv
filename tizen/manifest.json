@@ -1,12 +1,12 @@
 {
-  "build": 1798119112,
-  "version": "0.38.4",
-  "commit": "00dad47",
-  "file": "app-1798119112.js",
-  "size": 1667665,
-  "sig": "Xd1fT58P23eXy6rL9giQ6acCR+v5qrtt6sq/TW+/qCkJuDkJ6+jpYw/CrGtdqCq++w0F+nmiSQcEfgmw1b34AA==",
+  "build": 1798122691,
+  "version": "0.38.5",
+  "commit": "7e0366c",
+  "file": "app-1798122691.js",
+  "size": 1668040,
+  "sig": "mUkUxLKh057X0kjJF4WR0gGsXHV7EF0X41UDVpF7ylBWmvhAz5kd6a0mWV4IkrJ6X4VmCF95IZ0P1sUnrIJoCQ==",
   "shell": 1,
   "notes": [
-    "Chaves de API > \"Do PC\": recebe as chaves da app do PC pela rede de casa. No PC, abra Definições > Chaves de API > Enviar para a TV e escreva na TV o endereço e o código de 6 dígitos. A TV lembra-se do endereço."
+    "Teclas: Return volta atrás e, no Início, pergunta \"Sair da app?\" antes de fechar. Exit fecha a app logo."
   ]
 }
