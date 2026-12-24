@@ -1,12 +1,13 @@
 {
-  "build": 1798106001,
-  "version": "0.36.2",
-  "commit": "e8a39a4",
-  "file": "app-1798106001.js",
-  "size": 1651715,
-  "sig": "TX7uVcqQN4ygDo7yxDY+9sLvyKy89pjeoZ/VkDy/8N45wkmjEQoyvvk3AEWZYvCjp9dsqXvWod3V8Cqy0VmtAg==",
+  "build": 1798106338,
+  "version": "0.37.0",
+  "commit": "f6e5db6",
+  "file": "app-1798106338.js",
+  "size": 1655324,
+  "sig": "RNOHAPy1fblvbsBiwxYMMtgUEjvsZj74L22Uw12tomWp7PnECo2G2FHpcCXuK9jyTRQlz7OVnQyuKXqrSFSvAg==",
   "shell": 1,
   "notes": [
-    "Tradução de legendas com IA mais fiável, igual à app PC/Android 0.40.3. Cada bloco espera até 90 s e o Gemini responde com menos \"raciocínio\", que era o que o fazia demorar. Os blocos têm agora 25 falas e, se um demorar demais, é partido em dois. Se um modelo deixar de existir, a app passa a um modelo de recurso. Os erros dizem o que o serviço respondeu."
+    "Mini-leitor nos filmes e episódios: Voltar no ecrã inteiro já não pára o vídeo. Fica a tocar num canto enquanto navega na app. ⏯ volta ao ecrã inteiro, no mesmo ponto; ■ fecha, e Voltar no Início também. Abrir um canal ou outro vídeo fecha-o, e o ponto onde ficou é guardado.",
+    "TV em direto: Voltar continua a levar à lista com a pré-visualização a tocar."
   ]
 }
