@@ -14,6 +14,8 @@ import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { tr } from '../i18n';
 import { episodeTitle } from '../core/episodeTitle';
+import { peekVod } from '../core/vodCache';
+import { ZapList } from '../ui/ZapList';
 
 // Leitor de filmes e episódios: OK pausa/continua, esquerda/direita andam
 // 10 s (carregar várias vezes soma), CH± muda de episódio, guarda onde ficou.
@@ -44,6 +46,8 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
   const [time, setTime] = useState({ position: 0, duration: 0 });
   const [seekTo, setSeekTo] = useState<number | null>(null);
   const [options, setOptions] = useState(false);
+  const [list, setList] = useState(false);
+  const lastOk = useRef(0);
   const [stats, setStats] = useState(false);
   const [upNext, setUpNext] = useState<number | null>(null);
   // Memória da série (genérico, áudio, legendas) e "Ainda está a ver?".
@@ -273,6 +277,19 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       setOsd(false);
       return setOptions(true);
     }
+    // OK duas vezes = lista por cima do vídeo (episódios da série, ou filmes da
+      // mesma categoria), como o Max Player. O 1.º OK pausou: o 2.º desfaz a pausa.
+    if (key === 'ok' && !error && upNext === null) {
+      const now = performance.now();
+      if (now - lastOk.current < 700) {
+        lastOk.current = 0;
+        video.resume();
+        setPaused(false);
+        setOsd(false);
+        return setList(true);
+      }
+      lastOk.current = now;
+    }
     if (key === 'ok' || key === 'playPause') {
       if (upNext !== null) {
         setUpNext(null);
@@ -301,7 +318,33 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     if (key === 'chUp') return go(index - 1);
     if (key === 'up' || key === 'info') return showOsd(5000);
     return false;
-  }, !options);
+  }, !options && !list);
+
+  // Lista por cima do vídeo: episódios (a fila do leitor) ou filmes da mesma categoria.
+  const zap = useMemo(() => {
+    if (!list || !item) return null;
+    if (series || queue.length > 1) {
+      return {
+        title: series?.name ?? tr('A seguir'),
+        items: queue.map((q, k) => ({ id: q.id, title: series ? episodeTitle(q.name, series.name, q.episode || k + 1) : q.name, image: q.cover || undefined })),
+        current: index,
+        pick: (i: number) => go(i),
+      };
+    }
+    const all = peekVod(client, 'movie')?.items ?? [];
+    const movies = all.filter((m) => m.categoryId === item.categoryId);
+    if (!movies.length) return null;
+    const at = movies.findIndex((m) => m.id === item.id);
+    return {
+      title: tr('Filmes'),
+      items: movies.map((m) => ({ id: m.id, title: m.name, subtitle: m.year ? String(m.year) : undefined, image: m.cover || undefined })),
+      current: at,
+      pick: (i: number) => {
+        save();
+        app.replace({ name: 'vod', queue: [movies[i]], index: 0 });
+      },
+    };
+  }, [list, item?.id, queue]);
 
   const pos = seekTo ?? time.position;
   const frac = time.duration ? Math.min(1, pos / time.duration) : 0;
@@ -315,6 +358,19 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         </div>
       )}
       {stats && <StatsOverlay />}
+      {list && zap && (
+        <ZapList
+          title={zap.title}
+          items={zap.items}
+          current={zap.current}
+          vod
+          onPick={(i) => {
+            setList(false);
+            zap.pick(i);
+          }}
+          onClose={() => setList(false)}
+        />
+      )}
       {options && (
         <PlayerOptions
           aspectKey="vod"

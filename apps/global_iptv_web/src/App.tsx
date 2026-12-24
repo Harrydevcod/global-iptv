@@ -315,7 +315,7 @@ export function App() {
   else if (route.name === 'guide' && client) screen = <Guide key="guide" channels={route.channels} start={route.index} />;
   else if (route.name === 'details' && client) screen = <Details key={route.item.kind + route.item.id} item={route.item} />;
   else if (route.name === 'episodes' && client) screen = <Episodes key={route.series.id} series={route.series} />;
-  else if (route.name === 'vod' && client) screen = <VodPlayer key="vod" queue={route.queue} start={route.index} series={route.series} />;
+  else if (route.name === 'vod' && client) screen = <VodPlayer key={'vod:' + (route.queue[route.index]?.id ?? '')} queue={route.queue} start={route.index} series={route.series} />;
   else screen = <Home />;
 
   return (

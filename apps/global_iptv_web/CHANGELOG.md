@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.35.0
+
+- Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca e Voltar fecha.
+- Para voltar à lista de canais com a pré-visualização, use Voltar (antes também era OK duas vezes).
+
 ## 0.34.3
 
 - Procurar legendas: uma sigla que também é palavra (IT, UP, TV…) seguida de ":" no início fica, porque faz parte do título ("IT: Capítulo Dois").

@@ -1,14 +1,13 @@
 import { ChannelLogo } from '../ui/ChannelLogo';
 import { KeyHints } from '../ui/KeyHints';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { lowerVersion, pickVersion, tierOf, versionsOf } from '../core/quality';
 import { logError } from '../core/errorLog';
 import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
 import { useApp, useLibraryVersion } from '../app/state';
-import { cachedEpg, formatTime, nowAndNext, progressOf, type EpgProgram } from '../core/epg';
+import { cachedEpg, formatTime, nowAndNext, peekEpg, progressOf, type EpgProgram } from '../core/epg';
 import type { Channel } from '../core/xtream';
 import { useKeys } from '../keys';
-import { handleBack } from '../app/back';
 import { liveReturn } from '../core/liveReturn';
 import { wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
@@ -16,6 +15,7 @@ import { loadAspect } from '../core/aspectPrefs';
 import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
+import { ZapList } from '../ui/ZapList';
 import { tr } from '../i18n';
 
 // Leitor em direto (PlayerScreen.live da app Flutter): cima/baixo e CH±
@@ -72,6 +72,7 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
           [['expand_less', 'expand_more'], tr('mudar de canal')],
           [['chevron_left'], tr('canal anterior')],
           [['chevron_right'], tr('áudio, legendas, imagem')],
+          [[{ text: 'OK OK' }], tr('lista de canais')],
         ]}
       />
       {zap && <div className="mt-1 text-[12px] text-[var(--c-dim)]">{zap}</div>}
@@ -94,6 +95,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const [digits, setDigits] = useState('');
   const [retry, setRetry] = useState(0);
   const [options, setOptions] = useState(false);
+  const [list, setList] = useState(false);
   const [stats, setStats] = useState(false);
   // Versão mais leve deste canal, depois de a escolhida falhar (rede fraca).
   const [lower, setLower] = useState<Channel | null>(null);
@@ -246,15 +248,15 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
         video.stop();
         return setRetry((r) => r + 1);
       }
-      // OK duas vezes seguidas = minimizar (volta à lista com a pré-visualização,
-      // para escolher outro canal), o contrário do OK duplo que maximiza.
+      // OK duas vezes seguidas = lista de canais por cima do vídeo (como o Max
+      // Player): troca de canal sem sair do ecrã inteiro. Para voltar à lista
+      // com a pré-visualização continua a ser Voltar.
       const now = performance.now();
       if (key === 'ok' && now - lastOk.current < 700) {
         lastOk.current = 0;
         clearTimeout(guideTimer.current);
         setGuide(false);
-        if (!handleBack()) app.back();
-        return;
+        return setList(true);
       }
       if (key === 'ok') lastOk.current = now;
       if (guide) {
@@ -289,7 +291,17 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       return;
     }
     return false;
-  }, !options);
+  }, !options && !list);
+
+  // Itens da lista por cima do vídeo (só quando abre; o "agora" vem do guia já em memória).
+  const zapItems = useMemo(() => {
+    if (!list) return [];
+    const at = new Date();
+    return channels.map((c, k) => {
+      const p = peekEpg(c.id);
+      return { id: c.id, title: c.name, logo: c.logo, num: c.num || k + 1, subtitle: p ? nowAndNext(p, at)[0]?.title : undefined };
+    });
+  }, [list, channels]);
 
   const sum = summarize(samples);
   const zapText =
@@ -320,6 +332,19 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
           statsOn={stats}
           onStats={setStats}
           onClose={() => setOptions(false)}
+        />
+      )}
+      {list && (
+        <ZapList
+          title={tr('Canais')}
+          items={zapItems}
+          current={current}
+          onPick={(i) => {
+            setList(false);
+            goTo(i);
+            showGuide();
+          }}
+          onClose={() => setList(false)}
         />
       )}
       {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
