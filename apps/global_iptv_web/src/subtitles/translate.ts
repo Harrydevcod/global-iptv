@@ -14,7 +14,7 @@ export interface AiEngine {
 }
 
 export const engines: Record<AiEngine['id'], AiEngine> = {
-  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', fallbackModels: ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'] },
+  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash-lite', fallbackModels: ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-flash-latest'] },
   groq: { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', fallbackModels: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] },
 };
 
@@ -88,8 +88,9 @@ export class SubtitleTranslator {
     private readonly engine: AiEngine,
     private readonly key: string,
     private readonly http: Fetcher = slowFetcher(),
-    private readonly batchSize = 25,
+    private readonly batchSize = 20,
     private readonly retryWait = 20_000,
+    private readonly parallel = 3,
   ) {
     this.models = [engine.model, ...engine.fallbackModels];
     this.thinkLess = engine.id === 'gemini';
@@ -100,13 +101,25 @@ export class SubtitleTranslator {
   }
 
   async translate(cues: Cue[], target = 'português de Portugal', onProgress?: (done: number, total: number) => void): Promise<Cue[]> {
-    const out: string[] = [];
-    for (let i = 0; i < cues.length && !this.cancelled; i += this.batchSize) {
-      const texts = await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target);
-      if (!this.cancelled) this.onBatch?.(i, texts);
-      out.push(...texts);
-      onProgress?.(out.length, cues.length);
-    }
+    // Até [parallel] lotes ao mesmo tempo (como a app PC/Android): cada um
+    // entra no vídeo mal fica pronto, pela sua posição.
+    const out: string[] = cues.map((c) => c.text);
+    const starts: number[] = [];
+    for (let i = 0; i < cues.length; i += this.batchSize) starts.push(i);
+    let next = 0;
+    let done = 0;
+    const run = async () => {
+      while (next < starts.length && !this.cancelled) {
+        const i = starts[next++];
+        const texts = await this.batch(cues.slice(i, i + this.batchSize).map((c) => c.text), target);
+        if (this.cancelled) return;
+        texts.forEach((t, k) => (out[i + k] = t));
+        this.onBatch?.(i, texts);
+        done += texts.length;
+        onProgress?.(done, cues.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(this.parallel, starts.length) }, run));
     if (this.cancelled) throw new SubtitleError(tr('Tradução cancelada.'));
     return cues.map((c, i) => ({ ...c, text: out[i] ?? c.text }));
   }

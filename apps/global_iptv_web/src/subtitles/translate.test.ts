@@ -59,16 +59,16 @@ describe('tradução de legendas', () => {
       const b = JSON.parse(init!.body!);
       bodies.push({ model: b.model, effort: b.reasoning_effort });
       if (b.reasoning_effort) return bad('Unknown name "reasoning_effort"');
-      if (b.model === 'gemini-2.5-flash') return bad('model not found', 404);
+      if (b.model === 'gemini-2.5-flash-lite') return bad('model not found', 404);
       return ok('["PT"]');
     };
     const t = new SubtitleTranslator(engines.gemini, 'k', http, 25, 0);
     const out = await t.translate([{ start: 0, end: 1, text: 'x' }]);
     expect(out[0].text).toBe('PT');
     expect(bodies).toEqual([
-      { model: 'gemini-2.5-flash', effort: 'low' },
-      { model: 'gemini-2.5-flash', effort: undefined },
-      { model: 'gemini-flash-latest', effort: undefined },
+      { model: 'gemini-2.5-flash-lite', effort: 'low' },
+      { model: 'gemini-2.5-flash-lite', effort: undefined },
+      { model: 'gemini-flash-lite-latest', effort: undefined },
     ]);
   });
 
