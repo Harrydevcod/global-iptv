@@ -1,13 +1,12 @@
 {
-  "build": 1798111791,
-  "version": "0.38.0",
-  "commit": "3e4e954",
-  "file": "app-1798111791.js",
-  "size": 1661090,
-  "sig": "S/2t4RLuYXbvKzE9Xmb6MrCbU/wPrVGxiXiItghvb6HyICDW1z0NT0R8J062qwTCufWEfx7XKuhG3ZiR9IEGCw==",
+  "build": 1798112689,
+  "version": "0.38.1",
+  "commit": "b33975d",
+  "file": "app-1798112689.js",
+  "size": 1661428,
+  "sig": "9MNxsjIVEb3uxS5yZRABOh23a7CxkhDeXLAYKCO0cZVyQLDAWqcNwOjuKy1/JLjqrK6BwIdwLvX+LUd2gKvCDg==",
   "shell": 1,
   "notes": [
-    "Tradução de legendas refeita: as falas traduzidas entram logo no vídeo, bloco a bloco, sem esperar pelo fim. O progresso fica no canto do ecrã com o painel fechado, e mostra também quando o serviço pede uma pausa por causa do limite grátis.",
-    "A legenda traduzida fica guardada na TV (até 40), por legenda e língua. Ao escolher outra vez a mesma legenda, entra logo traduzida, sem gastar a chave."
+    "Tradução de legendas mais rápida: o Gemini usa agora o modelo Flash-Lite e traduz três partes ao mesmo tempo."
   ]
 }
