@@ -30,6 +30,19 @@ describe('legendas online', () => {
       ['IT Chapter Two', 'Chapter Two'],
       ['IT Capítulo Dois - PT', 'Capítulo Dois'],
       ['Gomorra IT', 'Gomorra'],
+      // Os mesmos casos da app PC/Android (subtitle_providers_test.dart).
+      ['EN - Gladiator (2000)', 'Gladiator'],
+      ['PT-BR | O Gladiador', 'O Gladiador'],
+      ['|EN| Gladiator', 'Gladiator'],
+      ['EN: Gladiator', 'Gladiator'],
+      ['4K-EN - Dune', 'Dune'],
+      ['Gladiator - VOSTFR', 'Gladiator'],
+      ['Gladiator EN 1080p', 'Gladiator'],
+      ['FR | MULTI - Amélie', 'Amélie'],
+      ['IT - Gomorra (2008)', 'Gomorra'],
+      ['La vita è bella IT', 'La vita è bella'],
+      ['Up: Altamente', 'Up Altamente'],
+      ['La.Casa.de.Papel.S02E05.720p', 'La Casa de Papel'],
       ['PT', 'PT'],
     ]) expect(queryFromTitle(raw).title).toBe(title);
   });
