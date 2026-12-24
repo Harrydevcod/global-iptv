@@ -35,7 +35,14 @@ Future<WebViewEnvironment?> trailerWebViewEnvironment({bool fresh = false}) {
           '${base.path}${Platform.pathSeparator}WebView2'
           '${_trailerEnvSlot == 0 ? '' : '-$_trailerEnvSlot'}';
       return await WebViewEnvironment.create(
-        settings: WebViewEnvironmentSettings(userDataFolder: folder),
+        settings: WebViewEnvironmentSettings(
+          userDataFolder: folder,
+          // 2.ª tentativa: sem aceleração gráfica (alguns controladores
+          // Intel não deixam o WebView2 criar a vista).
+          additionalBrowserArguments: _trailerEnvSlot == 0
+              ? null
+              : '--disable-gpu --disable-gpu-compositing',
+        ),
       );
     } catch (_) {
       return null;

@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.1 — SubDL e trailer: novas tentativas
+
+- SubDL: se a descarga anónima for recusada, tenta de novo com a chave
+  (parâmetro api_key e cabeçalho x-api-key); a mensagem diz se o site
+  bloqueou ou se o ficheiro não existe, com o caminho pedido (sem chave).
+- Trailer no Windows: "Tentar de novo" abre o WebView2 sem aceleração
+  gráfica.
+
 ## 0.38.0 — legendas, cancelar descargas, trailers e botões no leitor
 
 - Legendas: ao abrir um filme sem legendas no disco, o leitor recebia uma

@@ -382,12 +382,47 @@ class SubDlProvider extends SubtitleProvider {
     ];
   }
 
+  /// Endereço de descarga a partir do campo "url" da pesquisa (caminho
+  /// relativo "/subtitle/123-456.zip" ou endereço completo).
+  static Uri downloadUrl(String handle) {
+    final full = Uri.tryParse(handle);
+    if (full != null && full.hasScheme && full.host.isNotEmpty) return full;
+    final path = handle.startsWith('/') ? handle : '/$handle';
+    return Uri.parse('https://dl.subdl.com$path');
+  }
+
   @override
   Future<SubtitleDocument> download(SubtitleResult result) async {
-    final url = Uri.https('dl.subdl.com', result.handle);
-    final file = await _http('GET', url);
+    final url = downloadUrl(result.handle);
+    // Sem chave primeiro (descarga anónima); se o servidor recusar, de novo
+    // com a chave (contas que a exigem).
+    var file = await _http('GET', url);
+    if (file.status != 200 && configured) {
+      file = await _http(
+        'GET',
+        url.replace(queryParameters: {'api_key': apiKey.trim()}),
+        headers: {'x-api-key': apiKey.trim()},
+      );
+    }
     if (file.status != 200) {
-      throw SubtitleProviderException('Descarga falhou (${file.status}).');
+      final head = file.bytes.length > 300
+          ? file.bytes.sublist(0, 300)
+          : file.bytes;
+      final text = utf8.decode(head, allowMalformed: true);
+      final blocked =
+          file.status == 403 ||
+          text.contains('cf-') ||
+          text.toLowerCase().contains('cloudflare');
+      throw SubtitleProviderException(
+        blocked
+            ? tr(
+                'O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.',
+              )
+            : tr('O SubDL não tem este ficheiro ({0}, {1}).', [
+                file.status,
+                url.path,
+              ]),
+      );
     }
     final doc = subtitleFromArchive(file.bytes, result.name);
     return SubtitleDocument(
