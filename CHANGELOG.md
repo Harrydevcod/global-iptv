@@ -9,6 +9,11 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.44.4 — Sem o botão antigo "Ecrã inteiro" na pré-visualização
+
+- Retirado o botão "Ecrã inteiro" por baixo da pré-visualização; ficam
+  só os botões discretos dentro do vídeo (maximizar e fechar).
+
 ## 0.44.3 — Esc no Início pergunta "Sair da app?"
 
 - Esc no PC segue o Return da TV: fecha o que estiver aberto, volta

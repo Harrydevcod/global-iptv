@@ -128,20 +128,12 @@ class ChannelPreview extends StatelessWidget {
           const SizedBox(height: 8),
           NowNextLine(channel: channel, scheduler: rows),
         ],
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              key: const ValueKey('previa-ecra-inteiro'),
-              onPressed: onMaximize,
-              icon: const Icon(Icons.fullscreen),
-              label: Text(tr('Ecrã inteiro')),
-            ),
-            ...actions,
-          ],
-        ),
+        // Ecrã inteiro e fechar estão dentro do vídeo; aqui só ficam os
+        // extras dos filmes (Trailer, Informações…).
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Wrap(spacing: 10, runSpacing: 8, children: actions),
+        ],
         const SizedBox(height: 8),
         Text(
           live

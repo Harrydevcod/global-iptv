@@ -86,7 +86,8 @@ void main() {
     await tester.tap(find.text('Canal Dois'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
-    expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(find.byKey(const ValueKey('previa-maximizar')), findsOneWidget);
+    expect(find.text('Ecrã inteiro'), findsNothing);
     expect(played, isEmpty);
 
     // Segundo toque no mesmo canal: fecha a pré-visualização e abre o leitor.
@@ -110,7 +111,8 @@ void main() {
     await tester.tap(find.text('Canal Um').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
-    expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(find.byKey(const ValueKey('previa-maximizar')), findsOneWidget);
+    expect(find.text('Ecrã inteiro'), findsNothing);
     expect(find.byKey(const ValueKey('previa-info')), findsOneWidget);
     expect(tester.getSize(find.byType(PosterGrid)).width, lessThan(wideGrid));
     expect(played, isEmpty);
@@ -124,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
 
-    await tester.tap(find.text('Ecrã inteiro'));
+    await tester.tap(find.byKey(const ValueKey('previa-maximizar')));
     await tester.pumpAndSettle();
     expect(played, ['Canal Um']);
     expect(find.byKey(const Key('video-teste')), findsNothing);
