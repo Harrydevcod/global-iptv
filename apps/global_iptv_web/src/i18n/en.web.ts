@@ -475,4 +475,6 @@ export const enWeb: Record<string, string> = {
   "OK abre · Voltar ou direita volta aos canais": "OK opens · Back or right returns to channels",
   "OK muda · esquerda: países e categorias · Voltar fecha": "OK switches · left: countries and categories · Back closes",
   "Lista atual": "Current list",
+  "{0} respondeu {1}: {2}": "{0} replied {1}: {2}",
+  "O serviço demorou a responder.": "The service took too long to reply.",
 };

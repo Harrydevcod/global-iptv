@@ -1,7 +1,7 @@
 // Tradução de legendas por IA (lib/subtitles/subtitle_translate.dart): Gemini ou Groq,
 // API compatível com OpenAI, chave grátis do próprio cliente.
 import { tr } from '../i18n';
-import { defaultFetcher, SubtitleError, type Fetcher } from './online';
+import { SubtitleError, type Fetcher } from './online';
 import type { Cue } from './parse';
 
 export interface AiEngine {
@@ -9,11 +9,13 @@ export interface AiEngine {
   name: string;
   endpoint: string;
   model: string;
+  /** Modelos de recurso quando o principal desaparece ou não responde (igual à app PC/Android). */
+  fallbackModels: string[];
 }
 
 export const engines: Record<AiEngine['id'], AiEngine> = {
-  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash' },
-  groq: { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b' },
+  gemini: { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', fallbackModels: ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'] },
+  groq: { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-20b', fallbackModels: ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'] },
 };
 
 /** Lê o array JSON da resposta (aceita ```json … ``` à volta). */
@@ -32,19 +34,62 @@ export function parseTranslatedBatch(content: string, expected: number): string[
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A IA não respondeu a tempo: o lote parte-se em dois. */
+export class AiTimeout extends SubtitleError {}
+
+/** A IA pode levar mais de 25 s por lote: espera até 90 s e depois desiste desse pedido. */
+export function slowFetcher(ms = 90_000): Fetcher {
+  return async (url, init) => {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      ctl?.abort();
+    }, ms);
+    try {
+      const r = await fetch(url, { method: init?.method ?? 'GET', headers: init?.headers, body: init?.body, signal: ctl?.signal });
+      const buf = new Uint8Array(await r.arrayBuffer());
+      return { status: r.status, bytes: async () => buf };
+    } catch (e) {
+      if (timedOut) throw new AiTimeout(tr('O serviço demorou a responder.'));
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+/** error.message das APIs compatíveis com OpenAI, curto. */
+function errorText(bytes: Uint8Array): string {
+  try {
+    const d = JSON.parse(new TextDecoder().decode(bytes)) as { error?: { message?: string } } | { error?: { message?: string } }[];
+    const e = Array.isArray(d) ? d[0]?.error : d.error;
+    return String(e?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Traduz em lotes, mantendo os tempos. Lotes que a IA devolva mal são
  * divididos ao meio; se mesmo assim falharem, ficam no original.
  */
 export class SubtitleTranslator {
   private cancelled = false;
+  private readonly models: string[];
+  private modelIndex = 0;
+  // O Gemini "pensa" muito por omissão e passava o tempo limite: pede-se pouco.
+  private thinkLess: boolean;
   constructor(
     private readonly engine: AiEngine,
     private readonly key: string,
-    private readonly http: Fetcher = defaultFetcher,
-    private readonly batchSize = 40,
+    private readonly http: Fetcher = slowFetcher(),
+    private readonly batchSize = 25,
     private readonly retryWait = 20_000,
-  ) {}
+  ) {
+    this.models = [engine.model, ...engine.fallbackModels];
+    this.thinkLess = engine.id === 'gemini';
+  }
 
   cancel(): void {
     this.cancelled = true;
@@ -69,36 +114,64 @@ export class SubtitleTranslator {
   }
 
   private async ask(lines: string[], target: string): Promise<string[] | null> {
-    const body = JSON.stringify({
-      model: this.engine.model,
-      temperature: 0.2,
-      messages: [
-        {
-          role: 'system',
-          content:
-            `És um tradutor profissional de legendas. Traduz cada elemento do array JSON para ${target}, natural e curto como uma legenda. ` +
-            `Mantém quebras de linha (\\n) e etiquetas como <i>. Não juntes nem separes elementos. ` +
-            `Responde só com um array JSON com ${lines.length} textos, pela mesma ordem.`,
-        },
-        { role: 'user', content: JSON.stringify(lines) },
-      ],
-    });
+    const system =
+      `És um tradutor profissional de legendas. Traduz cada elemento do array JSON para ${target}, natural e curto como uma legenda. ` +
+      `Mantém quebras de linha (\\n) e etiquetas como <i>. Não juntes nem separes elementos. ` +
+      `Responde só com um array JSON com ${lines.length} textos, pela mesma ordem.`;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (this.cancelled) return lines;
-      const r = await this.http(this.engine.endpoint, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${this.key.trim()}`, 'Content-Type': 'application/json' },
-        body,
+      const body = JSON.stringify({
+        model: this.models[this.modelIndex],
+        temperature: 0.2,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: JSON.stringify(lines) },
+        ],
+        ...(this.thinkLess ? { reasoning_effort: 'low' } : {}),
       });
+      let r: Awaited<ReturnType<Fetcher>>;
+      try {
+        r = await this.http(this.engine.endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${this.key.trim()}`, 'Content-Type': 'application/json' },
+          body,
+        });
+      } catch (e) {
+        if (!(e instanceof AiTimeout)) throw e;
+        // Lote grande demais para o tempo: parte em dois; com uma linha, outro modelo.
+        if (lines.length > 1) return null;
+        if (this.modelIndex < this.models.length - 1) {
+          this.modelIndex++;
+          continue;
+        }
+        throw e;
+      }
       if (r.status === 401 || r.status === 403) throw new SubtitleError(tr('{0} recusou a chave. Confirme-a em Definições.', this.engine.name));
       if (r.status === 429 || r.status >= 500) {
         await sleep(this.retryWait * (attempt + 1));
         continue;
       }
-      if (r.status !== 200) throw new SubtitleError(tr('{0} respondeu {1}.', this.engine.name, r.status));
+      const bytes = await r.bytes();
+      if (r.status !== 200) {
+        const detail = errorText(bytes);
+        // O Gemini responde 400 (não 401) a uma chave inválida.
+        if (r.status === 400 && /api[ _]?key/i.test(detail)) throw new SubtitleError(tr('{0} recusou a chave. Confirme-a em Definições.', this.engine.name));
+        // Modelo que não aceita reasoning_effort: repete sem ele.
+        if (r.status === 400 && this.thinkLess) {
+          this.thinkLess = false;
+          attempt--;
+          continue;
+        }
+        if ((r.status === 404 || (r.status === 400 && /model/i.test(detail))) && this.modelIndex < this.models.length - 1) {
+          this.modelIndex++;
+          attempt--;
+          continue;
+        }
+        throw new SubtitleError(detail ? tr('{0} respondeu {1}: {2}', this.engine.name, r.status, detail) : tr('{0} respondeu {1}.', this.engine.name, r.status));
+      }
       let content = '';
       try {
-        const data = JSON.parse(new TextDecoder().decode(await r.bytes())) as { choices?: { message?: { content?: string } }[] };
+        const data = JSON.parse(new TextDecoder().decode(bytes)) as { choices?: { message?: { content?: string } }[] };
         content = data.choices?.[0]?.message?.content ?? '';
       } catch {
         return null;

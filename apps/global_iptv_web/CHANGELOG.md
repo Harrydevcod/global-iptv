@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.36.2
+
+- Tradução de legendas com IA mais fiável, igual à app PC/Android 0.40.3. Cada bloco espera até 90 s e o Gemini responde com menos "raciocínio", que era o que o fazia demorar. Os blocos têm agora 25 falas e, se um demorar demais, é partido em dois. Se um modelo deixar de existir, a app passa a um modelo de recurso. Os erros dizem o que o serviço respondeu.
+
 ## 0.36.1
 
 - Lista do OK duas vezes por países e categorias: na lista de canais, a seta esquerda mostra os países e, em cada um, as categorias (por exemplo Portugal – Generalistas, Portugal – Desporto). OK abre a categoria e OK num canal troca para ele; cima/baixo passa a mudar de canal dentro dessa categoria. Nos filmes funciona da mesma maneira.
