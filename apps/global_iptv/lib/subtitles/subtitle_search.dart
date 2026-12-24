@@ -1,3 +1,5 @@
+import '../core/api_keys.dart';
+import '../tv/api_keys_screen.dart';
 import 'dart:async';
 
 // ignore: deprecated_member_use
@@ -84,12 +86,18 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
   }
 
   Future<void> saveKeys() async {
+    final before = keysSnapshot(apiKeys);
     settings
       ..openSubtitlesKey = osKey.text.trim()
       ..subdlKey = subdlKey.text.trim();
     await settings.save();
     if (!mounted) return;
     setState(() => editingKeys = settings.providers().isEmpty);
+    final changed = changedKeys(before, apiKeys);
+    // Só confirma com o cofre global (os testes usam definições próprias).
+    if (identical(settings, subtitleSettings)) {
+      await showKeysSaved(context, changed);
+    }
   }
 
   Future<void> search() async {

@@ -28,9 +28,20 @@ String scrubSecrets(String text) => text
       RegExp(r'(https?://)[^/\s:@]+:[^/\s@]+@'),
       (m) => '${m[1]}***@',
     )
+    .replaceAllMapped(RegExp(r'Bearer\s+[A-Za-z0-9._\-]+'), (_) => 'Bearer ***')
+    // Chaves de API soltas (Google, Groq, tokens JWT do TMDB).
+    .replaceAll(RegExp(r'AIza[0-9A-Za-z_\-]{30,}'), 'AIza***')
+    .replaceAll(RegExp(r'gsk_[0-9A-Za-z]{20,}'), 'gsk_***')
+    .replaceAll(
+      RegExp(r'eyJ[0-9A-Za-z_\-]{10,}\.[0-9A-Za-z_\-]+\.[0-9A-Za-z_\-]+'),
+      'eyJ***',
+    )
     .replaceAllMapped(
-      RegExp(r'Bearer\s+[A-Za-z0-9._\-]+'),
-      (_) => 'Bearer ***',
+      RegExp(
+        r'(x-goog-api-key|api-key)(["\s:=]+)[^\s",}]+',
+        caseSensitive: false,
+      ),
+      (m) => '${m[1]}${m[2]}***',
     );
 
 /// Registo de erros no próprio aparelho (sem enviar nada para fora). O

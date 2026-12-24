@@ -9,6 +9,25 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.37.0 — chaves de API num cofre único
+
+- Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, YouTube,
+  OpenSubtitles, SubDL) num só ecrã. "Colar chave" reconhece o serviço pelo
+  formato (AIza…, gsk_…, token TMDB), pergunta só quando é ambíguo, testa a
+  chave no serviço (a funcionar / recusada / limite / sem internet), guarda
+  e apaga-a da área de transferência. A chave aparece sempre mascarada.
+- Um só registo cifrado no armazenamento seguro do sistema
+  (global_iptv_api_keys_v1); as chaves antigas passam para lá sozinhas e
+  saem dos registos de legendas e trailers.
+- Chave da Groq colada com Gemini escolhido (ou o contrário) troca o
+  fornecedor; sem chave no escolhido, a IA usa o outro.
+- O registo de erros apaga chaves soltas (AIza…, gsk_…, tokens JWT,
+  cabeçalhos x-goog-api-key/Api-Key).
+- Guardar chaves passa a confirmar: janela "Chaves guardadas" com cada
+  chave mascarada e o teste no serviço (Definições, Legendas, Trailers e
+  ecrã de chaves). Apagar uma chave pede confirmação. Sair das Definições
+  com chaves escritas e não guardadas pergunta se quer guardar.
+
 ## 0.36.2 — app do PC já não fecha ao trocar de canal
 
 - Windows: a app fechava sozinha ao trocar de canal (erro 0xc0000409 em

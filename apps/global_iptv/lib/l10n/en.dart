@@ -1210,4 +1210,48 @@ const enStrings = <String, String>{
   'Enviar estatísticas anónimas': 'Send anonymous statistics',
   'Uma vez por dia: minutos por canal, erros e tempo de troca de canal. Sem conta, endereços nem identificação do aparelho.':
       'Once a day: minutes per channel, errors and channel switch time. No account, addresses or device ID.',
+  'Tradução de legendas, resumos e descrições':
+      'Subtitle translation, recaps and descriptions',
+  'Trailers, capas, títulos e géneros oficiais':
+      'Trailers, posters, official titles and genres',
+  'Trailers quando o TMDB não tem': 'Trailers when TMDB has none',
+  'Copie primeiro a chave no site do serviço.':
+      'Copy the key on the service\'s website first.',
+  'De que serviço é esta chave?': 'Which service is this key for?',
+  'Chave': 'Key',
+  'Esta chave parece ser de {0}. Guardada aí.':
+      'This key looks like a {0} key. Saved there.',
+  'a funcionar': 'working',
+  'recusada pelo serviço': 'rejected by the service',
+  'válida, mas chegou ao limite de hoje':
+      'valid, but today\'s limit was reached',
+  'não foi possível testar (sem internet?)': 'couldn\'t test it (no internet?)',
+  'por testar': 'not tested',
+  'Onde obter: {0}': 'Get it at: {0}',
+  'Testar': 'Test',
+  'Escrever a chave': 'Type the key',
+  'Chaves de API': 'API keys',
+  'Copie a chave no site do serviço e carregue em "Colar chave". A app reconhece o serviço, testa a chave e guarda-a cifrada neste aparelho. A chave nunca aparece inteira, nem no registo de erros nem no envio ao suporte.':
+      'Copy the key on the service\'s website and press "Paste key". The app recognises the service, tests the key and stores it encrypted on this device. The key is never shown in full, not even in the error log or the support report.',
+  'Colar chave': 'Paste key',
+  'Todas as chaves num só sítio: colar, testar e apagar.':
+      'All keys in one place: paste, test and delete.',
+  'Apagar a chave {0}?': 'Delete the {0} key?',
+  '{0} deixa de funcionar até colar outra chave.':
+      '{0} stops working until you paste another key.',
+  'apagada': 'deleted',
+  'a testar…': 'testing…',
+  'Nada mudou': 'Nothing changed',
+  'Chaves guardadas': 'Keys saved',
+  'As chaves já estavam guardadas assim.':
+      'The keys were already saved like this.',
+  'Ficaram guardadas cifradas neste aparelho. A testar cada uma no serviço:':
+      'Saved encrypted on this device. Testing each one with its service:',
+  'Uma chave recusada fica guardada na mesma. Confirme se a copiou inteira, sem espaços, e se a API está ativa na conta.':
+      'A rejected key is still saved. Check that you copied all of it, without spaces, and that the API is enabled on the account.',
+  'OK': 'OK',
+  'Guardar as chaves que escreveu?': 'Save the keys you typed?',
+  'Escreveu chaves de API que ainda não foram guardadas.':
+      'You typed API keys that haven\'t been saved yet.',
+  'Descartar': 'Discard',
 };

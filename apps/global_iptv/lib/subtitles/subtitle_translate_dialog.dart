@@ -86,7 +86,8 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       ..aiKey = keyField.text.trim();
     unawaited(settings.save());
     final translator = SubtitleTranslator(
-      engine: AiEngine.byId(engineId),
+      // save() já trocou o fornecedor se a chave for do outro.
+      engine: AiEngine.byId(settings.aiProvider),
       apiKey: settings.aiKey,
       http: widget.http,
       retryWait: widget.retryWait,
@@ -147,7 +148,11 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
               ButtonSegment(value: 'groq', label: Text(tr('Groq'))),
             ],
             selected: {engineId},
-            onSelectionChanged: (s) => setState(() => engineId = s.first),
+            onSelectionChanged: (s) => setState(() {
+              engineId = s.first;
+              final saved = settings.keyFor(engineId);
+              if (saved.isNotEmpty) keyField.text = saved;
+            }),
           ),
           const SizedBox(height: 8),
           TextField(

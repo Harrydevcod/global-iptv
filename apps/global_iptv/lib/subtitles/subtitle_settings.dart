@@ -2,13 +2,16 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../core/api_keys.dart';
 import 'subtitle_providers.dart';
 
 /// Chaves dos "plugins" de legendas e idiomas preferidos. Ficam no
 /// armazenamento seguro do aparelho, nunca no repositório.
 class SubtitleSettings {
-  SubtitleSettings({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  SubtitleSettings({FlutterSecureStorage? storage, ApiKeyVault? keys})
+    : _storage = storage ?? const FlutterSecureStorage(),
+      _vault = keys ?? apiKeys;
+  final ApiKeyVault _vault;
   static const _key = 'global_iptv_subtitles_v1';
   final FlutterSecureStorage _storage;
   Future<void>? _loading;
@@ -39,19 +42,64 @@ class SubtitleSettings {
     } catch (_) {
       // Dados ilegíveis: valores por defeito.
     }
+    await _fromVault();
   }();
 
+  static ApiService serviceOf(String provider) =>
+      provider == 'groq' ? ApiService.groq : ApiService.gemini;
+
+  /// As chaves vivem no cofre único ([ApiKeyVault]). Chaves antigas, ainda
+  /// guardadas aqui, passam para o cofre na primeira leitura.
+  Future<void> _fromVault() async {
+    await _vault.load();
+    final legacy = <ApiService, String>{
+      if (!_vault.has(ApiService.openSubtitles) && openSubtitlesKey.isNotEmpty)
+        ApiService.openSubtitles: openSubtitlesKey,
+      if (!_vault.has(ApiService.subdl) && subdlKey.isNotEmpty)
+        ApiService.subdl: subdlKey,
+      if (!_vault.has(serviceOf(aiProvider)) && aiKey.isNotEmpty)
+        serviceOf(aiProvider): aiKey,
+    };
+    if (legacy.isNotEmpty) {
+      await _vault.setAll(legacy);
+      await save();
+    }
+    reloadKeys();
+  }
+
+  /// Lê de novo as chaves do cofre (depois do ecrã "Chaves de API"). Se o
+  /// fornecedor de IA escolhido não tiver chave e o outro tiver, usa o outro.
+  void reloadKeys() {
+    openSubtitlesKey = _vault.key(ApiService.openSubtitles);
+    subdlKey = _vault.key(ApiService.subdl);
+    if (!_vault.has(serviceOf(aiProvider))) {
+      final other = aiProvider == 'groq' ? 'gemini' : 'groq';
+      if (_vault.has(serviceOf(other))) aiProvider = other;
+    }
+    aiKey = _vault.key(serviceOf(aiProvider));
+  }
+
+  /// Chave guardada de um fornecedor de IA (para trocar no seletor).
+  String keyFor(String provider) => _vault.key(serviceOf(provider));
+
   Future<void> save() async {
+    // Uma chave da Groq colada com Gemini escolhido (ou o contrário) muda o
+    // fornecedor sozinha.
+    final kinds = ApiKeyVault.detect(aiKey);
+    if (kinds.length == 1 && kinds.first == ApiService.groq) {
+      aiProvider = 'groq';
+    } else if (kinds.contains(ApiService.gemini)) {
+      aiProvider = 'gemini';
+    }
+    await _vault.setAll({
+      ApiService.openSubtitles: openSubtitlesKey,
+      ApiService.subdl: subdlKey,
+      serviceOf(aiProvider): aiKey,
+    });
     try {
       await _storage.write(
         key: _key,
-        value: jsonEncode({
-          'os': openSubtitlesKey.trim(),
-          'subdl': subdlKey.trim(),
-          'ai': aiProvider,
-          'aiKey': aiKey.trim(),
-          'langs': languages,
-        }),
+        value: jsonEncode({'ai': aiProvider, 'langs': languages}),
       );
     } catch (_) {
       // Sem armazenamento: vale só nesta sessão.
