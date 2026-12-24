@@ -1,14 +1,12 @@
 {
-  "build": 1798086819,
-  "version": "0.36.0",
-  "commit": "1176516",
-  "file": "app-1798086819.js",
-  "size": 1644532,
-  "sig": "O1kPgm8598nFJ4zrNEFs2BBN6sxCl8GQEI/WfHadzDwmM5vCJDdg8CEpKYIreXsV/dUwQyoemGcNl0FF77e8Bg==",
+  "build": 1798087991,
+  "version": "0.36.1",
+  "commit": "22e0e8c",
+  "file": "app-1798087991.js",
+  "size": 1649592,
+  "sig": "7QAnGnQ0gqDv+KUg3iCD4P38MF9jJAPLFL27ElUIu5NIoF9RdRJEDhNSz0ZL5XHecE47PtzmYyM0GDyon2onBQ==",
   "shell": 1,
   "notes": [
-    "Recuar no direto: nos canais com \"Ver de novo\", a tecla ⏪ recua 5 minutos de cada vez e ⏩ avança. Quando chega ao fim, volta ao direto sozinho. A tecla ⏸ pausa o direto e, ao continuar, retoma de onde parou.",
-    "Mensagens do operador: avisos como uma manutenção aparecem uma vez no Início, nunca por cima de um vídeo. Se o operador indicar um contacto, aparece em Definições > Sobre.",
-    "Definições > Leitor > \"Abrir no último canal\" (vem desligado): ao abrir a app, começa no último canal que viu. Voltar leva à lista de canais."
+    "Lista do OK duas vezes por países e categorias: na lista de canais, a seta esquerda mostra os países e, em cada um, as categorias (por exemplo Portugal – Generalistas, Portugal – Desporto). OK abre a categoria e OK num canal troca para ele; cima/baixo passa a mudar de canal dentro dessa categoria. Nos filmes funciona da mesma maneira."
   ]
 }
