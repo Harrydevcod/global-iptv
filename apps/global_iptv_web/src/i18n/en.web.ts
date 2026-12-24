@@ -471,4 +471,8 @@ export const enWeb: Record<string, string> = {
   "recuar no direto": "rewind live TV",
   "{0} min atrás do direto": "{0} min behind live",
   "⏩ avança · ao fim volta ao direto": "⏩ forward · returns to live at the end",
+  "Países e categorias": "Countries and categories",
+  "OK abre · Voltar ou direita volta aos canais": "OK opens · Back or right returns to channels",
+  "OK muda · esquerda: países e categorias · Voltar fecha": "OK switches · left: countries and categories · Back closes",
+  "Lista atual": "Current list",
 };

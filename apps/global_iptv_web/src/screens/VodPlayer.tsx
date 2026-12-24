@@ -16,6 +16,8 @@ import { tr } from '../i18n';
 import { episodeTitle } from '../core/episodeTitle';
 import { peekVod } from '../core/vodCache';
 import { ZapList } from '../ui/ZapList';
+import { buildZapGroups } from '../ui/zapGroups';
+import { filterAllowed } from '../app/state';
 
 // Leitor de filmes e episódios: OK pausa/continua, esquerda/direita andam
 // 10 s (carregar várias vezes soma), CH± muda de episódio, guarda onde ficou.
@@ -320,6 +322,7 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
     return false;
   }, !options && !list);
 
+  const [view, setView] = useState('');
   // Lista por cima do vídeo: episódios (a fila do leitor) ou filmes da mesma categoria.
   const zap = useMemo(() => {
     if (!list || !item) return null;
@@ -331,20 +334,26 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
         pick: (i: number) => go(i),
       };
     }
-    const all = peekVod(client, 'movie')?.items ?? [];
-    const movies = all.filter((m) => m.categoryId === item.categoryId);
+    const vod = peekVod(client, 'movie');
+    if (!vod) return null;
+    const allowed = filterAllowed(app, vod.items, vod.categories);
+    const built = buildZapGroups(allowed.items, allowed.categories, []);
+    const key = built.lists.has(view) ? view : 'c:' + item.categoryId;
+    const movies = built.lists.get(key) ?? [];
     if (!movies.length) return null;
     const at = movies.findIndex((m) => m.id === item.id);
     return {
-      title: tr('Filmes'),
+      title: (() => { const g = built.groups.find((x) => x.id === key); return g?.full ?? g?.title ?? tr('Filmes'); })(),
       items: movies.map((m) => ({ id: m.id, title: m.name, subtitle: m.year ? String(m.year) : undefined, image: m.cover || undefined })),
       current: at,
+      groups: built.groups,
+      group: key,
       pick: (i: number) => {
         save();
         app.replace({ name: 'vod', queue: [movies[i]], index: 0 });
       },
     };
-  }, [list, item?.id, queue]);
+  }, [list, item?.id, queue, view]);
 
   const pos = seekTo ?? time.position;
   const frac = time.duration ? Math.min(1, pos / time.duration) : 0;
@@ -364,6 +373,9 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
           items={zap.items}
           current={zap.current}
           vod
+          groups={zap.groups}
+          group={zap.group}
+          onGroup={setView}
           onPick={(i) => {
             setList(false);
             zap.pick(i);

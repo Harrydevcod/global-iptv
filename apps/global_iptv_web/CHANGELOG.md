@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.36.1
+
+- Lista do OK duas vezes por países e categorias: na lista de canais, a seta esquerda mostra os países e, em cada um, as categorias (por exemplo Portugal – Generalistas, Portugal – Desporto). OK abre a categoria e OK num canal troca para ele; cima/baixo passa a mudar de canal dentro dessa categoria. Nos filmes funciona da mesma maneira.
+
 ## 0.36.0
 
 - Recuar no direto: nos canais com "Ver de novo", a tecla ⏪ recua 5 minutos de cada vez e ⏩ avança. Quando chega ao fim, volta ao direto sozinho. A tecla ⏸ pausa o direto e, ao continuar, retoma de onde parou.

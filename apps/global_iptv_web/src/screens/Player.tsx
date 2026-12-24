@@ -16,6 +16,9 @@ import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
 import { Icon } from '../ui/Icon';
 import { Spinner } from '../ui/Spinner';
 import { ZapList } from '../ui/ZapList';
+import { peekLive } from '../core/liveCache';
+import { filterAllowed } from '../app/state';
+import { buildZapGroups } from '../ui/zapGroups';
 import { tr } from '../i18n';
 
 // Leitor em direto (PlayerScreen.live da app Flutter): cima/baixo e CH±
@@ -81,11 +84,14 @@ function MiniGuide({ channel, number, programs, zap, rewind }: { channel: Channe
   );
 }
 
-export function LivePlayer({ channels, start }: { channels: Channel[]; start: number }) {
+export function LivePlayer({ channels: initial, start }: { channels: Channel[]; start: number }) {
   useLibraryVersion();
   const app = useApp();
   const client = app.client!;
+  // A lista onde se faz zapping; muda quando se escolhe outra categoria na lista (OK OK, esquerda).
+  const [channels, setChannels] = useState(initial);
   const [current, setCurrent] = useState(start);
+  const [view, setView] = useState('cur');
   const [previous, setPrevious] = useState<number | null>(null);
   const [guide, setGuide] = useState(true);
   const [buffering, setBuffering] = useState(true);
@@ -222,7 +228,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       alive = false;
       clearTimeout(stallTimer.current);
     };
-  }, [current, retry, lower, shift]);
+  }, [channel?.id, retry, lower, shift]);
 
   // Contagem até à próxima tentativa.
   useEffect(() => {
@@ -357,15 +363,32 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     return false;
   }, !options && !list);
 
+  // Países e categorias (como no catálogo): a lista atual, favoritos e, por
+  // país, as categorias de canais permitidas a este perfil.
+  const groupData = useMemo(() => {
+    if (!list) return null;
+    const live = peekLive(client);
+    if (!live) return null;
+    const allowed = filterAllowed(app, live.channels, live.categories);
+    const byId = new Map(allowed.items.map((c) => [c.id, c] as const));
+    const favs = (app.library?.favorites ?? []).map((r) => byId.get(r.id)).filter((c): c is Channel => !!c);
+    return buildZapGroups(allowed.items, allowed.categories, [
+      { id: 'cur', title: tr('Lista atual'), items: initial },
+      { id: 'fav', title: tr('Favoritos'), items: favs },
+    ]);
+  }, [list, client, initial]);
+  const shown = (view !== 'cur' && groupData?.lists.get(view)) || (view === 'cur' ? initial : channels);
+  const shownCurrent = channel ? shown.findIndex((c) => c.id === channel.id) : -1;
+
   // Itens da lista por cima do vídeo (só quando abre; o "agora" vem do guia já em memória).
   const zapItems = useMemo(() => {
     if (!list) return [];
     const at = new Date();
-    return channels.map((c, k) => {
+    return shown.map((c, k) => {
       const p = peekEpg(c.id);
       return { id: c.id, title: c.name, logo: c.logo, num: c.num || k + 1, subtitle: p ? nowAndNext(p, at)[0]?.title : undefined };
     });
-  }, [list, channels]);
+  }, [list, shown]);
 
   const sum = summarize(samples);
   const zapText =
@@ -400,12 +423,26 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       )}
       {list && (
         <ZapList
-          title={tr('Canais')}
+          title={(() => { const g = groupData?.groups.find((x) => x.id === view); return g?.full ?? g?.title ?? tr('Canais'); })()}
           items={zapItems}
-          current={current}
+          current={shownCurrent}
+          groups={groupData?.groups}
+          group={view}
+          onGroup={setView}
           onPick={(i) => {
             setList(false);
-            goTo(i);
+            if (shown !== channels) {
+              // Outra categoria: passa a fazer zapping nela.
+              zapStart.current = performance.now();
+              attempts.current = 0;
+              setReconnectIn(null);
+              setLower(null);
+              setWant(0);
+              setShift(0);
+              setPrevious(null);
+              setChannels(shown);
+              setCurrent(i);
+            } else goTo(i);
             showGuide();
           }}
           onClose={() => setList(false)}
