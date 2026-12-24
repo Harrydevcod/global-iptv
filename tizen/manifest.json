@@ -1,14 +1,12 @@
 {
-  "build": 1798118460,
-  "version": "0.38.2",
-  "commit": "292b26c",
-  "file": "app-1798118460.js",
-  "size": 1662890,
-  "sig": "nKgkcf8sCME1FPWuL6B8HVAEicHT9YVujkTtdTyiCi0wgs5J/HbtaAVPoqcHZ6C4k85aOIdn8Tj9QGGXy9ThBQ==",
+  "build": 1798118983,
+  "version": "0.38.3",
+  "commit": "04f038e",
+  "file": "app-1798118983.js",
+  "size": 1663518,
+  "sig": "x0jIh9TqPaYHwpkyFA1csd9luP64VUJ1F5SWlmZOD0LwqGqt5XYV47MLxxwjFcXTnKNjfrLwI087AqXRvW4pDQ==",
   "shell": 1,
   "notes": [
-    "Tradução de legendas: o Gemini usa o modelo 3.5 Flash-Lite (os 2.5 fecharam a chaves novas) e segue o modelo que o próprio serviço indicar.",
-    "Ao primeiro limite grátis, a tradução passa a uma parte de cada vez e tenta até 5 vezes, com esperas maiores.",
-    "Se a tradução falhar ou for cancelada, a legenda original volta ao vídeo. O que já estava traduzido fica guardado e não se volta a pedir."
+    "Chaves de API: a TV aceita receber o cofre inteiro de chaves enviado pela app do PC ou do Android (Gemini, Groq, TMDB, OpenSubtitles e SubDL)."
   ]
 }
