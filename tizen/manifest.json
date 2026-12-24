@@ -1,12 +1,13 @@
 {
-  "build": 1798084808,
-  "version": "0.34.2",
-  "commit": "bbdac9b",
-  "file": "app-1798084808.js",
-  "size": 1632087,
-  "sig": "iNKwvhHSCIQG+knqcHRGq/r/Fx7hCyR997W1r2ysV4OMkJcxBNUWTsZLRUc+5fR14LsviT0EJwLBcWLzX1S5DQ==",
+  "build": 1798085112,
+  "version": "0.34.3",
+  "commit": "f21c830",
+  "file": "app-1798085112.js",
+  "size": 1632714,
+  "sig": "FGvcd6EMPcNb78ejoMG6hbDDqcvQJOF4tAsdIC/rlilpsgohmUlVrOx8W/zHIjK1Er4/9tdrymOx/8mG+pPCCg==",
   "shell": 1,
   "notes": [
-    "Procurar legendas: todas as siglas de língua e país saem do título, também \"IT\" (Itália), com ou sem separador (\"IT - \", \"|IT|\", \"[IT]\", \"IT Gomorra\", \"Gomorra IT\"). Palavras escritas em minúsculas, como \"It Follows\", não são siglas e ficam."
+    "Procurar legendas: uma sigla que também é palavra (IT, UP, TV…) seguida de \":\" no início fica, porque faz parte do título (\"IT: Capítulo Dois\").",
+    "Se a procura com o título limpo não encontrar nada, a app procura outra vez com as siglas."
   ]
 }
