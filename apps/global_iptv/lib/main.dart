@@ -84,6 +84,7 @@ import 'tv/player_stats.dart';
 import 'cast/cast_dialog.dart';
 import 'cast/cast_target.dart';
 import 'tv/desktop_fullscreen.dart';
+import 'tv/quick_switch.dart';
 import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
@@ -3142,6 +3143,102 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  // --- Lista rápida (OK duplo / clique direito duplo) ---
+  late final SwitchList? movieList = widget.live || widget.episodes.isNotEmpty
+      ? null
+      : takeSwitchList(widget.entry.url);
+  final okTwice = DoublePress(), rightTwice = DoublePress();
+  bool showList = false;
+
+  /// Título e itens da lista rápida (null se não houver para onde trocar).
+  (String, List<PlaylistEntry>, int)? get quickList {
+    if (hasChannels) return (tr('Canais'), widget.channels, index);
+    if (widget.episodes.length > 1) {
+      return (tr('Episódios'), widget.episodes, episode);
+    }
+    final movies = movieList;
+    final entries = (movies?.entries.isNotEmpty ?? false)
+        ? movies!.entries
+        : loadedMovies;
+    if (movies != null && entries != null && entries.length > 1) {
+      final at = entries.indexWhere((e) => e.url == current.url);
+      return (movies.title, entries, at < 0 ? 0 : at);
+    }
+    return null;
+  }
+
+  List<PlaylistEntry>? loadedMovies;
+  bool get canQuickList =>
+      quickList != null || (movieList?.load != null && loadedMovies == null);
+
+  Future<void> openQuickList() async {
+    if (casting != null) return;
+    final load = movieList?.load;
+    if (quickList == null && load != null && loadedMovies == null) {
+      try {
+        final list = await load().timeout(const Duration(seconds: 15));
+        if (!mounted) return;
+        setState(() => loadedMovies = list);
+      } catch (_) {
+        return;
+      }
+    }
+    if (quickList == null || !mounted) return;
+    setState(() {
+      showList = true;
+      showOptions = false;
+      showBanner = false;
+    });
+  }
+
+  void closeQuickList() {
+    if (!showList) return;
+    setState(() => showList = false);
+    refocusPlayer();
+  }
+
+  /// Escolha na lista rápida: troca o conteúdo sem sair do ecrã inteiro.
+  void pickFromList(int i) {
+    setState(() => showList = false);
+    if (hasChannels) {
+      goTo(i);
+      return;
+    }
+    saveProgress(force: true);
+    nextTimer?.cancel();
+    final list = quickList;
+    if (list == null) return;
+    setState(() {
+      nextCountdown = null;
+      if (widget.episodes.isNotEmpty) episode = i;
+      current = list.$2[i];
+      failed = false;
+    });
+    refocusPlayer();
+    openCurrent();
+  }
+
+  /// OK do comando: a 2.ª pressão rápida abre a lista (desfaz a pausa que a
+  /// 1.ª fez num filme).
+  void onOkPress(VoidCallback single) {
+    if (okTwice.press() && canQuickList) {
+      if (!widget.live && !player.state.playing) unawaited(player.play());
+      unawaited(openQuickList());
+      return;
+    }
+    single();
+  }
+
+  /// Clique direito: abre as opções; o 2.º seguido troca pela lista.
+  void onRightClick() {
+    if (rightTwice.press() && canQuickList) {
+      if (showOptions) closeOptions();
+      unawaited(openQuickList());
+      return;
+    }
+    showOptions ? closeOptions() : openOptions();
+  }
+
   /// PC: ao voltar à lista, o ecrã inteiro já foi largado (com a janela
   /// invisível) e o dispose não o volta a largar.
   bool releasedEarly = false, leaving = false;
@@ -3169,9 +3266,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: leaving || !smoothLeave,
+    canPop: !showList && (leaving || !smoothLeave),
     onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) leaveSmoothly(result);
+      if (didPop) return;
+      if (showList) {
+        closeQuickList();
+      } else {
+        leaveSmoothly(result);
+      }
     },
     child: screenBody(),
   );
@@ -3321,6 +3423,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
           children: [
             Positioned.fill(child: playerBody()),
             topBar(),
+            if (showList && quickList != null)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: closeQuickList,
+                  child: Builder(
+                    builder: (_) {
+                      final (title, entries, at) = quickList!;
+                      return QuickSwitchPanel(
+                        title: title,
+                        entries: entries,
+                        current: at,
+                        onPick: pickFromList,
+                        onClose: closeQuickList,
+                      );
+                    },
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -3331,10 +3452,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     onToggle: casting != null
         ? () {}
         : widget.live
-        ? onOk
+        ? () => onOkPress(onOk)
         : skipVisible
         ? skipIntro
-        : () => unawaited(player.playOrPause()),
+        : () => onOkPress(() => unawaited(player.playOrPause())),
     onFullScreen: desktopFullScreen.enabled
         ? () => unawaited(desktopFullScreen.toggle())
         : null,
@@ -3401,7 +3522,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             onDoubleTap: onTouchDoubleTap,
             onSwipe: onTouchSwipe,
             onLongPress: showOptions ? null : openOptions,
-            onSecondaryClick: showOptions ? closeOptions : openOptions,
+            onSecondaryClick: onRightClick,
             onWheel: showOptions ? null : onWheel,
             child: Center(
               child: Video(
