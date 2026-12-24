@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.7 — Sigla que faz parte do título fica
+
+- "IT: Capítulo Dois" mantém o IT (sigla que também é palavra, seguida de
+  dois pontos).
+- Se a procura sem siglas não encontrar nada, a app procura de novo com o
+  título como está na lista.
+
 ## 0.38.6 — Siglas de idioma sempre fora da procura de legendas
 
 - Siglas em maiúsculas (IT, EN, PT, FR, ES…) saem do título da procura em
