@@ -31,4 +31,4 @@ dados pessoais de clientes: este repositório é público.
 - `id`: único; mudar o id volta a mostrar a mensagem.
 - `level`: `"warning"` (laranja) ou omitir (informação).
 - `from` / `until`: opcionais, em UTC.
-- `platforms`: opcional (`android`, `windows`); vazio = todas.
+- `platforms`: opcional (`android`, `windows`, `tizen` para a TV Samsung; a TV também aceita `samsung`, `tv`, `webos` e `lg`); vazio = todas.
