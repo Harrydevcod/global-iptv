@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.36.2 — app do PC já não fecha ao trocar de canal
+
+- Windows: a app fechava sozinha ao trocar de canal (erro 0xc0000409 em
+  flutter_windows.dll, visto desde a 0.25). Causa: o leitor de vídeo
+  (media_kit_video) trocava a textura do vídeo e o Flutter pedia a nova
+  antes de ela existir. Corrigido na cópia em third_party/media_kit_video.
+
 ## 0.36.1 — estatísticas anónimas ligadas
 
 - Primeira versão compilada com GLOBAL_STATS_URL: envia uma vez por dia

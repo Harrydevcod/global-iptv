@@ -42,7 +42,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.36.1',
+  defaultValue: '0.36.2',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
