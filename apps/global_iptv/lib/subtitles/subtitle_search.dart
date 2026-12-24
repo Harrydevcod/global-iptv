@@ -113,8 +113,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
         ?.timeout(const Duration(seconds: 20), onTimeout: () => null)
         .catchError((Object _) => null);
     if (!mounted) return;
+    final typed = titleField.text.trim();
     final q = SubtitleQuery(
-      title: titleField.text.trim(),
+      title: typed,
       year: query.year,
       season: query.season,
       episode: query.episode,
@@ -126,9 +127,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       results = null;
       problems = const [];
     });
-    final found = <SubtitleResult>[];
-    final errors = <String>[];
-    await Future.wait([
+    var found = <SubtitleResult>[];
+    var errors = <String>[];
+    Future<void> run(SubtitleQuery q) => Future.wait([
       for (final p in providers)
         p
             .search(q)
@@ -139,6 +140,24 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
               ),
             ),
     ]);
+    await run(q);
+    // Nada encontrado e a app tirou siglas do título: talvez a sigla fizesse
+    // parte do nome (ex.: "IT"). Procura de novo com o nome como estava.
+    final whole = SubtitleQuery.fromTitle(widget.title, keepTags: true).title;
+    if (found.isEmpty && typed == query.title && whole != typed) {
+      found = <SubtitleResult>[];
+      errors = <String>[];
+      await run(
+        SubtitleQuery(
+          title: whole,
+          year: query.year,
+          season: query.season,
+          episode: query.episode,
+          languages: settings.languages,
+          movieHash: hash,
+        ),
+      );
+    }
     // Idioma preferido primeiro; depois as mais descarregadas.
     final order = settings.languages;
     int rank(SubtitleResult r) {

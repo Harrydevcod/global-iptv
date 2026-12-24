@@ -197,6 +197,9 @@ class SubtitleQuery {
     'leg',
   };
 
+  /// Siglas que também são palavras de títulos ("It", "Up", "Us").
+  static const _wordTags = {'it', 'up', 'us', 'no', 'in', 'top', 'tv'};
+
   /// Tira as etiquetas de idioma do início e do fim do nome, quando vêm
   /// separadas por | : - – » ▎ • (não mexe em títulos como "It (2017)").
   static String stripLanguageTags(String raw) {
@@ -208,6 +211,12 @@ class SubtitleQuery {
     for (var i = 0; i < 4; i++) {
       final m = lead.firstMatch(text);
       if (m == null || !languageTags.contains(m.group(1)!.toLowerCase())) {
+        break;
+      }
+      // "IT: Capítulo Dois": sigla que também é palavra, seguida de dois
+      // pontos, faz parte do título.
+      if (_wordTags.contains(m.group(1)!.toLowerCase()) &&
+          m.group(0)!.trim().endsWith(':')) {
         break;
       }
       text = text.substring(m.end);
@@ -235,8 +244,9 @@ class SubtitleQuery {
   factory SubtitleQuery.fromTitle(
     String raw, {
     List<String> languages = const ['pt-pt', 'pt-br', 'en'],
+    bool keepTags = false,
   }) {
-    var text = stripLanguageTags(raw);
+    var text = keepTags ? raw : stripLanguageTags(raw);
     int? season, episode, year;
     final se = RegExp(
       r'\bS(\d{1,2})\s*E(\d{1,3})\b',

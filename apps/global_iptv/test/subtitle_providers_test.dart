@@ -28,6 +28,7 @@ void main() {
       ('FR | MULTI - Amélie', 'Amélie'),
       ('IT - Gomorra (2008)', 'Gomorra'),
       ('IT Gomorra', 'Gomorra'),
+      ('IT: Capítulo Dois (2019)', 'IT Capítulo Dois'),
       ('La vita è bella IT', 'La vita è bella'),
       ('Up: Altamente', 'Up Altamente'),
     ]) {
