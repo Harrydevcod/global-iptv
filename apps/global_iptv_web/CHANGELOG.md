@@ -5,7 +5,7 @@ linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
 ## 0.35.0
 
-- Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca e Voltar fecha.
+- Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca, e Voltar ou a seta direita fecham, como na app PC/Android.
 - Para voltar à lista de canais com a pré-visualização, use Voltar (antes também era OK duas vezes).
 
 ## 0.34.3

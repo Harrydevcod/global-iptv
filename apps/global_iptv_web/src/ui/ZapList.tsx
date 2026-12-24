@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useBack } from '../app/back';
 import { tr } from '../i18n';
-import { clamp, useKeys } from '../keys';
+import { useKeys } from '../keys';
 import { ChannelLogo } from './ChannelLogo';
 import { Icon } from './Icon';
 import { LazyImg } from './LazyImg';
 
 // Lista por cima do vídeo em ecrã inteiro (como o Max Player): OK duas vezes
 // abre-a com o que está a dar marcado; cima/baixo escolhe, OK troca sem sair
-// do ecrã inteiro, Voltar ou seta esquerda fecha. O vídeo continua por trás.
+// do ecrã inteiro, Voltar ou seta direita fecha. O vídeo continua por trás.
 
 export interface ZapItem {
   id: string;
@@ -41,9 +41,8 @@ export function ZapList({ title, items, current, onPick, onClose, vod }: { title
     if (key === 'back') return false; // useBack
     if (key === 'up' || key === 'chUp') return setCursor((c) => (c - 1 + n) % n);
     if (key === 'down' || key === 'chDown') return setCursor((c) => (c + 1) % n);
-    // Direita salta uma página (listas grandes).
-    if (key === 'right') return setCursor((c) => clamp(c + ROWS, 0, n - 1));
-    if (key === 'left') return onClose();
+    // Como na app PC/Android: seta direita fecha (a lista está à esquerda).
+    if (key === 'right') return onClose();
     if (key === 'ok') {
       if (cursor === current) return onClose();
       return onPick(cursor);
@@ -96,7 +95,7 @@ export function ZapList({ title, items, current, onPick, onClose, vod }: { title
             );
           })}
         </div>
-        <div className="mt-auto pt-3 text-[12.5px] text-[var(--c-dim)]">{tr('OK muda · cima/baixo escolhe · direita: página seguinte · Voltar fecha')}</div>
+        <div className="mt-auto pt-3 text-[12.5px] text-[var(--c-dim)]">{tr('OK muda · cima/baixo escolhe · Voltar ou direita fecha')}</div>
       </div>
     </div>
   );

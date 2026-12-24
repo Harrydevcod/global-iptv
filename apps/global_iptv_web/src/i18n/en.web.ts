@@ -455,6 +455,6 @@ export const enWeb: Record<string, string> = {
   "{0}: guardada, por testar.": "{0}: saved, not tested yet.",
   "O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.": "SubDL blocked the download (site protection). Try OpenSubtitles or again later.",
   "O SubDL não tem este ficheiro ({0}, {1}).": "SubDL doesn't have this file ({0}, {1}).",
-  "OK muda · cima/baixo escolhe · direita: página seguinte · Voltar fecha": "OK switches · up/down to choose · right: next page · Back closes",
+  "OK muda · cima/baixo escolhe · Voltar ou direita fecha": "OK switches · up/down to choose · Back or right closes",
   "lista de canais": "channel list",
 };
