@@ -164,6 +164,17 @@ class SubtitleQuery {
   };
 
   static const _looseTags = {
+    'ita',
+    'nl',
+    'ar',
+    'tr',
+    'ru',
+    'pl',
+    'ro',
+    'hi',
+    'us',
+    'uk',
+    'latam',
     'en',
     'eng',
     'pt',
@@ -210,7 +221,9 @@ class SubtitleQuery {
     }
     // Etiquetas soltas em maiúsculas no meio/fim ("Gladiador EN 1080p").
     text = text.replaceAllMapped(
-      RegExp(r'(?<=\s)([A-Z]{2,3}(?:-[A-Z]{2})?|VOSTFR|MULTI|DUAL)(?=\s|$)'),
+      RegExp(
+        r'(?<=^|\s)([A-Z]{2,3}(?:-[A-Z]{2})?|VOSTFR|MULTI|DUAL|LATAM)(?=\s|$)',
+      ),
       (m) => _looseTags.contains(m.group(1)!.toLowerCase()) ? ' ' : m.group(0)!,
     );
     text = text.replaceAll(RegExp(r'\s+'), ' ').trim();

@@ -9,6 +9,11 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.6 — Siglas de idioma sempre fora da procura de legendas
+
+- Siglas em maiúsculas (IT, EN, PT, FR, ES…) saem do título da procura em
+  qualquer posição, mesmo sem separador ("IT Gomorra" → "Gomorra").
+
 ## 0.38.5 — Procura de legendas sem etiquetas de idioma
 
 - O título usado na procura de legendas deixa de levar as etiquetas de

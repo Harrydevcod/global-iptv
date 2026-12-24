@@ -26,7 +26,9 @@ void main() {
       ('Gladiator - VOSTFR', 'Gladiator'),
       ('Gladiator EN 1080p', 'Gladiator'),
       ('FR | MULTI - Amélie', 'Amélie'),
-      ('IT (2017)', 'IT'),
+      ('IT - Gomorra (2008)', 'Gomorra'),
+      ('IT Gomorra', 'Gomorra'),
+      ('La vita è bella IT', 'La vita è bella'),
       ('Up: Altamente', 'Up Altamente'),
     ]) {
       expect(SubtitleQuery.fromTitle(raw).title, title, reason: raw);
