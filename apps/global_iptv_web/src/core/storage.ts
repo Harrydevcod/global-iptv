@@ -82,6 +82,8 @@ export interface Settings {
   night: NightMode;
   /** Destaque de Filmes toca sozinho (sem som) depois de uns segundos. */
   heroPreview: boolean;
+  /** Ao abrir a app, vai direto para o último canal visto (como na app PC/Android). */
+  openLast: boolean;
 }
 
 export type NightMode = 'auto' | 'on' | 'off';
@@ -101,9 +103,10 @@ export function loadSettings(): Settings {
       vodLayout: v.vodLayout === 'list' ? 'list' : 'grid',
       night: v.night === 'on' || v.night === 'off' ? v.night : 'auto',
       heroPreview: v.heroPreview !== false,
+      openLast: v.openLast === true,
     };
   } catch {
-    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid', night: 'auto', heroPreview: true };
+    return { format: 'ts', engine: 'auto', quality: 'auto', latency: 'normal', vodLayout: 'grid', night: 'auto', heroPreview: true, openLast: false };
   }
 }
 

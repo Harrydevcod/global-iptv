@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.36.0
+
+- Recuar no direto: nos canais com "Ver de novo", a tecla ⏪ recua 5 minutos de cada vez e ⏩ avança. Quando chega ao fim, volta ao direto sozinho. A tecla ⏸ pausa o direto e, ao continuar, retoma de onde parou.
+- Mensagens do operador: avisos como uma manutenção aparecem uma vez no Início, nunca por cima de um vídeo. Se o operador indicar um contacto, aparece em Definições > Sobre.
+- Definições > Leitor > "Abrir no último canal" (vem desligado): ao abrir a app, começa no último canal que viu. Voltar leva à lista de canais.
+
 ## 0.35.0
 
 - Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca, e Voltar ou a seta direita fecham, como na app PC/Android.

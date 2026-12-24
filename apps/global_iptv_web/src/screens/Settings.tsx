@@ -1,3 +1,4 @@
+import { cachedOperator } from '../core/operatorConfig';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useApp, useLibraryVersion, useProgressVersion } from '../app/state';
 import type { QualityMode } from '../core/quality';
@@ -750,6 +751,18 @@ export function SettingsScreen() {
               <ContentLangPrefs />
             </Section>
             <Section icon="smart_display" title={tr('Leitor')}>
+              <Row icon="live_tv" title={tr('Abrir no último canal')} subtitle={tr('Ao abrir a app, começa no último canal que viu neste perfil. Voltar leva à lista de canais.')}>
+                <Segmented<string>
+                  className="w-[220px]"
+                  focusPrefix="openlast"
+                  value={s.openLast ? 'on' : 'off'}
+                  onChange={(v) => app.setSettings({ ...s, openLast: v === 'on' })}
+                  options={[
+                    { value: 'on', label: tr('Ligado') },
+                    { value: 'off', label: tr('Desligado') },
+                  ]}
+                />
+              </Row>
               <Row icon="smart_display" title={tr('Formato do direto')} subtitle={tr('TS abre mais depressa; HLS ajuda em redes instáveis.')}>
                 <Segmented<LiveFormat>
                   className="w-[240px]"
@@ -859,6 +872,7 @@ export function SettingsScreen() {
               <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
               {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
+              {cachedOperator().support && <Row icon="person" title={tr('Suporte')} subtitle={cachedOperator().support} />}
               <NewsRow />
               <ErrorLogRow />
             </Section>

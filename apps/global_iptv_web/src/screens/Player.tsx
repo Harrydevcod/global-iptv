@@ -1,5 +1,5 @@
 import { ChannelLogo } from '../ui/ChannelLogo';
-import { KeyHints } from '../ui/KeyHints';
+import { KeyHints, type KeyCap } from '../ui/KeyHints';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lowerVersion, pickVersion, tierOf, versionsOf } from '../core/quality';
 import { logError } from '../core/errorLog';
@@ -31,7 +31,7 @@ export function summarize(samples: number[]): { avg: number; best: number; worst
   return { avg, best: sorted[0], worst: sorted[sorted.length - 1] };
 }
 
-function MiniGuide({ channel, number, programs, zap }: { channel: Channel; number: number; programs: EpgProgram[] | null; zap: string }) {
+function MiniGuide({ channel, number, programs, zap, rewind }: { channel: Channel; number: number; programs: EpgProgram[] | null; zap: string; rewind: boolean }) {
   const [now, next] = programs ? nowAndNext(programs, new Date()) : [null, null];
   const left = now ? Math.max(0, Math.round((now.end.getTime() - Date.now()) / 60000)) : 0;
   return (
@@ -73,6 +73,7 @@ function MiniGuide({ channel, number, programs, zap }: { channel: Channel; numbe
           [['chevron_left'], tr('canal anterior')],
           [['chevron_right'], tr('áudio, legendas, imagem')],
           [[{ text: 'OK OK' }], tr('lista de canais')],
+          ...(rewind ? ([[['fast_rewind'], tr('recuar no direto')]] as [KeyCap[], string][]) : []),
         ]}
       />
       {zap && <div className="mt-1 text-[12px] text-[var(--c-dim)]">{zap}</div>}
@@ -99,6 +100,14 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const [stats, setStats] = useState(false);
   // Versão mais leve deste canal, depois de a escolhida falhar (rede fraca).
   const [lower, setLower] = useState<Channel | null>(null);
+  // Recuar no direto: minutos atrás do direto (0 = direto). Usa o arquivo do
+  // servidor (timeshift), só em canais com "Ver de novo". [want] muda logo ao
+  // carregar na tecla; [shift] só 0,9 s depois, para várias pressões abrirem uma vez.
+  const [want, setWant] = useState(0);
+  const [shift, setShift] = useState(0);
+  const [livePaused, setLivePaused] = useState(false);
+  const pausedAt = useRef(0);
+  const offset = useRef(0);
   const zapStart = useRef(0);
   const lastOk = useRef(0);
   // Religar sozinho: esperas de 2, 5, 10 e 20 s; a contagem recomeça quando a imagem volta.
@@ -108,6 +117,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   const guideTimer = useRef<ReturnType<typeof setTimeout>>();
   const digitTimer = useRef<ReturnType<typeof setTimeout>>();
   const channel = channels[current];
+  const canShift = !!channel && channel.catchup && !client.account.m3u && /^\d+$/.test(channel.id);
+  const maxShift = Math.min(240, channel?.archiveDays ? channel.archiveDays * 1440 : 120);
 
   const showGuide = (ms = 5000) => {
     setGuide(true);
@@ -130,6 +141,15 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
   }, []);
 
   useEffect(() => {
+    void client.serverOffset().then((o) => (offset.current = o));
+  }, [client]);
+  useEffect(() => {
+    if (want === shift) return;
+    const t = setTimeout(() => setShift(want), 900);
+    return () => clearTimeout(t);
+  }, [want, shift]);
+
+  useEffect(() => {
     if (!channel) return;
     setError('');
     setBuffering(true);
@@ -139,7 +159,19 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     if (app.settings.lastChannel !== channel.id) app.setSettings({ ...app.settings, lastChannel: channel.id });
     const started = zapStart.current;
     const target = lower ?? pickVersion(channel, channels, app.settings.quality);
-    const reused = video.play(wrapUrl(client.liveUrl(target, app.settings.format)), FULL, {
+    const back = (msg: string) => {
+      app.toast(msg);
+      setWant(0);
+      setShift(0);
+    };
+    const url =
+      shift > 0
+        ? client.catchupUrl(target, { title: '', description: '', start: new Date(Date.now() - shift * 60000), end: new Date(Date.now() + 60 * 60000) }, offset.current)
+        : client.liveUrl(target, app.settings.format);
+    const reused = video.play(wrapUrl(url), FULL, {
+      onEnded: () => {
+        if (shift > 0) back(tr('De volta ao direto.'));
+      },
       onFirstFrame: () => {
         setBuffering(false);
         clearTimeout(stallTimer.current);
@@ -160,6 +192,10 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       onNotice: (m) => app.toast(m),
       onError: (m) => {
         clearTimeout(stallTimer.current);
+        if (shift > 0) {
+          logError(`recuar ${channel.name}`, m);
+          return back(tr('Não deu para recuar neste canal. De volta ao direto.'));
+        }
         zapStart.current = 0;
         logError(`canal ${channel.name}`, m);
         const next = app.settings.quality === 'auto' ? lowerVersion(target, channel, channels) : null;
@@ -175,6 +211,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       },
     }, { latency: app.settings.latency });
     video.setAspect(loadAspect(`live:${channel.id}`));
+    setLivePaused(false);
     if (reused) setBuffering(false);
     // Sem imagem 20 s depois de abrir (servidor calado, sem erro): religa.
     else stallTimer.current = setTimeout(() => stalled(), 20000);
@@ -185,7 +222,7 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
       alive = false;
       clearTimeout(stallTimer.current);
     };
-  }, [current, retry, lower]);
+  }, [current, retry, lower, shift]);
 
   // Contagem até à próxima tentativa.
   useEffect(() => {
@@ -228,6 +265,8 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     attempts.current = 0;
     setReconnectIn(null);
     setLower(null);
+    setWant(0);
+    setShift(0);
     setPrevious(current);
     setCurrent(i);
   };
@@ -238,8 +277,33 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
     if (key === 'tools') return setOptions(true);
     if (key === 'chUp' || key === 'up') return zap(-1);
     if (key === 'chDown' || key === 'down') return zap(1);
+    // Recuar no direto (como na app PC/Android): ⏪ recua 5 min, ⏩ avança, ⏸ pausa.
+    if (key === 'rew') {
+      if (!canShift) return app.toast(tr('Este canal não deixa recuar (o servidor não guarda o arquivo dele).'));
+      return setWant((w) => Math.min(maxShift, w + 5));
+    }
+    if (key === 'ff') {
+      if (want <= 0) return app.toast(tr('Já está no direto.'));
+      const n = Math.max(0, want - 5);
+      if (!n) app.toast(tr('De volta ao direto.'));
+      return setWant(n);
+    }
+    if (key === 'pause' || key === 'playPause' || (key === 'play' && livePaused)) {
+      if (!livePaused) {
+        if (key === 'play') return;
+        video.pause();
+        pausedAt.current = Date.now();
+        setLivePaused(true);
+        return showGuide(4000);
+      }
+      setLivePaused(false);
+      const behind = Math.floor((Date.now() - pausedAt.current) / 60000);
+      // Pausa curta ou canal sem arquivo: continua de onde estava.
+      if (!canShift || behind < 1) return video.resume();
+      return setWant((w) => Math.min(maxShift, w + behind));
+    }
     if (key === 'left') return previous !== null ? goTo(previous) : showGuide();
-    if (key === 'ok' || key === 'playPause') {
+    if (key === 'ok') {
       if (error || reconnectIn !== null) {
         zapStart.current = performance.now();
         attempts.current = 0;
@@ -347,7 +411,14 @@ export function LivePlayer({ channels, start }: { channels: Channel[]; start: nu
           onClose={() => setList(false)}
         />
       )}
-      {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} />}
+      {guide && channel && <MiniGuide channel={channel} number={channel.num || current + 1} programs={programs} zap={zapText} rewind={canShift} />}
+      {(want > 0 || livePaused) && (
+        <div className="absolute right-8 top-8 rounded-xl px-4 py-2 flex items-center text-[17px] font-semibold" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-white-13)' }}>
+          <Icon name={livePaused ? 'pause' : 'fast_rewind'} size={22} style={{ color: 'var(--c-accent)' }} />
+          <span className="ml-2 tabular">{livePaused ? tr('Direto em pausa') : tr('{0} min atrás do direto', want)}</span>
+          {want > 0 && <span className="ml-3 text-[14px] text-muted font-normal">{tr('⏩ avança · ao fim volta ao direto')}</span>}
+        </div>
+      )}
       {digits && <div className="absolute right-10 top-8 rounded-2xl bg-[var(--c-bg-87)] px-7 py-4 text-[48px] font-bold text-accent" style={{ border: '1px solid var(--c-primary)' }}>{digits}</div>}
       {(buffering || reconnectIn !== null) && !error && (
         <div className="absolute left-0 top-0 w-full h-full flex flex-col items-center justify-center pointer-events-none">

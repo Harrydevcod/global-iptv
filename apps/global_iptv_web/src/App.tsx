@@ -43,6 +43,8 @@ import { doesFocusableExist, getCurrentFocusKey, setFocus } from './ui/focus';
 import { reminders, type Reminder } from './core/reminders';
 import { UpdateDialog } from './ui/UpdateDialog';
 import { SubtitleOverlay } from './ui/PlayerOptions';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { belowMinimum, fetchOperator, markSeen, pendingMessages, seenMessages, type OperatorMessage } from './core/operatorConfig';
 
 function makeClient(a: XtreamAccount | null): XtreamClient | null {
   if (!a) return null;
@@ -250,6 +252,52 @@ export function App() {
     toast,
   };
 
+  // Mensagens do operador (ramo `operador`): lê ao abrir e a cada 6 h; cada uma
+  // aparece uma vez, só no Início, nunca por cima de um vídeo.
+  const [opQueue, setOpQueue] = useState<OperatorMessage[]>([]);
+  useEffect(() => {
+    const load = () =>
+      void fetchOperator().then((c) => {
+        const list = pendingMessages(c, Date.now(), seenMessages());
+        if (belowMinimum(c, __APP_VERSION__))
+          list.unshift({ id: `min:${c.minVersion}:${Date.now()}`, title: tr('Esta versão da app é antiga'), body: tr('O operador pede a versão {0} ou mais recente. A app atualiza-se sozinha pela internet; se não acontecer, peça ajuda ao suporte.', c.minVersion), warning: true, platforms: [] });
+        setOpQueue((q) => [...q, ...list.filter((m) => !q.some((x) => x.id === m.id))]);
+      });
+    const first = setTimeout(load, 6000);
+    const every = setInterval(load, 6 * 3600 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
+  }, []);
+  const opMessage = opQueue[0];
+  const closeOp = () => {
+    if (opMessage && !opMessage.id.startsWith('min:')) markSeen(opMessage.id);
+    setOpQueue((q) => q.slice(1));
+  };
+
+  // Abrir no último canal (Definições > Leitor): uma vez por abertura, quando a
+  // app chega ao Início com conta e perfil escolhidos. Nunca no perfil Crianças.
+  // Fica Início > Canais > leitor, para Voltar dar a lista com a pré-visualização.
+  const openedLast = useRef(false);
+  useEffect(() => {
+    if (openedLast.current || !client || !library || stack.length !== 1 || stack[0].name !== 'home') return;
+    openedLast.current = true;
+    const lastId = library.recents[0]?.id;
+    if (!settings.openLast || profile.kids || !lastId) return;
+    void loadLive(client)
+      .then((d) => {
+        const now = stRef.current;
+        if (now.route.name !== 'home') return;
+        const all = filterAllowed(now, d.channels, d.categories).items;
+        const ch = all.find((c) => c.id === lastId);
+        if (!ch) return;
+        const list = all.filter((c) => c.categoryId === ch.categoryId);
+        setStack((st) => (st.length === 1 ? [...st, { name: 'catalog', tab: 0 }, { name: 'player', channels: list, index: Math.max(0, list.indexOf(ch)) }] : st));
+      })
+      .catch(() => undefined);
+  }, [client, library, stack]);
+
   // Guia XMLTV externo (de Definições ou da lista M3U), em segundo plano.
   useEffect(() => {
     if (!client) return;
@@ -353,6 +401,18 @@ export function App() {
             onClose={() => setDialog(null)}
           />
         )
+      )}
+      {opMessage && !dialog && !alert && route.name === 'home' && (
+        <ConfirmDialog
+          spec={{
+            icon: opMessage.warning ? 'error_outline' : 'notifications_active',
+            tone: opMessage.warning ? 'bad' : 'info',
+            title: opMessage.title || tr('Mensagem do operador'),
+            text: opMessage.body,
+            primary: { label: tr('OK'), onPress: closeOp },
+          }}
+          onClose={closeOp}
+        />
       )}
       {alert && (
         <ReminderAlert
