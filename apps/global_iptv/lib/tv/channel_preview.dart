@@ -11,6 +11,7 @@ import 'epg_rows.dart';
 import 'poster_grid.dart';
 import '../l10n/strings.dart';
 import 'brand.dart';
+import 'floating_player.dart';
 
 /// Constrói o vídeo da pré-visualização (nos testes troca-se por um falso).
 typedef PreviewVideoBuilder = Widget Function(PlaylistEntry channel);
@@ -247,6 +248,8 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
   @override
   void initState() {
     super.initState();
+    // A pré-visualização começa a tocar: o mini-leitor de outro vídeo fecha.
+    floatingPlayer.close();
     errors = player.stream.error.listen((_) {
       if (mounted) setState(() => failed = true);
     });

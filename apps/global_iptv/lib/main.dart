@@ -68,6 +68,7 @@ import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/mini_window.dart';
+import 'tv/floating_player.dart';
 import 'package:window_manager/window_manager.dart';
 import 'tv/monitor_window.dart';
 import 'tv/multiview.dart';
@@ -274,10 +275,12 @@ class _GlobalIptvState extends State<GlobalIptv> {
     ),
     theme: appTheme(),
     navigatorKey: appNavigator,
-    builder: (context, child) => TvNavigation(
-      child: home != null
-          ? child!
-          : ReminderWatcher(onWatch: openReminder, child: child!),
+    builder: (context, child) => FloatingPlayerLayer(
+      child: TvNavigation(
+        child: home != null
+            ? child!
+            : ReminderWatcher(onWatch: openReminder, child: child!),
+      ),
     ),
     home: home ?? const LanguageGate(child: HomeScreen()),
   );
@@ -1390,6 +1393,30 @@ bool get desktopPlayer =>
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.linux));
+
+/// Volta do mini-leitor ao ecrã inteiro com o mesmo leitor (continua no
+/// mesmo ponto, sem recarregar).
+void reopenFloating(FloatingSession session, List<PlaylistEntry> episodes) {
+  final taken = floatingPlayer.take();
+  final navigator = appNavigator.currentState;
+  if (taken == null || navigator == null) {
+    taken?.player.dispose();
+    return;
+  }
+  final url = session.entry.url;
+  playerHandoff.request(url);
+  playerHandoff.offer(url, (session.player, session.controller));
+  final index = episodes.indexWhere((e) => e.url == url);
+  unawaited(
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => index >= 0
+            ? PlayerScreen.episodes(episodes: episodes, episodeIndex: index)
+            : PlayerScreen(entry: session.entry),
+      ),
+    ),
+  );
+}
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.entry})
@@ -2527,9 +2554,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Mini-leitor dentro da app ao sair com Voltar (PC e telemóvel; na
+  /// box de TV não há rato nem toque para o usar).
+  bool floatAllowed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    floatAllowed =
+        MiniWindow.isDesktopWindow ||
+        MediaQuery.sizeOf(context).shortestSide < 600;
+  }
+
   @override
   void initState() {
     super.initState();
+    // Outro vídeo a abrir: o mini-leitor anterior fecha.
+    if (adopted == null) floatingPlayer.close();
     pictureInPicture.inPip.addListener(onPipChanged);
     miniWindow.active.addListener(onMiniChanged);
     unawaited(setupPip());
@@ -3131,12 +3172,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     // Veio da pré-visualização: devolve o leitor à lista, que continua a
     // tocar o mesmo vídeo (ou o canal/episódio para onde se mudou).
-    if (adopted != null &&
-        !failed &&
-        !onBackup &&
-        version == null &&
-        casting == null &&
-        !inMini) {
+    // Filmes e séries continuam no mini-leitor; canais na pré-visualização.
+    final keep =
+        !failed && !onBackup && version == null && casting == null && !inMini;
+    if (keep &&
+        !widget.live &&
+        floatAllowed &&
+        !player.state.completed &&
+        player.state.duration > Duration.zero) {
+      final episodes = widget.episodes;
+      floatingPlayer.show(
+        FloatingSession(
+          entry: current,
+          player: player,
+          controller: controller,
+          reopen: (session) => reopenFloating(session, episodes),
+          onStop: (entry, position, duration) =>
+              unawaited(watchProgress.record(entry, position, duration)),
+        ),
+      );
+    } else if (keep &&
+        (adopted != null || (widget.live && previewReturn.onOffered != null))) {
       previewReturn.offer(current.url, (player, controller));
     } else {
       player.dispose();

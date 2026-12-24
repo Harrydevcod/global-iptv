@@ -1862,9 +1862,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
     // Ecrãs largos, TV em direto: lista + pré-visualização do canal.
     Widget withPreview(Widget list) {
       if (!wide || currentTab == 2 || !widget.livePreview || browsing) {
+        previewShown = false;
         return list;
       }
       final live = currentTab == 0;
+      previewShown = live;
       // Só o que pertence ao separador aberto (canal ou filme).
       final chosen = previewItem;
       final item = chosen != null && (chosen.kind == XtreamKind.live) == live
@@ -2219,6 +2221,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// Canal em pré-visualização (ecrãs largos).
   XtreamItem? previewItem;
+
+  /// A lista de canais tem a pré-visualização ao lado (último desenho).
+  bool previewShown = false;
 
   /// Ecrã largo + canal: 1.º toque pré-visualiza, 2.º abre em ecrã inteiro.
   void tapItem(XtreamItem item, List<XtreamItem> visible, bool wide) {
@@ -2789,6 +2794,25 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 onReplay: (gridContext, channel, program) =>
                     replay(gridContext, liveItems, channel, program),
               );
+        // Ao voltar do ecrã inteiro o canal continua na pré-visualização.
+        previewReturn.onOffered = returnListener = (url) {
+          if (!mounted || !previewShown) {
+            // Sem pré-visualização no ecrã: o canal pára já.
+            unawaited(previewReturn.take(url)?.$1.dispose());
+            return;
+          }
+          for (final candidate in liveItems) {
+            try {
+              if (active.stream(candidate) == url) {
+                setState(() => previewItem = candidate);
+                return;
+              }
+            } on XtreamException {
+              continue;
+            }
+          }
+          unawaited(previewReturn.take(url)?.$1.dispose());
+        };
         onPlayLive(
           context,
           channels,
