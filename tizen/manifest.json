@@ -1,12 +1,12 @@
 {
-  "build": 1798084522,
-  "version": "0.34.1",
-  "commit": "fb358c0",
-  "file": "app-1798084522.js",
-  "size": 1631823,
-  "sig": "GyKES4NkUk5cV5fEajvj/gyjb9xHdwgCrTdwIKqdLHFP/a6pioe14CUp1+gbeZ2ZalYL+bjH0iHyZFNZQW2kBg==",
+  "build": 1798084808,
+  "version": "0.34.2",
+  "commit": "bbdac9b",
+  "file": "app-1798084808.js",
+  "size": 1632087,
+  "sig": "iNKwvhHSCIQG+knqcHRGq/r/Fx7hCyR997W1r2ysV4OMkJcxBNUWTsZLRUc+5fR14LsviT0EJwLBcWLzX1S5DQ==",
   "shell": 1,
   "notes": [
-    "Procurar legendas: as siglas de língua ou país que vêm no título (\"EN - \", \"PT|\", \"[PT-BR]\", \"4K-FR\", \"… EN\" no fim) saem antes de procurar, para encontrar a legenda certa à primeira."
+    "Procurar legendas: todas as siglas de língua e país saem do título, também \"IT\" (Itália), com ou sem separador (\"IT - \", \"|IT|\", \"[IT]\", \"IT Gomorra\", \"Gomorra IT\"). Palavras escritas em minúsculas, como \"It Follows\", não são siglas e ficam."
   ]
 }
