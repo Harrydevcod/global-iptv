@@ -1,13 +1,14 @@
 {
-  "build": 1798086331,
-  "version": "0.35.0",
-  "commit": "6763c82",
-  "file": "app-1798086331.js",
-  "size": 1637132,
-  "sig": "yUMTu2Fr+B7mVYgczQNrfaKffZfOWNZhhesydhTeTd3Zjnef6HAzdatdXQK8ZdvQJJZ23RHUOo35FTbvCe8lCg==",
+  "build": 1798086819,
+  "version": "0.36.0",
+  "commit": "1176516",
+  "file": "app-1798086819.js",
+  "size": 1644532,
+  "sig": "O1kPgm8598nFJ4zrNEFs2BBN6sxCl8GQEI/WfHadzDwmM5vCJDdg8CEpKYIreXsV/dUwQyoemGcNl0FF77e8Bg==",
   "shell": 1,
   "notes": [
-    "Ecrã inteiro: OK duas vezes abre a lista por cima do vídeo, sem parar o que está a dar. Num canal mostra os canais (com o programa de agora), num episódio mostra os episódios da série e num filme os filmes da mesma categoria. Cima/baixo escolhe, OK troca, e Voltar ou a seta direita fecham, como na app PC/Android.",
-    "Para voltar à lista de canais com a pré-visualização, use Voltar (antes também era OK duas vezes)."
+    "Recuar no direto: nos canais com \"Ver de novo\", a tecla ⏪ recua 5 minutos de cada vez e ⏩ avança. Quando chega ao fim, volta ao direto sozinho. A tecla ⏸ pausa o direto e, ao continuar, retoma de onde parou.",
+    "Mensagens do operador: avisos como uma manutenção aparecem uma vez no Início, nunca por cima de um vídeo. Se o operador indicar um contacto, aparece em Definições > Sobre.",
+    "Definições > Leitor > \"Abrir no último canal\" (vem desligado): ao abrir a app, começa no último canal que viu. Voltar leva à lista de canais."
   ]
 }
