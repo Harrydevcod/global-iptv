@@ -13,8 +13,13 @@ class AiEngine {
     required this.endpoint,
     required this.model,
     required this.keyHelp,
+    this.fallbackModels = const [],
   });
   final String id, name, model, keyHelp;
+
+  /// Modelos a tentar se o principal deixar de existir (404) ou for
+  /// recusado para esta chave.
+  final List<String> fallbackModels;
   final Uri endpoint;
 
   static final gemini = AiEngine(
@@ -24,6 +29,11 @@ class AiEngine {
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     ),
     model: 'gemini-2.5-flash',
+    fallbackModels: const [
+      'gemini-flash-latest',
+      'gemini-2.5-flash-lite',
+      'gemini-flash-lite-latest',
+    ],
     keyHelp: tr('Chave grátis em aistudio.google.com → Get API key.'),
   );
 
@@ -32,10 +42,32 @@ class AiEngine {
     name: 'Groq',
     endpoint: Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
     model: 'openai/gpt-oss-20b',
+    fallbackModels: const ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'],
     keyHelp: tr('Chave grátis em console.groq.com → API Keys.'),
   );
 
   static AiEngine byId(String id) => id == 'groq' ? groq : gemini;
+}
+
+/// Mensagem de erro curta da resposta (campo error.message das APIs
+/// compatíveis com OpenAI), até 160 caracteres.
+String _errorText(SubtitleHttpReply reply) {
+  if (reply.status == 200) return '';
+  try {
+    final data = reply.json;
+    var msg = '';
+    if (data is List && data.isNotEmpty) {
+      final first = data.first;
+      if (first is Map) msg = '${(first['error'] as Map?)?['message'] ?? ''}';
+    } else if (data is Map) {
+      final err = data['error'];
+      msg = err is Map ? '${err['message'] ?? ''}' : '${err ?? ''}';
+    }
+    msg = msg.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return msg.length > 160 ? '${msg.substring(0, 160)}…' : msg;
+  } catch (_) {
+    return '';
+  }
 }
 
 /// Lê um array JSON de textos da resposta (aceita ```json … ``` à volta).
@@ -68,6 +100,11 @@ class SubtitleTranslator {
   final int batchSize;
   final Duration retryWait;
   bool _cancelled = false;
+  late final List<String> _models = [engine.model, ...engine.fallbackModels];
+  int _modelIndex = 0;
+
+  /// Modelo em uso (muda para o seguinte da lista se o servidor o recusar).
+  String get model => _models[_modelIndex];
 
   void cancel() => _cancelled = true;
 
@@ -110,7 +147,7 @@ class SubtitleTranslator {
 
   Future<List<String>?> _ask(List<String> lines, String target) async {
     final body = {
-      'model': engine.model,
+      'model': model,
       'temperature': 0.2,
       'messages': [
         {
@@ -127,6 +164,7 @@ class SubtitleTranslator {
     };
     for (var attempt = 0; attempt < 3; attempt++) {
       if (_cancelled) return lines;
+      body['model'] = model;
       final reply = await _http(
         'POST',
         engine.endpoint,
@@ -142,9 +180,31 @@ class SubtitleTranslator {
         await Future<void>.delayed(retryWait * (attempt + 1));
         continue;
       }
+      final detail = _errorText(reply);
+      // O Gemini responde 400 (não 401) a uma chave inválida.
+      if (reply.status == 400 &&
+          RegExp(r'api[ _]?key', caseSensitive: false).hasMatch(detail)) {
+        throw SubtitleProviderException(
+          tr('{0} recusou a chave. Confirme-a nas definições.', [engine.name]),
+        );
+      }
+      final modelGone =
+          reply.status == 404 ||
+          (reply.status == 400 && detail.toLowerCase().contains('model'));
+      if (modelGone && _modelIndex < _models.length - 1) {
+        _modelIndex++;
+        attempt--;
+        continue;
+      }
       if (reply.status != 200) {
         throw SubtitleProviderException(
-          '${engine.name} respondeu ${reply.status}.',
+          detail.isEmpty
+              ? tr('{0} respondeu {1}.', [engine.name, reply.status])
+              : tr('{0} respondeu {1}: {2}', [
+                  engine.name,
+                  reply.status,
+                  detail,
+                ]),
         );
       }
       final data = reply.json;

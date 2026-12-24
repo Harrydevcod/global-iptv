@@ -1276,4 +1276,6 @@ const enStrings = <String, String>{
       'SubDL doesn\'t have this file ({0}, {1}).',
   'Da última vez, a app fechou ao abrir o trailer. Abra-o no YouTube ou tente de novo dentro da app.':
       'Last time the app closed while opening the trailer. Open it on YouTube or try again inside the app.',
+  '{0} respondeu {1}.': '{0} answered {1}.',
+  '{0} respondeu {1}: {2}': '{0} answered {1}: {2}',
 };

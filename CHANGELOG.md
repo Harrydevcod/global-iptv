@@ -9,6 +9,13 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.38.4 — Tradução de legendas com o Gemini
+
+- Se o modelo do Gemini (ou do Groq) deixar de existir, a tradução passa
+  sozinha ao modelo seguinte da lista.
+- Chave do Gemini inválida (o Google responde 400) mostra "recusou a chave".
+- O erro mostra a mensagem do serviço e fica no registo de erros.
+
 ## 0.38.3 — Trailer no PC numa janela própria
 
 - Windows: o trailer abre numa janela do Edge sem barras, centrada sobre a

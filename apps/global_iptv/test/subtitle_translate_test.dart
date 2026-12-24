@@ -128,4 +128,69 @@ void main() {
     expect(settings.aiProvider, 'groq');
     expect(settings.aiKey, 'chave');
   });
+
+  test('modelo retirado (404): passa ao seguinte da lista', () async {
+    final models = <String>[];
+    final ok = _ai();
+    final t = SubtitleTranslator(
+      engine: AiEngine.gemini,
+      apiKey: 'chave',
+      http: (method, url, {headers = const {}, body}) async {
+        final model = (body as Map)['model'] as String;
+        models.add(model);
+        if (model == 'gemini-2.5-flash') {
+          return SubtitleHttpReply(
+            404,
+            Uint8List.fromList(
+              utf8.encode(
+                jsonEncode([
+                  {
+                    'error': {
+                      'message': 'models/gemini-2.5-flash is not found',
+                    },
+                  },
+                ]),
+              ),
+            ),
+          );
+        }
+        return ok(method, url, headers: headers, body: body);
+      },
+    );
+    final out = await t.translate(_doc(2));
+    expect(models.take(2), ['gemini-2.5-flash', 'gemini-flash-latest']);
+    expect(out.cues.first.text, 'Olá 0');
+    expect(t.model, 'gemini-flash-latest');
+  });
+
+  test('Gemini: chave inválida vem como 400', () async {
+    final t = SubtitleTranslator(
+      engine: AiEngine.gemini,
+      apiKey: 'chave',
+      http: (method, url, {headers = const {}, body}) async =>
+          SubtitleHttpReply(
+            400,
+            Uint8List.fromList(
+              utf8.encode(
+                jsonEncode([
+                  {
+                    'error': {
+                      'message':
+                          'API key not valid. Please pass a valid API key.',
+                    },
+                  },
+                ]),
+              ),
+            ),
+          ),
+    );
+    await expectLater(
+      t.translate(_doc(1)),
+      throwsA(
+        predicate(
+          (e) => e is SubtitleProviderException && '$e'.contains('recusou'),
+        ),
+      ),
+    );
+  });
 }

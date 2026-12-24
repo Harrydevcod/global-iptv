@@ -3,6 +3,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../core/error_log.dart';
 import 'subtitle_file.dart';
 import 'subtitle_providers.dart';
 import 'subtitle_settings.dart';
@@ -111,6 +112,14 @@ class _SubtitleTranslateDialogState extends State<SubtitleTranslateDialog> {
       );
       if (mounted) Navigator.pop(context, result);
     } catch (e) {
+      unawaited(
+        errorLog.record(
+          'Tradução ${translator.engine.name} '
+          '(${translator.model}): $e',
+          null,
+          context: 'legendas',
+        ),
+      );
       if (!mounted) return;
       setState(() {
         running = null;
