@@ -44,3 +44,29 @@ await zip.finalize();
 await new Promise((ok) => stream.on('close', ok));
 await done.catch(() => undefined);
 console.log(`Pronto: build/tizen e ${zipPath.replace(root, '')}`);
+
+// LG webOS: a mesma app (o app.js deteta a plataforma). Sem webapis.js.
+// O .ipk sai com o ares-package (@webos-tools/cli) quando está instalado;
+// sem ele fica só a pasta build/webos (o PC pode empacotar com ares-package).
+const lg = join(root, 'build', 'webos');
+mkdirSync(lg, { recursive: true });
+cpSync(dist, lg, { recursive: true });
+writeFileSync(join(lg, 'index.html'), readFileSync(join(dist, 'index.html'), 'utf8').replace('<script defer src="./app.js"></script>', '<script defer src="./loader.js"></script>'));
+writeFileSync(join(lg, 'appinfo.json'), readFileSync(join(root, 'platform/webos/appinfo.json'), 'utf8').replace('__VERSION__', version));
+for (const f of ['icon.png', 'largeIcon.png']) cpSync(join(root, 'platform/webos', f), join(lg, f));
+const { execFileSync } = await import('node:child_process');
+try {
+  execFileSync('ares-package', ['--no-minify', '-o', join(root, 'build'), lg], { stdio: 'inherit' });
+  const { readdirSync } = await import('node:fs');
+  const ipk = readdirSync(join(root, 'build')).find((f) => f.endsWith('.ipk'));
+  const lgZip = archiver('zip', { zlib: { level: 9 } });
+  const lgOut = createWriteStream(join(root, 'build', `GlobalIPTV-webos-${version}.zip`));
+  lgZip.pipe(lgOut);
+  if (ipk) lgZip.file(join(root, 'build', ipk), { name: ipk });
+  lgZip.file(join(root, 'tools/instalar-lg.ps1'), { name: 'instalar-lg.ps1' });
+  await lgZip.finalize();
+  await new Promise((ok) => lgOut.on('close', ok));
+  console.log(`Pronto: pacote LG ${ipk} e build/GlobalIPTV-webos-${version}.zip`);
+} catch {
+  console.log('ares-package não está instalado: ficou só build/webos (npm i -g @webos-tools/cli para gerar o .ipk).');
+}

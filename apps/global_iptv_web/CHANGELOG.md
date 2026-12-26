@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.39.0
+
+- Primeira versão para TVs LG (webOS 5 ou mais recente): a mesma app da Samsung, instalada em modo de programador.
+- Ao sair para o menu da TV, o vídeo pausa e retoma ao voltar.
+
 ## 0.38.6
 
 - Tradução de legendas mais rápida: o Gemini traduz 80 falas por pedido, 4 pedidos ao mesmo tempo. O Groq faz um pedido de cada vez, para não passar o limite grátis.

@@ -502,4 +502,5 @@ export const enWeb: Record<string, string> = {
   "Sair da app?": "Exit the app?",
   "Sair": "Exit",
   "Ficar": "Stay",
+  "GLOBAL IPTV para LG": "GLOBAL IPTV for LG",
 };

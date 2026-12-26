@@ -7,7 +7,7 @@ import { clearErrors, readErrors } from '../core/errorLog';
 import type { Engine } from '../core/storage';
 import type { LiveFormat } from '../core/xtream';
 import { avplayAvailable } from '../player/avplay';
-import { deviceLabel } from '../platform/platform';
+import { deviceLabel, platform } from '../platform/platform';
 import { video } from '../player';
 import { AppBar } from '../ui/AppBar';
 import { Button, Segmented } from '../ui/Button';
@@ -869,7 +869,7 @@ export function SettingsScreen() {
               <Row icon="shield" title={tr('Conteúdo para adultos')} subtitle={tr('Canais e filmes de grupos para adultos ou bloqueados com PIN nunca ficam no histórico.')} />
             </Section>
             <Section icon="info" title={tr('Sobre')}>
-              <Row icon="info" title={tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
+              <Row icon="info" title={platform === 'webos' ? tr('GLOBAL IPTV para LG') : tr('GLOBAL IPTV para Samsung')} subtitle={versionLabel(up)} />
               {up && <UpdateRow />}
               <Row icon="tv" title={tr('Aparelho')} subtitle={deviceLabel()} />
               {cachedOperator().support && <Row icon="person" title={tr('Suporte')} subtitle={cachedOperator().support} />}

@@ -35,7 +35,23 @@ export class Html5Player implements Player {
     this.video.autoplay = true;
     this.video.setAttribute('playsinline', '');
     host.appendChild(this.video);
+    // LG: ao carregar em Início a app fica em segundo plano e o vídeo
+    // continuava a dar som. Pausa ao esconder e retoma ao voltar.
+    document.addEventListener('visibilitychange', this.onVisibility);
   }
+
+  private hiddenPaused = false;
+  private readonly onVisibility = (): void => {
+    if (document.hidden) {
+      if (!this.video.paused) {
+        this.hiddenPaused = true;
+        this.video.pause();
+      }
+    } else if (this.hiddenPaused) {
+      this.hiddenPaused = false;
+      this.resume();
+    }
+  };
 
   open(url: string, events: PlayerEvents, options: OpenOptions = {}): void {
     this.teardown();
@@ -330,6 +346,7 @@ export class Html5Player implements Player {
   }
 
   destroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.teardown();
     this.video.remove();
     this.back.remove();
