@@ -19,6 +19,7 @@ import 'core/parental.dart';
 import 'core/profile_scope.dart';
 import 'core/source_store.dart';
 import 'core/watch_progress.dart';
+import 'tv/quick_switch.dart';
 import 'tv/download_button.dart';
 import 'tv/next_episode.dart';
 import 'tv/channel_preview.dart';
@@ -43,6 +44,9 @@ import 'tv/trailer_screen.dart';
 import 'tv/featured_countries_dialog.dart' show featuredCountriesLabel;
 import 'core/featured_prefs.dart';
 import 'l10n/strings.dart';
+import 'tv/brand.dart';
+import 'core/recommend.dart';
+import 'core/recap.dart';
 
 /// Abre um episódio dentro da lista da série (para o "próximo episódio").
 typedef EpisodesPlayer =
@@ -249,7 +253,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                           item.kind == XtreamKind.movie
                               ? Icons.movie_outlined
                               : Icons.video_library_outlined,
-                          color: const Color(0xffa77cff),
+                          color: Brand.primary,
                         ),
                 ),
                 const SizedBox(width: 12),
@@ -304,7 +308,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
       tooltip: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
       icon: Icon(
         favorite ? Icons.star : Icons.star_border,
-        color: favorite ? const Color(0xffffb74d) : null,
+        color: favorite ? Brand.accentSoft : null,
       ),
       onPressed: () async {
         await library.toggleFavorite(entry);
@@ -401,7 +405,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     final account = active.account;
     final now = DateTime.now();
     final (icon, color, state) = switch (connected) {
-      null => (Icons.sync, const Color(0xffb6bfd3), 'A verificar a ligação…'),
+      null => (Icons.sync, Brand.muted, 'A verificar a ligação…'),
       true => (Icons.check_circle, const Color(0xff4caf50), 'Ligada'),
       false => (Icons.cloud_off, const Color(0xffff7043), tr('Sem ligação')),
     };
@@ -424,7 +428,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr('Fonte ativa: {0} · {1}', [
+                    tr('Fonte ativa: {0}   {1}', [
                       catalogName,
                       active.base.host,
                     ]),
@@ -436,7 +440,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(details.join(' · '), style: TextStyle(color: color)),
+                  Text(details.join('   '), style: TextStyle(color: color)),
                   if (connectionError != null) ...[
                     const SizedBox(height: 4),
                     Text(connectionError!),
@@ -611,7 +615,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         key: const ValueKey('atualizar-agora'),
         tooltip: at == null
             ? 'Atualizar agora'
-            : '${catalogUpdatedLabel(at)} · Atualizar agora',
+            : '${catalogUpdatedLabel(at)}   Atualizar agora',
         onPressed: refreshing ? null : () => refreshNow(index),
         icon: const Icon(Icons.refresh),
       );
@@ -1360,7 +1364,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
     String groupLabel(XtreamCategory group) =>
         parental.isLocked(groupKey(group.id), group.name)
-        ? '🔒 ${group.name}'
+        ? '${group.name} (${tr('com PIN')})'
         : group.name;
 
     Widget groupItem(XtreamCategory group, {bool clean = false}) => sideItem(
@@ -1837,7 +1841,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                             visible.length == 1 ? kindOne : kindWord,
                             query,
                           ]),
-                    style: const TextStyle(color: Color(0xffb6bfd3)),
+                    style: TextStyle(color: Brand.muted),
                   ),
               ],
             ),
@@ -1858,9 +1862,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
     // Ecrãs largos, TV em direto: lista + pré-visualização do canal.
     Widget withPreview(Widget list) {
       if (!wide || currentTab == 2 || !widget.livePreview || browsing) {
+        previewShown = false;
         return list;
       }
       final live = currentTab == 0;
+      previewShown = live;
       // Só o que pertence ao separador aberto (canal ou filme).
       final chosen = previewItem;
       final item = chosen != null && (chosen.kind == XtreamKind.live) == live
@@ -1892,7 +1898,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
                     startAt: live ? null : progress.resumeAt(entry),
                     onStopped: savePreviewProgress,
                     subtitle: !live && item!.rating.isNotEmpty
-                        ? '★ ${item.rating}'
+                        ? '${tr('Nota')} ${item.rating}'
                         : null,
                     videoBuilder: widget.previewVideoBuilder,
                     onMaximize: () => maximize(item!, visible),
@@ -2021,7 +2027,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
             children: [
               for (final (value, label) in [
                 (0, tr('Todos os canais')),
-                (1, '★ Favoritos'),
+                (1, 'Favoritos'),
                 (2, 'Recentes'),
               ])
                 ChoiceChip(
@@ -2097,10 +2103,10 @@ class _XtreamScreenState extends State<XtreamScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (phone) ...[
-                          const Icon(
+                          Icon(
                             Icons.category_outlined,
                             size: 48,
-                            color: Color(0xffa77cff),
+                            color: Brand.primary,
                           ),
                           const SizedBox(height: 12),
                         ],
@@ -2215,6 +2221,9 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// Canal em pré-visualização (ecrãs largos).
   XtreamItem? previewItem;
+
+  /// A lista de canais tem a pré-visualização ao lado (último desenho).
+  bool previewShown = false;
 
   /// Ecrã largo + canal: 1.º toque pré-visualiza, 2.º abre em ecrã inteiro.
   void tapItem(XtreamItem item, List<XtreamItem> visible, bool wide) {
@@ -2439,6 +2448,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   void openItem(XtreamItem item, List<XtreamItem> visible) {
     if (item.kind == XtreamKind.series) {
+      if (!isSensitive(item) && !privateMode) unawaited(watchHistory.add(item));
       Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -2478,10 +2488,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
         padding: EdgeInsets.fromLTRB(16, 24, 16, 4),
         child: Text(
           tr('Continuar a ver'),
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: Color(0xffff9800),
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, color: Brand.accent),
         ),
       ),
       for (final w in items)
@@ -2692,8 +2699,57 @@ class _XtreamScreenState extends State<XtreamScreen> {
     }
   }
 
+  /// Categorias da conta por país para a lista rápida do leitor (canais
+  /// ou filmes). Respeita grupos escondidos e o controlo parental.
+  SwitchCatalog? switchCatalogFor(XtreamItem item) {
+    final active = client;
+    if (active == null) return null;
+    final tab = item.kind == XtreamKind.live ? 0 : 1;
+    String key(String id) => '${active.accountKey}|$tab|$id';
+    final groups = [
+      for (final g in categories[tab])
+        if (!library.isGroupHidden(key(g.id)) &&
+            !parental.hides(key(g.id), g.name))
+          SwitchGroup(id: g.id, name: g.name),
+    ];
+    if (groups.length < 2) return null;
+    Future<List<XtreamItem>>? all;
+    return SwitchCatalog(
+      groups: groups,
+      currentGroupId: item.categoryId,
+      load: (id) async {
+        all ??= allowedCatalog(active, item.kind);
+        final items = await all!;
+        final entries = <PlaylistEntry>[];
+        for (final i in items) {
+          if (i.categoryId != id) continue;
+          try {
+            entries.add(
+              PlaylistEntry(
+                title: i.name,
+                url: active.stream(i),
+                epgId: item.kind == XtreamKind.live ? i.id : null,
+                logo: i.cover,
+              ),
+            );
+          } on XtreamException {
+            continue;
+          }
+        }
+        return entries;
+      },
+    );
+  }
+
   void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
+    if (item.kind == XtreamKind.live || item.kind == XtreamKind.movie) {
+      final catalog = switchCatalogFor(item);
+      if (catalog != null) offerSwitchCatalog(catalog);
+    }
     markPrivate({item, ...visible});
+    if (item.kind == XtreamKind.movie && !isSensitive(item) && !privateMode) {
+      unawaited(watchHistory.add(item));
+    }
     final onPlayLive = widget.onPlayLive;
     if (item.kind == XtreamKind.live && onPlayLive != null) {
       // Lista de canais visíveis, para trocar de canal dentro do leitor.
@@ -2738,6 +2794,25 @@ class _XtreamScreenState extends State<XtreamScreen> {
                 onReplay: (gridContext, channel, program) =>
                     replay(gridContext, liveItems, channel, program),
               );
+        // Ao voltar do ecrã inteiro o canal continua na pré-visualização.
+        previewReturn.onOffered = returnListener = (url) {
+          if (!mounted || !previewShown) {
+            // Sem pré-visualização no ecrã: o canal pára já.
+            unawaited(previewReturn.take(url)?.$1.dispose());
+            return;
+          }
+          for (final candidate in liveItems) {
+            try {
+              if (active.stream(candidate) == url) {
+                setState(() => previewItem = candidate);
+                return;
+              }
+            } on XtreamException {
+              continue;
+            }
+          }
+          unawaited(previewReturn.take(url)?.$1.dispose());
+        };
         onPlayLive(
           context,
           channels,
@@ -2748,6 +2823,35 @@ class _XtreamScreenState extends State<XtreamScreen> {
         );
         return;
       }
+    }
+    // Lista rápida no leitor (OK duplo): os filmes à volta deste.
+    if (item.kind == XtreamKind.movie) {
+      final movies = [
+        for (final i in visible)
+          if (i.kind == XtreamKind.movie) i,
+      ];
+      final active = client!;
+      List<PlaylistEntry> entriesOf(List<XtreamItem> list) {
+        final at = list.indexWhere((i) => i.id == item.id);
+        final (near, _) = windowAround(list, at < 0 ? 0 : at);
+        return [for (final m in near) ?vodEntryOf(m)];
+      }
+
+      offerSwitchList(
+        movies.length > 1
+            ? SwitchList(title: tr('Filmes'), entries: entriesOf(movies))
+            // Aberto do destaque ou dos detalhes: filmes da mesma categoria.
+            : SwitchList(
+                title: tr('Filmes'),
+                load: () async {
+                  final all = await browseItems(active, XtreamKind.movie);
+                  return entriesOf([
+                    for (final m in all)
+                      if (m.categoryId == item.categoryId) m,
+                  ]);
+                },
+              ),
+      );
     }
     try {
       widget.onPlay(context, item.name, client!.stream(item));
@@ -2953,6 +3057,93 @@ class _SeasonsViewState extends State<_SeasonsView> {
     );
   }
 
+  /// Resumo com IA até ao último episódio visto (nada do que vem depois).
+  RecapRequest? recapFor(List<XtreamItem> ordered) {
+    if (widget.screen.sensitive) return null;
+    final started = {
+      for (final w in progress.inProgress) w.entry.url.toString(): w.updated,
+    };
+    var last = -1;
+    DateTime? when;
+    for (var i = 0; i < ordered.length; i++) {
+      final at = started[entryOf(ordered[i])?.url.toString()];
+      if (at != null && (when == null || at.isAfter(when))) {
+        when = at;
+        last = i;
+      }
+    }
+    if (last < 0) return null;
+    final ep = ordered[last];
+    final s = widget.groups.entries
+        .firstWhere(
+          (g) => g.value.contains(ep),
+          orElse: () => MapEntry(season, const []),
+        )
+        .key;
+    final n = ep.episode > 0
+        ? ep.episode
+        : (widget.groups[s] ?? const []).indexOf(ep) + 1;
+    final series = widget.screen.series;
+    return RecapRequest(
+      seriesId: series.id,
+      seriesName: series.name,
+      year: series.year,
+      plot: series.plot,
+      upTo: tr('T{0} E{1}', [s, n]),
+      language: appLanguage.value == 'en' ? 'English' : 'português de Portugal',
+      watched: [for (final e in ordered.take(last + 1)) (e.name, e.plot)],
+    );
+  }
+
+  Future<void> showRecap(RecapRequest request) async {
+    final hasKey =
+        await recapService.hasKey() ||
+        (await recapService.cached(request) ?? '').isNotEmpty;
+    if (!mounted) return;
+    final text = hasKey
+        ? recapService
+              .fetch(request)
+              .catchError(
+                (Object e) =>
+                    tr('Não foi possível fazer o resumo ({0}).', ['$e']),
+              )
+        : Future.value(
+            tr(
+              'Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas.',
+            ),
+          );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tr('Resumo até {0}', [request.upTo])),
+        content: SizedBox(
+          width: (MediaQuery.sizeOf(context).width - 80).clamp(260.0, 560.0),
+          child: FutureBuilder<String>(
+            future: text,
+            builder: (context, snap) => snap.hasData
+                ? SingleChildScrollView(
+                    child: Text(
+                      snap.data!,
+                      style: const TextStyle(fontSize: 17, height: 1.45),
+                    ),
+                  )
+                : const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Fechar')),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 1.º toque pré-visualiza; 2.º (ou "Ecrã inteiro") fecha a
   /// pré-visualização e abre o leitor no mesmo ponto.
   void tap(List<XtreamItem> ordered, XtreamItem item, bool withPreview) {
@@ -3021,13 +3212,22 @@ class _SeasonsViewState extends State<_SeasonsView> {
         ),
         const SizedBox(height: 12),
         Text(
-          tr('{0} {1} · {2} episódios', [
+          tr('{0} {1}   {2} episódios', [
             seasons.length,
             seasons.length == 1 ? tr('temporada') : tr('temporadas'),
             ordered.length,
           ]),
-          style: const TextStyle(color: Color(0xffb6bfd3)),
+          style: TextStyle(color: Brand.muted),
         ),
+        if (recapFor(ordered) case final request?) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('resumo-ia'),
+            onPressed: () => showRecap(request),
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: Text(tr('Resumo até aqui')),
+          ),
+        ],
         if (!widget.screen.sensitive) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -3091,7 +3291,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                             item.cover,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => Container(
-                              color: const Color(0xff222b45),
+                              color: Brand.surfaceFocus,
                               alignment: Alignment.center,
                               child: Text('$number'),
                             ),
@@ -3099,7 +3299,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         ),
                       )
                     : CircleAvatar(
-                        backgroundColor: const Color(0xff222b45),
+                        backgroundColor: Brand.surfaceFocus,
                         child: Text('$number'),
                       ),
                 title: Text(title),
@@ -3109,7 +3309,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
                         plot,
                         maxLines: phone ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xffb6bfd3)),
+                        style: TextStyle(color: Brand.muted),
                       ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

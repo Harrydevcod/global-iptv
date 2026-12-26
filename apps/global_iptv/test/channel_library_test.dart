@@ -143,7 +143,7 @@ void main() {
     await tester.tap(find.byTooltip('Adicionar aos favoritos').at(0));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remover dos favoritos'), findsNWidgets(2));
-    await tester.tap(find.text('★ Favoritos'));
+    await tester.tap(find.text('Favoritos'));
     await tester.pumpAndSettle();
     expect(find.text('TCV'), findsNothing);
     // Ordem do cliente: Record foi marcado primeiro.

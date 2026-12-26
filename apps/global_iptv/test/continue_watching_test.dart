@@ -22,12 +22,12 @@ void main() {
     );
     await tester.pumpWidget(const GlobalIptv());
     await tester.pumpAndSettle();
-    expect(find.text('CONTINUAR A VER'), findsOneWidget);
+    expect(find.text('Continuar a ver'), findsOneWidget);
     expect(find.text('Ver agora'), findsOneWidget);
-    // Atalhos e recentes por baixo do destaque.
+    // Atalhos e recentes por baixo do destaque (Filmes e Séries também no menu).
     expect(find.text('TV em direto'), findsOneWidget);
-    expect(find.text('Filmes'), findsOneWidget);
-    expect(find.text('Séries'), findsOneWidget);
+    expect(find.text('Filmes'), findsNWidgets(2));
+    expect(find.text('Séries'), findsNWidgets(2));
     expect(find.text('Adicionar lista'), findsOneWidget);
     expect(find.text('Vistos recentemente'), findsOneWidget);
     expect(find.text('Último canal'), findsOneWidget);

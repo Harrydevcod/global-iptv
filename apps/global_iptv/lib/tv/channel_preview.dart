@@ -10,6 +10,8 @@ import '../core/player_factory.dart';
 import 'epg_rows.dart';
 import 'poster_grid.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
+import 'floating_player.dart';
 
 /// Constrói o vídeo da pré-visualização (nos testes troca-se por um falso).
 typedef PreviewVideoBuilder = Widget Function(PlaylistEntry channel);
@@ -85,6 +87,15 @@ class ChannelPreview extends StatelessWidget {
                     type: MaterialType.transparency,
                     child: InkWell(canRequestFocus: false, onTap: onMaximize),
                   ),
+                  // Botões discretos dentro do leitor, como na app da TV.
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: _PreviewCorner(
+                      onMaximize: onMaximize,
+                      onClose: onClose,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -111,33 +122,18 @@ class ChannelPreview extends StatelessWidget {
         ),
         if (extra != null && extra.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(extra, style: const TextStyle(color: Color(0xffb6bfd3))),
+          Text(extra, style: TextStyle(color: Brand.muted)),
         ],
         if (rows != null && live) ...[
           const SizedBox(height: 8),
           NowNextLine(channel: channel, scheduler: rows),
         ],
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              key: const ValueKey('previa-ecra-inteiro'),
-              onPressed: onMaximize,
-              icon: const Icon(Icons.fullscreen),
-              label: Text(tr('Ecrã inteiro')),
-            ),
-            ...actions,
-            if (onClose != null)
-              OutlinedButton.icon(
-                key: const ValueKey('previa-fechar'),
-                onPressed: onClose,
-                icon: const Icon(Icons.close),
-                label: Text(tr('Fechar')),
-              ),
-          ],
-        ),
+        // Ecrã inteiro e fechar estão dentro do vídeo; aqui só ficam os
+        // extras dos filmes (Trailer, Informações…).
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Wrap(spacing: 10, runSpacing: 8, children: actions),
+        ],
         const SizedBox(height: 8),
         Text(
           live
@@ -145,9 +141,74 @@ class ChannelPreview extends StatelessWidget {
               : tr(
                   'OK de novo no mesmo título continua em ecrã inteiro, no mesmo ponto.',
                 ),
-          style: const TextStyle(color: Color(0xffb6bfd3), fontSize: 13),
+          style: TextStyle(color: Brand.muted, fontSize: 13),
         ),
       ],
+    );
+  }
+}
+
+/// Maximizar e fechar no canto do vídeo: translúcidos, mais nítidos com o
+/// rato por cima ou com foco.
+class _PreviewCorner extends StatefulWidget {
+  const _PreviewCorner({required this.onMaximize, this.onClose});
+
+  final VoidCallback onMaximize;
+  final VoidCallback? onClose;
+
+  @override
+  State<_PreviewCorner> createState() => _PreviewCornerState();
+}
+
+class _PreviewCornerState extends State<_PreviewCorner> {
+  bool hover = false;
+  bool focused = false;
+
+  Widget button(String key, IconData icon, String tip, VoidCallback onTap) {
+    return Tooltip(
+      message: tip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.45),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey(key),
+          onTap: onTap,
+          onFocusChange: (v) => setState(() => focused = v),
+          child: Padding(
+            padding: const EdgeInsets.all(7),
+            child: Icon(icon, size: 20, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final close = widget.onClose;
+    return MouseRegion(
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: hover || focused ? 1 : 0.6,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            button(
+              'previa-maximizar',
+              Icons.fullscreen,
+              tr('Ecrã inteiro'),
+              widget.onMaximize,
+            ),
+            if (close != null) ...[
+              const SizedBox(width: 6),
+              button('previa-fechar', Icons.close, tr('Fechar'), close),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -179,6 +240,8 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
   @override
   void initState() {
     super.initState();
+    // A pré-visualização começa a tocar: o mini-leitor de outro vídeo fecha.
+    floatingPlayer.close();
     errors = player.stream.error.listen((_) {
       if (mounted) setState(() => failed = true);
     });
@@ -278,8 +341,8 @@ class PreviewPlaceholder extends StatelessWidget {
       AspectRatio(
         aspectRatio: 16 / 9,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Color(0xff151b2d),
+          decoration: BoxDecoration(
+            color: Brand.surface,
             borderRadius: BorderRadius.all(Radius.circular(14)),
           ),
           child: Center(

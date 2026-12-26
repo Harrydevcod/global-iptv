@@ -2,14 +2,51 @@
 // Gerado e revisto à mão; acrescente aqui os textos novos.
 
 const enStrings = <String, String>{
-  '\nEm pausa enquanto vês outro título (a conta só permite 1 ligação).':
+  'Podcasts': 'Podcasts',
+  'Pesquisar podcasts': 'Search podcasts',
+  'Pesquisa no catálogo Apple Podcasts (Portugal).':
+      'Search the Apple Podcasts catalogue (Portugal).',
+  'Não foi possível pesquisar podcasts.': 'Could not search podcasts.',
+  'Nenhum podcast encontrado.': 'No podcasts found.',
+  'Retomar em {0} min': 'Resume at {0} min',
+  'Programas e episódios por RSS': 'Shows and episodes via RSS',
+  'Os seus podcasts': 'Your podcasts',
+  'Endereço RSS do podcast': 'Podcast RSS address',
+  'Adicione o endereço RSS de um podcast.': 'Add a podcast RSS address.',
+  'Nenhum episódio encontrado.': 'No episodes found.',
+  'Podcasts indisponíveis no perfil Crianças.':
+      'Podcasts are unavailable in the Kids profile.',
+  'Não foi possível abrir o podcast. Verifique o endereço RSS.':
+      'Could not open the podcast. Check the RSS address.',
+  'Não foi possível reproduzir o episódio.': 'Could not play the episode.',
+  'Não foi possível guardar a alteração.': 'Could not save the change.',
+  'Rádio': 'Radio',
+  'EM DIRETO': 'LIVE',
+  'Estações de Cabo Verde e do mundo':
+      'Stations from Cape Verde and around the world',
+  'Rádios do mundo': 'Radio stations around the world',
+  'Cabo Verde': 'Cape Verde',
+  'Portugal': 'Portugal',
+  'Brasil': 'Brazil',
+  'Angola': 'Angola',
+  'Moçambique': 'Mozambique',
+  'Pesquisar rádio': 'Search radio stations',
+  'Favoritas': 'Favorites',
+  'Diretório indisponível. A mostrar resultados guardados, se existirem.':
+      'Directory unavailable. Showing saved results when available.',
+  'Nenhuma rádio encontrada.': 'No stations found.',
+  'Não foi possível abrir esta rádio.': 'Could not open this station.',
+  'Não foi possível guardar o favorito.': 'Could not save the favorite.',
+  'Rádio indisponível no perfil Crianças.':
+      'Radio is unavailable in the Kids profile.',
+  '\nEm pausa enquanto vê outro título (a conta só permite 1 ligação).':
       '\nPaused while you watch another title (the account only allows 1 connection).',
   '"A minha lista" apagada.': '"My list" cleared.',
   '"Continuar a ver" apagado.': '"Continue watching" cleared.',
   '"{0}" adicionado às Transferências.': '"{0}" added to Downloads.',
   '"{0}" foi removida.': '"{0}" was removed.',
-  '"{0}" tem {1} falas. A tradução usa uma IA gratuita com a sua chave, guardada só neste aparelho.':
-      '"{0}" has {1} lines. Translation uses a free AI with your key, stored only on this device.',
+  '"{0}" tem {1} falas. A tradução usa um serviço gratuito (Gemini, Groq ou DeepL) com a sua chave, guardada só neste aparelho.':
+      '"{0}" has {1} lines. Translation uses a free service (Gemini, Groq or DeepL) with your key, stored only on this device.',
   '1.ª imagem': '1st frame',
   '2 canais': '2 channels',
   '4 canais': '4 channels',
@@ -36,7 +73,7 @@ const enStrings = <String, String>{
       'The source will be validated and stored securely on this device.',
   'A gravar "{0}" até ao fim.': 'Recording "{0}" until the end.',
   'A gravar até às {0}:{1}': 'Recording until {0}:{1}',
-  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixa a gravar e vê mais tarde.':
+  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixe a gravar e veja mais tarde.':
       'Recording. The account only allows 1 connection: if the picture stops, let it record and watch later.',
   'A gravar. Fica em Transferências.': 'Recording. It goes to Downloads.',
   'A gravação agendada é cancelada.': 'The scheduled recording is cancelled.',
@@ -50,9 +87,9 @@ const enStrings = <String, String>{
   'A receber': 'Receiving',
   'A receber o catálogo: {0}\nFica guardado: na próxima visita abre logo.':
       'Receiving the catalogue: {0}\nIt is saved: next time it opens straight away.',
-  'A rede não está a chegar para este canal. Liga por cabo ou Wi-Fi de 5 GHz.':
+  'A rede não está a chegar para este canal. Ligue por cabo ou Wi-Fi de 5 GHz.':
       'The network is not fast enough for this channel. Use a cable or 5 GHz Wi-Fi.',
-  'A rede não está a chegar para {0}. Liga por cabo, Wi-Fi de 5 GHz ou escolhe Poupar dados em Definições.':
+  'A rede não está a chegar para {0}. Ligue por cabo, Wi-Fi de 5 GHz ou escolha Poupar dados em Definições.':
       'The network is not fast enough for {0}. Use a cable, 5 GHz Wi-Fi or choose Save data in Settings.',
   'A resposta do servidor é demasiado grande.':
       'The server response is too large.',
@@ -82,9 +119,9 @@ const enStrings = <String, String>{
   'Adicionar perfil': 'Add profile',
   'Agendar gravação': 'Schedule recording',
   'Agora  {0}–{1}  {2}': 'Now  {0}–{1}  {2}',
-  'Agora: {0} · {1}–{2}': 'Now: {0} · {1}–{2}',
+  'Agora: {0}   {1}–{2}': 'Now: {0}   {1}–{2}',
   'Ainda não há contas Xtream guardadas.': 'No Xtream accounts saved yet.',
-  'Ainda não há nada aqui.\n\nEm filmes e episódios, toca em "Descarregar" para ver sem internet. No leitor de TV ou no guia, usa "Gravar".':
+  'Ainda não há nada aqui.\n\nEm filmes e episódios, toque em "Descarregar" para ver sem internet. No leitor de TV ou no guia, use "Gravar".':
       'Nothing here yet.\n\nOn movies and episodes, tap "Download" to watch offline. In the TV player or the guide, use "Record".',
   'Ainda não tem favoritos. Use ☆ ao lado de um canal.':
       'No favourites yet. Use ☆ next to a channel.',
@@ -283,7 +320,7 @@ const enStrings = <String, String>{
   'Fixe os grupos que mais vê no topo e oculte os que não quer ver. Os ocultos deixam de aparecer na lista de categorias.':
       'Pin the groups you watch most to the top and hide the ones you do not want. Hidden groups no longer appear in the category list.',
   'Fonte Xtream': 'Xtream source',
-  'Fonte ativa: {0} · {1}': 'Active source: {0} · {1}',
+  'Fonte ativa: {0}   {1}': 'Active source: {0}   {1}',
   'Fonte de reserva': 'Backup source',
   'Fontes Xtream': 'Xtream sources',
   'Francês': 'French',
@@ -334,7 +371,7 @@ const enStrings = <String, String>{
   'Legendas': 'Subtitles',
   'Lembrar-me': 'Remind me',
   'Lembrete cancelado.': 'Reminder cancelled.',
-  'Liga a TV e confirma que está na mesma rede Wi-Fi. Nas Samsung/LG ativa a partilha de ecrã/DLNA.':
+  'Ligue a TV e confirme que está na mesma rede Wi-Fi. Nas Samsung/LG ative a partilha de ecrã/DLNA.':
       'Turn on the TV and check it is on the same Wi-Fi network. On Samsung/LG, turn on screen sharing/DLNA.',
   'Ligada': 'On',
   'Ligar': 'Connect',
@@ -386,7 +423,7 @@ const enStrings = <String, String>{
   'Nenhum canal encontrado.': 'No channel found.',
   'Nenhuma TV encontrada': 'No TV found',
   'Nenhuma legenda encontrada.': 'No subtitles found.',
-  'No Windows: carrega Win + K e escolhe a TV.':
+  'No Windows: carregue em Win + K e escolha a TV.':
       'On Windows: press Win + K and choose the TV.',
   'Nome': 'Name',
   'Nome da fonte (opcional)': 'Source name (optional)',
@@ -616,7 +653,7 @@ const enStrings = <String, String>{
   'Traduzir para português': 'Translate to Portuguese',
   'Tradução cancelada.': 'Translation cancelled.',
   'Tradução por IA': 'AI translation',
-  'Trailer · {0} (pesquisa no YouTube)': 'Trailer · {0} (YouTube search)',
+  'Trailer   {0} (pesquisa no YouTube)': 'Trailer   {0} (YouTube search)',
   'Transferências': 'Downloads',
   'Transferências e gravações': 'Downloads and recordings',
   'Trocar canal': 'Change channel',
@@ -649,8 +686,8 @@ const enStrings = <String, String>{
   'Verifique o router ou o cabo de rede e tente outra vez.':
       'Check the router or network cable and try again.',
   'Versão dos canais': 'Channel version',
-  'Versão {0} · Leitor para Android TV, telemóvel e PC':
-      'Version {0} · Player for Android TV, phone and PC',
+  'Versão {0}   Leitor para Android TV, telemóvel e PC':
+      'Version {0}   Player for Android TV, phone and PC',
   'Vistos recentemente': 'Recently watched',
   'Vistos recentemente apagados.': 'Recently watched cleared.',
   'Voltar': 'Back',
@@ -694,7 +731,7 @@ const enStrings = <String, String>{
   '{0} recusou a chave. Confirme-a nas definições.':
       '{0} refused the key. Check it in the settings.',
   '{0} s de vídeo': '{0} s of video',
-  '{0} {1} · {2} episódios': '{0} {1} · {2} episodes',
+  '{0} {1}   {2} episódios': '{0} {1}   {2} episodes',
   '{0}: abrir uma categoria': '{0}: open one category',
   '{0}: categorias': '{0}: categories',
   '{0}: catálogo completo': '{0}: full catalogue',
@@ -777,7 +814,7 @@ const enStrings = <String, String>{
   'Até às {0}:{1}. Pode fechar a app.': 'Until {0}:{1}. You can close the app.',
   'A descarregar: {0}': 'Downloading: {0}',
   'Pode fechar a app.': 'You can close the app.',
-  '{0}% · Pode fechar a app.': '{0}% · You can close the app.',
+  '{0}%   Pode fechar a app.': '{0}%   You can close the app.',
   'Gravação agendada: {0}': 'Scheduled recording: {0}',
   'Começa às {0}:{1}. Pode fechar a app.':
       'Starts at {0}:{1}. You can close the app.',
@@ -789,7 +826,7 @@ const enStrings = <String, String>{
   'Entrar na GLOBAL IPTV': 'Sign in to GLOBAL IPTV',
   'Escreva os dados da conta. Vão diretamente para a TV, pela sua rede Wi-Fi.':
       'Type your account details. They go straight to the TV over your Wi-Fi network.',
-  'Pronto! Veja a TV: a conta está a ser ligada.':
+  'Pronto. Veja a TV: a conta está a ser ligada.':
       'Done! Look at the TV: the account is being connected.',
   'Sem rede local: ligue a TV ao Wi-Fi ou ao cabo e tente outra vez.':
       'No local network: connect the TV to Wi-Fi or cable and try again.',
@@ -1007,8 +1044,8 @@ const enStrings = <String, String>{
   '{0} vídeos sem legenda na sua língua.':
       '{0} videos without a subtitle in your language.',
   '"{0}" juntado a "{1}".': '"{0}" merged into "{1}".',
-  'A OUVIR': 'LISTENING',
-  'A TOCAR DE': 'PLAYING FROM',
+  'A ouvir': 'Listening',
+  'A tocar de': 'Playing from',
   'A seguir': 'Up next',
   'A tocar: {0}': 'Playing: {0}',
   'Aleatório': 'Shuffle',
@@ -1043,7 +1080,7 @@ const enStrings = <String, String>{
   'Tocar': 'Play',
   'fim': 'end',
   '{0} min': '{0} min',
-  '{0} vídeos · {1}': '{0} videos · {1}',
+  '{0} vídeos   {1}': '{0} videos   {1}',
   'Noite': 'Night',
   'Filmes em 5.1: os graves do canal de efeitos (LFE) entram sempre na mistura para 2 colunas ou auscultadores.':
       '5.1 movies: the bass from the effects channel (LFE) is always mixed in for 2 speakers or headphones.',
@@ -1083,4 +1120,201 @@ const enStrings = <String, String>{
       'Bass, treble and dialogue (whole app)',
   'O leitor deste aparelho não tem os filtros de graves e equalizador. O som toca sem efeitos, mas os graves do 5.1 continuam na mistura.':
       "This device's player doesn't have the bass and equalizer filters. Sound plays without effects, but the 5.1 bass is still in the mix.",
+  'Aponte a câmara do telemóvel para o código e preencha os dados lá. Funciona em qualquer rede, também com dados móveis.':
+      'Point your phone camera at the code and fill in the details there. Works on any network, mobile data included.',
+  'Os dados do telemóvel não se leram. Tente outra vez.':
+      "The phone's details could not be read. Please try again.",
+  'O código expirou. Abra outra vez o código QR.':
+      'The code expired. Open the QR code again.',
+  'Desconhecido': 'Unknown',
+  'Sem autorização para a localização. Ficou o país do fuso horário.':
+      'No location permission. Using the country from the time zone.',
+  'A localização está desligada neste aparelho. Ficou o país do fuso horário.':
+      'Location is off on this device. Using the country from the time zone.',
+  'Não foi possível saber o país pela localização. Ficou o país do fuso horário.':
+      "Couldn't find the country from your location. Using the country from the time zone.",
+  'Mostrar os títulos e descrições dos filmes e séries em {0}?':
+      'Show movie and series titles and descriptions in {0}?',
+  'Manter': 'Keep',
+  'Mudar': 'Change',
+  'País: {0}. Os conteúdos deste país aparecem primeiro.':
+      'Country: {0}. Content from this country is shown first.',
+  'Conteúdos do seu país': 'Content from your country',
+  'Pode usar a localização aproximada para mostrar primeiro os canais, rádios e podcasts do seu país? Só guardamos o país, nunca a posição.':
+      "Can we use your approximate location to show your country's channels, radio and podcasts first? We only keep the country, never your position.",
+  'Agora não': 'Not now',
+  'Usar localização': 'Use location',
+  'Os conteúdos do seu país aparecem primeiro.':
+      'Content from your country is shown first.',
+  'Origem: {0}. Os conteúdos deste país aparecem primeiro.':
+      'Source: {0}. Content from this country is shown first.',
+  'Pelo fuso horário': 'From time zone',
+  'Escolher país': 'Choose country',
+  'Fuso horário': 'Time zone',
+  'Localização': 'Location',
+  'Escolhido por si': 'Chosen by you',
+  'Nota': 'Rating',
+  'com PIN': 'PIN',
+  'Pasta: ': 'Folder: ',
+  'Cores mais escuras e quentes para ver às escuras.':
+      'Darker, warmer colours for watching in the dark.',
+  '19h–7h': '7 pm–7 am',
+  'Sempre': 'Always',
+  'Nunca': 'Never',
+  'Saltar genérico': 'Skip intro',
+  'Ainda está a ver?': 'Are you still watching?',
+  'Sair': 'Exit',
+  'Escolhidos para si': 'Picked for you',
+  'Porque viu {0}': 'Because you watched {0}',
+  'Resumo até aqui': 'Recap so far',
+  'T{0} E{1}': 'S{0} E{1}',
+  'Não foi possível fazer o resumo ({0}).': 'Could not make the recap ({0}).',
+  'Resumo até {0}': 'Recap up to {0}',
+  'Para o resumo é preciso uma chave de IA (Gemini ou Groq, grátis). Ponha-a em Definições > Legendas.':
+      'The recap needs an AI key (Gemini or Groq, free). Add it in Settings > Subtitles.',
+  'Enviar ao suporte': 'Send to support',
+  'Código QR com a versão e os últimos erros, sem contas nem palavras-passe.':
+      'QR code with the version and recent errors, no accounts or passwords.',
+  'Aponte a câmara do telemóvel, copie o texto e envie-o ao suporte por WhatsApp ou e-mail.':
+      'Point your phone camera, copy the text and send it to support by WhatsApp or e-mail.',
+  'Canal de atualizações': 'Update channel',
+  'Beta: recebe cada versão nova logo que sai.':
+      'Beta: gets every new version as soon as it is out.',
+  'Estável: só versões aprovadas.': 'Stable: approved versions only.',
+  'Estável': 'Stable',
+  'Beta': 'Beta',
+  'Copie o texto e envie-o ao suporte por WhatsApp ou e-mail.':
+      'Copy the text and send it to support by WhatsApp or email.',
+  'Continuar a ouvir': 'Continue listening',
+  'Rádio em direto': 'Live radio',
+  'Não foi possível tocar.': 'Could not play this.',
+  'Canal seguinte': 'Next channel',
+  'Ao abrir': 'On launch',
+  'Abrir no último canal': 'Open on last channel',
+  'A app liga logo no canal que estava a ver, como uma box. Voltar mostra o Início.':
+      'The app starts straight on the channel you were watching, like a set-top box. Back shows Home.',
+  'Recuar 10 s': 'Back 10 s',
+  'Entendi': 'Got it',
+  'Atualize a app': 'Update the app',
+  'Esta versão já não é suportada. Instale a {0} ou mais recente em Definições > Sobre > Procurar atualizações.':
+      'This version is no longer supported. Install {0} or newer in Settings > About > Check for updates.',
+  'Suporte': 'Support',
+  'Mensagens do operador': 'Messages from your provider',
+  '{0} ativas': '{0} active',
+  'Abra um canal em direto e troque de canal umas 20 vezes; os tempos aparecem aqui.':
+      'Open a live channel and switch channels about 20 times; the times show up here.',
+  'Copiar resultado': 'Copy result',
+  'Tempo de troca de canal': 'Channel switch time',
+  'Mede o zapping neste aparelho.': 'Measures zapping on this device.',
+  'Mediana {0} em {1} trocas': 'Median {0} over {1} switches',
+  'Enviar estatísticas anónimas': 'Send anonymous statistics',
+  'Uma vez por dia: minutos por canal, erros e tempo de troca de canal. Sem conta, endereços nem identificação do aparelho.':
+      'Once a day: minutes per channel, errors and channel switch time. No account, addresses or device ID.',
+  'Tradução de legendas, resumos e descrições':
+      'Subtitle translation, recaps and descriptions',
+  'Trailers, capas, títulos e géneros oficiais':
+      'Trailers, posters, official titles and genres',
+  'Trailers quando o TMDB não tem': 'Trailers when TMDB has none',
+  'Copie primeiro a chave no site do serviço.':
+      'Copy the key on the service\'s website first.',
+  'De que serviço é esta chave?': 'Which service is this key for?',
+  'Chave': 'Key',
+  'Esta chave parece ser de {0}. Guardada aí.':
+      'This key looks like a {0} key. Saved there.',
+  'a funcionar': 'working',
+  'recusada pelo serviço': 'rejected by the service',
+  'válida, mas chegou ao limite de hoje':
+      'valid, but today\'s limit was reached',
+  'não foi possível testar (sem internet?)': 'couldn\'t test it (no internet?)',
+  'por testar': 'not tested',
+  'Onde obter: {0}': 'Get it at: {0}',
+  'Testar': 'Test',
+  'Escrever a chave': 'Type the key',
+  'Chaves de API': 'API keys',
+  'Copie a chave no site do serviço e carregue em "Colar chave". A app reconhece o serviço, testa a chave e guarda-a cifrada neste aparelho. A chave nunca aparece inteira, nem no registo de erros nem no envio ao suporte.':
+      'Copy the key on the service\'s website and press "Paste key". The app recognises the service, tests the key and stores it encrypted on this device. The key is never shown in full, not even in the error log or the support report.',
+  'Colar chave': 'Paste key',
+  'Todas as chaves num só sítio: colar, testar e apagar.':
+      'All keys in one place: paste, test and delete.',
+  'Apagar a chave {0}?': 'Delete the {0} key?',
+  '{0} deixa de funcionar até colar outra chave.':
+      '{0} stops working until you paste another key.',
+  'apagada': 'deleted',
+  'a testar…': 'testing…',
+  'Nada mudou': 'Nothing changed',
+  'Chaves guardadas': 'Keys saved',
+  'As chaves já estavam guardadas assim.':
+      'The keys were already saved like this.',
+  'Ficaram guardadas cifradas neste aparelho. A testar cada uma no serviço:':
+      'Saved encrypted on this device. Testing each one with its service:',
+  'Uma chave recusada fica guardada na mesma. Confirme se a copiou inteira, sem espaços, e se a API está ativa na conta.':
+      'A rejected key is still saved. Check that you copied all of it, without spaces, and that the API is enabled on the account.',
+  'OK': 'OK',
+  'Guardar as chaves que escreveu?': 'Save the keys you typed?',
+  'Escreveu chaves de API que ainda não foram guardadas.':
+      'You typed API keys that haven\'t been saved yet.',
+  'Descartar': 'Discard',
+  'Não foi possível juntar a legenda ao vídeo.':
+      'Couldn\'t add the subtitle to the video.',
+  'Cancelar a transferência de "{0}"?': 'Cancel the download of "{0}"?',
+  'A parte já descarregada é apagada deste aparelho.':
+      'The part already downloaded is deleted from this device.',
+  'Continuar a descarregar': 'Keep downloading',
+  'Cancelar transferência': 'Cancel download',
+  'Transferência de "{0}" cancelada.': 'Download of "{0}" cancelled.',
+  'Falta o WebView2 da Microsoft neste PC. Instale-o (grátis, em microsoft.com/edge/webview2) ou abra o trailer no YouTube.':
+      'Microsoft WebView2 is missing on this PC. Install it (free, at microsoft.com/edge/webview2) or open the trailer on YouTube.',
+  'O leitor do trailer não arrancou.': 'The trailer player didn\'t start.',
+  'Tentar de novo': 'Try again',
+  'Minimizar': 'Minimise window',
+  'Sair do ecrã inteiro (F11)': 'Exit full screen (F11)',
+  'Ecrã inteiro (F11)': 'Full screen (F11)',
+  'Fechar o leitor (Esc)': 'Close the player (Esc)',
+  'O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.':
+      'SubDL blocked the download (site protection). Try OpenSubtitles or again later.',
+  'O SubDL não tem este ficheiro ({0}, {1}).':
+      'SubDL doesn\'t have this file ({0}, {1}).',
+  'Da última vez, a app fechou ao abrir o trailer. Abra-o no YouTube ou tente de novo dentro da app.':
+      'Last time the app closed while opening the trailer. Open it on YouTube or try again inside the app.',
+  '{0} respondeu {1}.': '{0} answered {1}.',
+  '{0} respondeu {1}: {2}': '{0} answered {1}: {2}',
+  'Leitor': 'Player',
+  'Desligado: a app abre no Início. Ligado: ao abrir a app, liga logo no canal que estava a ver, como uma box; Voltar mostra o Início.':
+      'Off: the app opens on Home. On: when the app opens it tunes straight to the channel you were watching, like a set-top box; Back shows Home.',
+  'Seta esquerda: categorias e países': 'Left arrow: categories and countries',
+  'Países e categorias': 'Countries and categories',
+  'Lista atual': 'Current list',
+  'Seta esquerda: países e categorias': 'Left arrow: countries and categories',
+  'A legenda já está a ser traduzida.':
+      'The subtitle is already being translated.',
+  'O que já foi traduzido fica guardado: traduza de novo para continuar.':
+      'What was already translated is saved: translate again to continue.',
+  'A traduzir legenda {0} % ({1} de {2})':
+      'Translating subtitle {0} % ({1} of {2})',
+  'A legenda traduzida aparece no vídeo à medida que avança e fica guardada neste aparelho.':
+      'The translated subtitle appears on the video as it progresses and is saved on this device.',
+  'Chave grátis em deepl.com/pro-api → DeepL API Free (500 mil caracteres por mês).':
+      'Free key at deepl.com/pro-api → DeepL API Free (500,000 characters a month).',
+  'Acabaram os caracteres grátis do DeepL este mês. Use o Gemini ou o Groq.':
+      'DeepL free characters are used up this month. Use Gemini or Groq.',
+  'DeepL': 'DeepL',
+  'Tradução de legendas (500 mil caracteres grátis por mês)':
+      'Subtitle translation (500,000 free characters a month)',
+  'a aguardar {0}: {1} s': 'waiting for {0}: {1} s',
+  'Ainda não há chaves guardadas neste aparelho.':
+      'There are no keys saved on this device yet.',
+  'Não foi possível abrir o envio: este PC não está numa rede local, ou a porta {0} está ocupada.':
+      'Could not start sending: this PC is not on a local network, or port {0} is busy.',
+  'Enviar chaves para a TV': 'Send keys to TV',
+  'A TV recebeu {0} chaves.': 'The TV received {0} keys.',
+  'O envio terminou sem a TV receber as chaves.':
+      'Sending ended without the TV receiving the keys.',
+  'Na TV, abra Definições > Chaves de API > Receber do PC e escreva:':
+      'On the TV, open Settings > API keys > Receive from PC and type:',
+  'Endereço do PC': 'PC address',
+  'Código': 'Code',
+  'A TV e o PC têm de estar na mesma rede. Se o Windows perguntar, permita o acesso em redes privadas. Fecha em {0}:{1}.':
+      'The TV and the PC must be on the same network. If Windows asks, allow access on private networks. Closes in {0}:{1}.',
+  'Sair da app?': 'Exit the app?',
+  'Ficar': 'Stay',
 };

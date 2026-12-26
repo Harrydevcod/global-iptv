@@ -48,6 +48,32 @@ class DesktopFullScreen {
     _on = false;
   }
 
+  /// Sair do leitor sem saltos: a janela esmaece, [leave] (fechar o ecrã
+  /// do leitor) e a saída do ecrã inteiro acontecem com ela invisível, e a
+  /// lista aparece já no tamanho final. Conta como o [release] do leitor.
+  Future<void> releaseWith(Future<void> Function() leave) async {
+    if (!enabled || _holders == 0) return leave();
+    if (--_holders > 0) return leave();
+    var restore = false;
+    try {
+      restore = !_wasFullScreen && await _wm.isFullScreen();
+    } catch (_) {}
+    if (!restore) {
+      _on = false;
+      return leave();
+    }
+    await windowFade(_wm, () async {
+      await leave();
+      await _wm.setFullScreen(false);
+      if (_wasMaximized) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        await _wm.maximize();
+        _wasMaximized = false;
+      }
+    });
+    _on = false;
+  }
+
   /// F11, F ou duplo clique: alterna entre ecrã inteiro e janela.
   Future<void> toggle() async {
     if (!enabled) return;
@@ -62,27 +88,62 @@ class DesktopFullScreen {
 extension on DesktopFullScreen {
   /// Janela maximizada: o window_manager deixa a barra de título e corta o
   /// fundo ("ecrã inteiro incompleto"). Primeiro volta ao tamanho normal.
-  Future<void> _enter() async {
+  Future<void> _enter() => windowFade(_wm, () async {
     _wasMaximized = await _wm.isMaximized();
     if (_wasMaximized) {
       await _wm.unmaximize();
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
     }
     await _wm.setFullScreen(true);
-  }
+  });
 
-  Future<void> _leave() async {
+  Future<void> _leave() => windowFade(_wm, () async {
     await _wm.setFullScreen(false);
     if (_wasMaximized) {
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
       await _wm.maximize();
       _wasMaximized = false;
+    }
+  });
+}
+
+/// Muda o tamanho da janela sem se verem os passos intermédios (tirar o
+/// maximizar, ecrã inteiro, mudar de tamanho e de sítio): a janela
+/// esmaece, muda tudo de uma vez enquanto está invisível e volta a
+/// aparecer já no estado final. O vídeo continua a tocar.
+Future<void> windowFade(
+  FullScreenBackend wm,
+  Future<void> Function() change,
+) async {
+  const steps = 5;
+  Future<void> fade(double from, double to, int ms) async {
+    for (var i = 1; i <= steps; i++) {
+      await wm.setOpacity(from + (to - from) * i / steps);
+      await Future<void>.delayed(Duration(milliseconds: ms ~/ steps));
+    }
+  }
+
+  try {
+    await fade(1, 0, 90);
+  } catch (_) {}
+  try {
+    await change();
+    // Deixa o Flutter desenhar 2–3 imagens no tamanho novo antes de mostrar.
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+  } finally {
+    try {
+      await fade(0, 1, 140);
+    } catch (_) {
+      await wm.setOpacity(1);
     }
   }
 }
 
 abstract class FullScreenBackend {
   const FullScreenBackend();
+
+  /// Transparência da janela (0 invisível, 1 normal).
+  Future<void> setOpacity(double value) async {}
   Future<bool> isFullScreen();
   Future<void> setFullScreen(bool value);
   Future<bool> isMaximized();
@@ -102,6 +163,11 @@ class _WindowManagerBackend extends FullScreenBackend {
   Future<void> unmaximize() => windowManager.unmaximize();
   @override
   Future<void> maximize() => windowManager.maximize();
+  @override
+  Future<void> setOpacity(double value) => windowManager.setOpacity(value);
 }
+
+/// O window_manager real (também usado pelo mini-leitor).
+const FullScreenBackend realWindow = _WindowManagerBackend();
 
 final desktopFullScreen = DesktopFullScreen();

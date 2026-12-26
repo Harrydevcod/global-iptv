@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 // media_kit_video ainda usa os widgets Material do SDK; migrar em conjunto.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:media_kit/media_kit.dart';
@@ -16,6 +17,7 @@ import 'core/content_language.dart';
 import 'core/downloads.dart';
 import 'core/audio_prefs.dart';
 import 'core/audio_session.dart' show audioSession;
+import 'core/audio_session.dart' as audio show AudioTrack;
 import 'core/local_library.dart';
 import 'core/local_thumbs.dart';
 import 'core/local_metadata.dart';
@@ -39,9 +41,26 @@ import 'subtitles/subtitle_file.dart';
 import 'subtitles/subtitle_import.dart';
 import 'subtitles/subtitle_search.dart';
 import 'subtitles/subtitle_translate_dialog.dart';
+import 'subtitles/subtitle_translate.dart';
+import 'subtitles/translation_cache.dart';
+import 'subtitles/subtitle_providers.dart';
 import 'tv/mobile_fullscreen.dart';
 import 'tv/downloads_screen.dart';
 import 'tv/audio_player_screen.dart';
+import 'core/listen_history.dart';
+import 'core/start_prefs.dart';
+import 'core/operator_config.dart';
+import 'core/usage_stats.dart';
+import 'tv/operator_messages.dart';
+import 'core/podcasts.dart' show PodcastStore;
+import 'core/category_info.dart';
+import 'core/night_mode.dart';
+import 'core/series_memory.dart';
+import 'core/user_country.dart';
+import 'tv/brand.dart';
+import 'tv/country_settings.dart';
+import 'tv/radio_screen.dart';
+import 'tv/podcasts_screen.dart';
 import 'tv/sound_settings.dart';
 import 'tv/local_screen.dart';
 import 'tv/epg_grid.dart';
@@ -52,6 +71,8 @@ import 'tv/home_widgets.dart';
 import 'tv/live_playback.dart';
 import 'tv/mini_guide.dart';
 import 'tv/mini_window.dart';
+import 'tv/floating_player.dart';
+import 'package:window_manager/window_manager.dart';
 import 'tv/monitor_window.dart';
 import 'tv/multiview.dart';
 import 'tv/next_episode.dart';
@@ -67,6 +88,7 @@ import 'tv/player_stats.dart';
 import 'cast/cast_dialog.dart';
 import 'cast/cast_target.dart';
 import 'tv/desktop_fullscreen.dart';
+import 'tv/quick_switch.dart';
 import 'tv/quality_badge.dart';
 import 'tv/zap_stats.dart';
 import 'xtream_screen.dart';
@@ -84,6 +106,15 @@ Future<void> main(List<String> args) async {
   errorLog.install(version: appVersion);
   await initMiniWindow();
   // Língua da interface (ou a escolhida no instalador do Windows).
+  // País (fuso horário já; localização só se o utilizador deixar).
+  await userCountry.load().timeout(
+    const Duration(seconds: 4),
+    onTimeout: () {},
+  );
+  preferredCountry = userCountry.code;
+  userCountry.addListener(() => preferredCountry = userCountry.code);
+  // Modo noite (19h–7h por omissão): cores mais escuras e quentes.
+  await nightMode.load().timeout(const Duration(seconds: 2), onTimeout: () {});
   await loadAppLanguage();
   // Procura versões novas (uma vez por dia, só na janela principal).
   autoUpdateChecks = true;
@@ -115,6 +146,18 @@ Future<void> main(List<String> args) async {
         PlaylistEntry(title: '', url: Uri.file(path)),
         position,
         duration,
+      );
+  // "Continuar a ouvir": rádio, podcasts, música e audiolivros.
+  audioSession.onListen = (track, position, duration, done, book, queue) =>
+      unawaited(
+        listenHistory.record(
+          track,
+          position: position,
+          duration: duration,
+          done: done,
+          audiobook: book,
+          queue: queue,
+        ),
       );
   unawaited(localLibrary.load());
   localLibrary.startAutoScan();
@@ -165,9 +208,30 @@ class _GlobalIptvState extends State<GlobalIptv> {
   void initState() {
     super.initState();
     appLanguage.addListener(_languageChanged);
+    nightMode.addListener(_nightChanged);
     if (autoUpdateChecks && widget.home == null && appUpdater.supported) {
       unawaited(_checkUpdates());
     }
+    if (autoUpdateChecks && widget.home == null) {
+      unawaited(_checkOperator());
+    }
+  }
+
+  /// Mensagens do operador: mostra-as no ecrã inicial, nunca por cima de
+  /// um vídeo (ficam para a próxima abertura).
+  Future<void> _checkOperator() async {
+    unawaited(usageStats.sendPending(version: appVersion));
+    await operatorConfig.load();
+    await Future<void>.delayed(const Duration(seconds: 5));
+    await operatorConfig.refresh();
+    final navigator = appNavigator.currentState;
+    if (!mounted || navigator == null) return;
+    if (navigator.canPop() || !appLanguageChosen.value) return;
+    await showPendingOperatorNotices(
+      navigator.context,
+      operatorConfig,
+      version: appVersion,
+    );
   }
 
   /// Versão nova: avisa no ecrã inicial (nunca por cima de um vídeo).
@@ -183,6 +247,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
   @override
   void dispose() {
     appLanguage.removeListener(_languageChanged);
+    nightMode.removeListener(_nightChanged);
     super.dispose();
   }
 
@@ -196,6 +261,13 @@ class _GlobalIptvState extends State<GlobalIptv> {
     if (mounted) (context as Element).visitChildren(visit);
   }
 
+  /// Modo noite mudou: novo tema e todas as cores da marca redesenhadas.
+  void _nightChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _languageChanged();
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'GLOBAL IPTV',
@@ -204,28 +276,91 @@ class _GlobalIptvState extends State<GlobalIptv> {
     scrollBehavior: const MaterialScrollBehavior().copyWith(
       dragDevices: PointerDeviceKind.values.toSet(),
     ),
-    theme: tvTheme(
-      ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xff090e1c),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xffa77cff),
-          // Secundária roxa (a predefinida era verde-água e destoava).
-          secondary: Color(0xffa77cff),
-          secondaryContainer: Color(0xff3b2f63),
-          onSecondaryContainer: Colors.white,
-          surface: Color(0xff151b2d),
-        ),
-      ),
-    ),
+    theme: appTheme(),
     navigatorKey: appNavigator,
-    builder: (context, child) => TvNavigation(
-      child: home != null
-          ? child!
-          : ReminderWatcher(onWatch: openReminder, child: child!),
+    builder: (context, child) => FloatingPlayerLayer(
+      child: TvNavigation(
+        child: home != null
+            ? child!
+            : ReminderWatcher(onWatch: openReminder, child: child!),
+      ),
     ),
     home: home ?? const LanguageGate(child: HomeScreen()),
   );
 }
+
+/// Transição curta entre ecrãs no PC: o novo ecrã aparece por cima em
+/// esmaecimento rápido, sem mudar de tamanho nem de posição.
+class QuickFadeTransitions extends PageTransitionsBuilder {
+  const QuickFadeTransitions();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 160);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => FadeTransition(
+    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+    child: child,
+  );
+}
+
+/// Tema da app (azul + laranja da marca, letra Noto Sans).
+ThemeData appTheme() => tvTheme(
+  ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    fontFamily: Brand.font,
+    // Mínimos para ler a 3 m (Amazon Fire TV: corpo >= 14sp; Material: 11-12).
+    textTheme: const TextTheme(
+      labelSmall: TextStyle(fontSize: 12.5),
+      bodySmall: TextStyle(fontSize: 13),
+      labelMedium: TextStyle(fontSize: 13),
+    ),
+    scaffoldBackgroundColor: Brand.bg,
+    // PC: entre ecrãs só um esmaecimento curto (o "zoom" do Windows
+    // fazia saltar a imagem ao entrar e sair do leitor).
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.windows: QuickFadeTransitions(),
+        TargetPlatform.linux: QuickFadeTransitions(),
+        TargetPlatform.macOS: QuickFadeTransitions(),
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+      },
+    ),
+    colorScheme: ColorScheme.dark(
+      primary: Brand.primary,
+      onPrimary: Brand.onPrimary,
+      primaryContainer: Brand.primaryContainer,
+      onPrimaryContainer: Brand.ink,
+      secondary: Brand.primary,
+      onSecondary: Brand.onPrimary,
+      secondaryContainer: Brand.primaryContainer,
+      onSecondaryContainer: Brand.ink,
+      tertiary: Brand.accent,
+      onTertiary: Brand.onAccent,
+      error: Brand.danger,
+      surface: Brand.bg,
+      onSurface: Brand.ink,
+      onSurfaceVariant: Brand.muted,
+      surfaceContainerLowest: Brand.bg,
+      surfaceContainerLow: Brand.bgDeep,
+      surfaceContainer: Brand.surfaceBar,
+      surfaceContainerHigh: Brand.surface,
+      surfaceContainerHighest: Brand.surfaceFocus,
+      outline: Brand.outline,
+      outlineVariant: Brand.outlineVariant,
+    ),
+  ),
+);
 
 /// "Ver agora" num lembrete: abre o canal em direto, com o mini-guia.
 void openReminder(Reminder reminder) {
@@ -320,6 +455,18 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     if (mounted) await refreshLastChannel(focus: true);
+    if (mounted && userCountry.ready && !userCountry.asked) {
+      await askForCountry(context);
+    }
+    // Como uma box de operador: liga logo no último canal (opção).
+    await startPrefs.load();
+    if (mounted &&
+        shouldOpenLastChannel(
+          enabled: startPrefs.openLastChannel,
+          hasLastChannel: lastChannel != null,
+        )) {
+      await continueWatching();
+    }
   }
 
   @override
@@ -437,8 +584,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Programa a dar no último canal (destaque do topo).
   EpgProgram? heroProgram;
   List<WatchEntry> vodInProgress = [];
+  List<Listened> listening = [];
 
   Future<void> loadHomeExtras() async {
+    await listenHistory.load();
+    if (mounted) setState(() => listening = listenHistory.visible);
     await watchProgress.load();
     if (mounted) setState(() => vodInProgress = watchProgress.inProgress);
     final last = lastChannel;
@@ -517,7 +667,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget header(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 600;
-    final compactNav = width < 900;
+    // Menu na sua própria linha abaixo de 1500 px: assim não encolhe e
+    // continua legível a 3 m (TV a 1280x720).
+    final compactNav = width < 1500;
     final profile = profileStore.active;
     final bar = Row(
       children: [
@@ -548,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: narrow ? 20 : 24,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xffa77cff),
+                      color: Brand.primary,
                     ),
                   ),
                   if (!compactNav) ...[
@@ -581,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
           tooltip: privateMode ? 'Modo anónimo ligado' : tr('Modo anónimo'),
           onPressed: togglePrivate,
           isSelected: privateMode,
-          color: privateMode ? const Color(0xffff9800) : null,
+          color: privateMode ? Brand.accent : null,
           icon: Icon(
             privateMode ? Icons.visibility_off : Icons.visibility_off_outlined,
           ),
@@ -612,7 +764,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!narrow) ...[const SizedBox(width: 12), const HomeClock()],
       ],
     );
-    if (!compactNav) return bar;
+    // Telemóvel: o menu vai para a barra de baixo (homePhoneNav).
+    if (!compactNav || narrow) return bar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -777,6 +930,110 @@ class _HomeScreenState extends State<HomeScreen> {
     await refreshLastChannel();
   }
 
+  /// Volta a tocar o que se ouvia, no mesmo ponto (rádio: em direto).
+  Future<void> resumeListening(Listened item) async {
+    PodcastStore? podcasts;
+    if (item.kind == ListenKind.podcast) {
+      podcasts = PodcastStore();
+      await podcasts.load();
+    }
+    var resume = item.live ? Duration.zero : item.position;
+    final saved = podcasts?.resumeFor(item.path) ?? Duration.zero;
+    if (saved > resume) resume = saved;
+    final track = item.toTrack(
+      onProgress: podcasts == null
+          ? null
+          : (position, duration, done) =>
+                podcasts!.record(item.path, position, duration, done),
+    );
+    // Álbum ou livro: volta com a fila toda, na faixa onde estava.
+    final queue = item.queue.contains(item.path)
+        ? [
+            for (final path in item.queue)
+              path == item.path ? track : localAudioTrack(path, item),
+          ]
+        : [track];
+    try {
+      await audioSession.playQueue(
+        queue,
+        queue.indexOf(track),
+        audiobook: item.audiobook,
+        resume: resume,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('Não foi possível tocar.'))));
+      }
+      return;
+    }
+    if (mounted) await NowPlayingScreen.open(context);
+    await refreshLastChannel();
+  }
+
+  /// Faixa do álbum a partir do disco (nome e capa da biblioteca local).
+  static audio.AudioTrack localAudioTrack(String path, Listened from) {
+    String? title;
+    for (final t in localLibrary.catalog.titles) {
+      if (t is LocalShow) {
+        for (final e in t.episodes) {
+          if (e.video.path == path) title = e.title;
+        }
+      } else if (t.videos.any((v) => v.path == path)) {
+        title = t.title;
+      }
+      if (title != null) break;
+    }
+    if (title == null) {
+      final name = path.split(RegExp(r'[\\/]')).last;
+      final dot = name.lastIndexOf('.');
+      title = dot > 0 ? name.substring(0, dot) : name;
+    }
+    return audio.AudioTrack(
+      path: path,
+      title: title,
+      subtitle: from.subtitle,
+      group: from.group,
+      cover: from.cover,
+    );
+  }
+
+  static IconData listenIcon(Listened item) => switch (item.kind) {
+    ListenKind.radio => Icons.radio,
+    ListenKind.podcast => Icons.podcasts,
+    ListenKind.local =>
+      item.audiobook ? Icons.menu_book_outlined : Icons.music_note,
+  };
+
+  String listenSubtitle(Listened item) {
+    if (item.live) return tr('Rádio em direto');
+    if (item.duration > Duration.zero) {
+      return tr('Faltam {0}', [formatPosition(item.remaining)]);
+    }
+    return item.subtitle;
+  }
+
+  /// Tirar rádios, episódios e faixas do "Continuar a ouvir".
+  Future<void> manageListening() async {
+    final items = listening.take(12).toList();
+    await showHistoryDialog(
+      context,
+      title: tr('Continuar a ouvir'),
+      items: [
+        for (final l in items)
+          HistoryItem(
+            title: l.title,
+            subtitle: listenSubtitle(l),
+            icon: listenIcon(l),
+          ),
+      ],
+      onRemove: (i) => listenHistory.remove(items[i].path),
+      onClearAll: listenHistory.clear,
+    );
+    await refreshLastChannel();
+  }
+
   /// Tirar filmes/episódios do "Continuar a ver".
   Future<void> manageProgress() async {
     final items = vodInProgress.take(12).toList();
@@ -850,12 +1107,38 @@ class _HomeScreenState extends State<HomeScreen> {
             accent: const Color(0xff4fc3f7),
             onPressed: openLocal,
           ),
+          if (!kidsProfileActive)
+            HomeTile(
+              key: const Key('inicio-radio'),
+              width: double.infinity,
+              title: tr('Rádio'),
+              subtitle: tr('Estações de Cabo Verde e do mundo'),
+              icon: Icons.radio,
+              accent: Brand.primary,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const RadioScreen()),
+              ),
+            ),
+          if (!kidsProfileActive)
+            HomeTile(
+              key: const Key('inicio-podcasts'),
+              width: double.infinity,
+              title: tr('Podcasts'),
+              subtitle: tr('Programas e episódios por RSS'),
+              icon: Icons.podcasts,
+              accent: Brand.primary,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const PodcastsScreen()),
+              ),
+            ),
           HomeTile(
             width: double.infinity,
             title: tr('As minhas contas'),
             subtitle: tr('Xtream guardadas'),
             icon: Icons.manage_accounts_outlined,
-            accent: const Color(0xffff9800),
+            accent: Brand.accent,
             onPressed: openXtream,
           ),
         ],
@@ -896,6 +1179,26 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
           ],
         ),
+      if (listening.isNotEmpty)
+        HomeRow(
+          title: tr('Continuar a ouvir'),
+          action: manageButton('ouvir', manageListening),
+          children: [
+            for (final item in listening.take(12))
+              HomeTile(
+                key: ValueKey('ouvir-${item.path.hashCode}'),
+                width: 268,
+                title: item.title,
+                subtitle: listenSubtitle(item),
+                icon: listenIcon(item),
+                logo: item.cover != null && item.cover!.startsWith('http')
+                    ? item.cover!
+                    : '',
+                progress: item.fraction,
+                onPressed: () => resumeListening(item),
+              ),
+          ],
+        ),
     ];
   }
 
@@ -910,10 +1213,56 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Telemóvel: menu na barra de baixo, ao alcance do polegar (como nas
+  /// apps de streaming), em vez da fila do topo pensada para a TV.
+  Widget homePhoneNav() => NavigationBar(
+    key: const ValueKey('nav-inicio-telemovel'),
+    height: 64,
+    selectedIndex: 0,
+    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    onDestinationSelected: (i) => onNav(
+      const [
+        HomeNav.home,
+        HomeNav.live,
+        HomeNav.movies,
+        HomeNav.series,
+        HomeNav.search,
+      ][i],
+    ),
+    destinations: [
+      NavigationDestination(
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: const Icon(Icons.home),
+        label: tr('Início'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.live_tv_outlined),
+        label: tr('TV'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.movie_outlined),
+        label: tr('Filmes'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.video_library_outlined),
+        label: tr('Séries'),
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.search),
+        label: tr('Pesquisa'),
+      ),
+    ],
+  );
+
   Widget homeScaffold(List<PlaylistEntry> visible) {
     final best = bestTiers(visible.map((e) => e.title));
     return Scaffold(
-      bottomNavigationBar: const AudioMiniBar(),
+      bottomNavigationBar: MediaQuery.sizeOf(context).width < 600
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [const AudioMiniBar(), homePhoneNav()],
+            )
+          : const AudioMiniBar(),
       floatingActionButton: ListenableBuilder(
         listenable: homeScroll,
         builder: (context, _) =>
@@ -1048,6 +1397,30 @@ bool get desktopPlayer =>
             defaultTargetPlatform == TargetPlatform.macOS ||
             defaultTargetPlatform == TargetPlatform.linux));
 
+/// Volta do mini-leitor ao ecrã inteiro com o mesmo leitor (continua no
+/// mesmo ponto, sem recarregar).
+void reopenFloating(FloatingSession session, List<PlaylistEntry> episodes) {
+  final taken = floatingPlayer.take();
+  final navigator = appNavigator.currentState;
+  if (taken == null || navigator == null) {
+    taken?.player.dispose();
+    return;
+  }
+  final url = session.entry.url;
+  playerHandoff.request(url);
+  playerHandoff.offer(url, (session.player, session.controller));
+  final index = episodes.indexWhere((e) => e.url == url);
+  unawaited(
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => index >= 0
+            ? PlayerScreen.episodes(episodes: episodes, episodeIndex: index)
+            : PlayerScreen(entry: session.entry),
+      ),
+    ),
+  );
+}
+
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.entry})
     : channels = const [],
@@ -1103,6 +1476,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final controller = adopted?.$2 ?? VideoController(player);
   final subscriptions = <StreamSubscription<Object?>>[];
   late int index = widget.index;
+
+  /// Lista de canais em uso (a lista rápida pode mudar de categoria).
+  late List<PlaylistEntry> channels = widget.channels;
   late PlaylistEntry current = widget.entry;
   bool failed = false;
   bool reconnecting = false;
@@ -1137,7 +1513,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Troca o leitor pelo multiview (fecha esta ligação primeiro).
   void openMultiView() {
-    final channels = widget.channels, epg = widget.epg;
+    final channels = this.channels, epg = widget.epg;
     final initial = [
       index,
       if (previousIndex != null && previousIndex != index) previousIndex!,
@@ -1290,7 +1666,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       error ??
           (xtreamMaxConnections == 1
               ? tr(
-                  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixa a gravar e vê mais tarde.',
+                  'A gravar. A conta só permite 1 ligação: se a imagem parar, deixe a gravar e veja mais tarde.',
                 )
               : tr('A gravar. Fica em Transferências.')),
     );
@@ -1318,9 +1694,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!mounted) return;
     final target = current;
     final saved = playbackPrefs.forTitle(target, live: widget.live);
+    // Série: áudio e legendas como ficaram nos outros episódios.
+    final series = seriesKey.isEmpty ? null : await seriesMemory.get(seriesKey);
+    if (!mounted || !identical(current, target)) return;
     final audio = audioTracks, subtitles = subtitleTracks;
     final wantAudio =
         saved?.audio ??
+        (series?.audio == null ? null : TrackChoice(language: series!.audio)) ??
         (playbackPrefs.audioLanguage == null
             ? null
             : TrackChoice(language: playbackPrefs.audioLanguage));
@@ -1347,12 +1727,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
         );
       }
     } else if (saved?.subtitlesOff ??
+        (series?.text == 'off' ? true : null) ??
         (playbackPrefs.subtitlesOffByDefault &&
             player.state.track.subtitle.id != 'no')) {
       await player.setSubtitleTrack(SubtitleTrack.no());
     } else {
       final wantSub =
           saved?.subtitle ??
+          (series?.text == null || series!.text == 'off'
+              ? null
+              : TrackChoice(language: series.text)) ??
           (playbackPrefs.subtitleLanguage == null
               ? null
               : TrackChoice(language: playbackPrefs.subtitleLanguage));
@@ -1380,6 +1764,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> loadSubtitle(
     SubtitleDocument doc, {
     bool remember = true,
+    bool quiet = false,
   }) async {
     if (remember && !widget.live) {
       unawaited(
@@ -1391,14 +1776,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       );
     }
+    // Ficheiro .srt próprio com caminho normal: no Windows o
+    // SubtitleTrack.data do media_kit passava um endereço file:// que o mpv
+    // abria como '' ("Can not open external file").
+    final path = await writeSubtitleFile(doc.toSrt());
     await player.setSubtitleTrack(
-      SubtitleTrack.data(
-        doc.toSrt(),
-        title: doc.label,
-        language: doc.language.isEmpty ? null : doc.language,
-      ),
+      path == null
+          ? SubtitleTrack.data(
+              doc.toSrt(),
+              title: doc.label,
+              language: doc.language.isEmpty ? null : doc.language,
+            )
+          : SubtitleTrack.uri(
+              path,
+              title: doc.label,
+              language: doc.language.isEmpty ? null : doc.language,
+            ),
     );
-    if (!mounted) return;
+    if (!mounted || quiet) return;
     setState(() => lastSubtitle = doc);
     notify(
       remember
@@ -1424,13 +1819,181 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Última legenda externa carregada (a que se pode traduzir).
   SubtitleDocument? lastSubtitle;
 
+  /// Tradução com IA a correr (a legenda vai mudando no vídeo).
+  SubtitleTranslator? translating;
+  int translateDone = 0, translateTotal = 0;
+
+  /// Última vez que a tradução avançou (o indicador conta os segundos).
+  DateTime translateMoved = DateTime.now();
+
+  /// A legenda parcial da tradução está carregada no leitor (é trocada, não
+  /// acumulada, a cada atualização).
+  bool partialLoaded = false;
+  Future<void>? partialJob;
+
+  /// Como [dropPartial], sem esperar pela atualização em curso (é ela que
+  /// chama).
+  Future<void> dropPartial0() async {
+    if (!partialLoaded) return;
+    partialLoaded = false;
+    final native = player.platform;
+    if (native is NativePlayer) {
+      try {
+        await native.command(['sub-remove']);
+      } catch (_) {}
+    }
+  }
+
+  /// Tira do leitor a legenda parcial da tradução (a que está escolhida).
+  Future<void> dropPartial() async {
+    final pending = partialJob;
+    if (pending != null) await pending.catchError((_) {});
+    await dropPartial0();
+  }
+
+  Timer? translateTick;
+
   Future<void> translateSubtitle() async {
     final doc = lastSubtitle;
     if (doc == null) return;
     closeOptions();
-    final translated = await showTranslateDialog(context, doc);
-    if (translated != null && mounted) await loadSubtitle(translated);
+    if (translating != null) {
+      notify(tr('A legenda já está a ser traduzida.'));
+      return;
+    }
+    final job = await showTranslateDialog(context, doc);
     refocusPlayer();
+    if (job == null || !mounted) return;
+    final key = TranslationCache.keyFor(doc, job.targetCode);
+    final previous = await translationCache.load(key);
+    if (!mounted) return;
+    final translator = job.translator;
+    translateMoved = DateTime.now();
+    translateTick?.cancel();
+    translateTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    setState(() {
+      translating = translator;
+      translateTotal = doc.cues.length;
+      translateDone = previous?.where((t) => t != null).length ?? 0;
+    });
+    var shown = DateTime.now();
+    try {
+      final result = await translator.translate(
+        doc,
+        target: job.target,
+        targetCode: job.targetCode,
+        previous: previous,
+        onProgress: (done, _) {
+          translateMoved = DateTime.now();
+          if (mounted) setState(() => translateDone = done);
+        },
+        onPartial: (texts) {
+          unawaited(translationCache.save(key, texts));
+          // O que já está traduzido aparece logo no vídeo.
+          final now = DateTime.now();
+          if (mounted && now.difference(shown) > const Duration(seconds: 6)) {
+            shown = now;
+            final previous = partialJob;
+            partialJob = () async {
+              if (previous != null) await previous.catchError((_) {});
+              await dropPartial0();
+              if (!mounted) return;
+              await loadSubtitle(
+                applyTranslation(doc, texts, job.targetCode),
+                remember: false,
+                quiet: true,
+              );
+              partialLoaded = true;
+            }();
+            unawaited(partialJob);
+          }
+        },
+      );
+      await dropPartial();
+      if (mounted) await loadSubtitle(result);
+    } catch (e) {
+      // Falhou ou foi cancelada: tira a parcial e volta à legenda original
+      // (o que já foi traduzido fica guardado para continuar).
+      await dropPartial();
+      if (mounted) {
+        for (final t in player.state.tracks.subtitle) {
+          if (t.title == doc.label) {
+            unawaited(player.setSubtitleTrack(t));
+            break;
+          }
+        }
+      }
+      unawaited(
+        errorLog.record(
+          'Tradução ${translator.engine.name} (${translator.model}): $e',
+          null,
+          context: 'legendas',
+        ),
+      );
+      if (mounted) {
+        notify(
+          '${SubtitleProviderException.describe(e)} '
+          '${tr('O que já foi traduzido fica guardado: traduza de novo para continuar.')}',
+        );
+      }
+    } finally {
+      translateTick?.cancel();
+      if (mounted) setState(() => translating = null);
+    }
+  }
+
+  /// Indicador discreto no canto: progresso e cancelar.
+  Widget translateBadge() {
+    final total = translateTotal;
+    final pct = total == 0 ? 0 : (translateDone * 100 / total).round();
+    return Positioned(
+      left: 24,
+      top: 24,
+      child: Material(
+        key: const ValueKey('traducao-progresso'),
+        color: Brand.bg.withAlpha(0xdd),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: total == 0 || translateDone == 0
+                      ? null
+                      : translateDone / total,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                tr('A traduzir legenda {0} % ({1} de {2})', [
+                  pct,
+                  translateDone,
+                  total,
+                ]),
+              ),
+              if (DateTime.now().difference(translateMoved).inSeconds >= 5)
+                Text(
+                  '  ${tr('a aguardar {0}: {1} s', [translating?.engine.name ?? '', DateTime.now().difference(translateMoved).inSeconds])}',
+                  style: TextStyle(color: Brand.muted),
+                ),
+              IconButton(
+                key: const ValueKey('traducao-cancelar'),
+                tooltip: tr('Cancelar'),
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () => translating?.cancel(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> searchSubtitle() async {
@@ -1451,7 +2014,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       title: current.title,
       movieHash: hash,
     );
-    if (doc != null && mounted) await loadSubtitle(doc);
+    if (doc != null && mounted) {
+      try {
+        await loadSubtitle(doc);
+      } catch (e, stack) {
+        unawaited(errorLog.record(e, stack, context: 'legendas'));
+        notify(tr('Não foi possível juntar a legenda ao vídeo.'));
+      }
+    }
     refocusPlayer();
   }
 
@@ -1465,6 +2035,75 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   bool get hasNextEpisode =>
       widget.episodes.isNotEmpty && episode + 1 < widget.episodes.length;
+
+  // --- Memória da série: genérico, áudio e legendas; "Ainda está a ver?" ---
+  late final String seriesKey = widget.episodes.length > 1
+      ? seriesKeyFor(widget.episodes)
+      : '';
+  IntroSpan? intro;
+  bool skipVisible = false;
+  Duration? skipFrom, skipTo;
+  Timer? skipLearnTimer;
+
+  /// Episódios seguidos que começaram sozinhos (sem tocar no comando).
+  int autoRuns = 0;
+  bool askStill = false;
+
+  void loadSeriesMemory() {
+    if (seriesKey.isEmpty) return;
+    unawaited(
+      seriesMemory.get(seriesKey).then((m) {
+        if (mounted) setState(() => intro = m.intro);
+      }),
+    );
+  }
+
+  void onSeriesPosition(Duration position) {
+    final show = offerSkip(intro, position) && !askStill;
+    if (show != skipVisible && mounted) setState(() => skipVisible = show);
+  }
+
+  void skipIntro() {
+    final to = intro?.to;
+    if (to == null) return;
+    unawaited(player.seek(to));
+    setState(() => skipVisible = false);
+  }
+
+  /// Saltos para a frente seguidos no início do episódio = genérico.
+  void learnFromSeek(Duration from, Duration to) {
+    if (seriesKey.isEmpty) return;
+    if (to <= from) {
+      skipLearnTimer?.cancel();
+      skipFrom = null;
+      return;
+    }
+    skipFrom ??= from;
+    skipTo = to;
+    skipLearnTimer?.cancel();
+    skipLearnTimer = Timer(const Duration(seconds: 3), () {
+      final a = skipFrom, b = skipTo;
+      skipFrom = null;
+      if (a == null || b == null) return;
+      final learned = learnIntro(intro, a, b);
+      if (learned == null) return;
+      intro = learned;
+      unawaited(
+        seriesMemory.update(seriesKey, (m) => m.copyWith(intro: learned)),
+      );
+    });
+  }
+
+  bool onAnyKey(KeyEvent event) {
+    if (event is KeyDownEvent) autoRuns = 0;
+    return false;
+  }
+
+  void keepWatching() {
+    autoRuns = 0;
+    setState(() => askStill = false);
+    playNextEpisode();
+  }
 
   void saveProgress({bool force = false}) {
     // Programas vistos de novo não entram em "Continuar a ver".
@@ -1488,6 +2127,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (!mounted) return timer.cancel();
       final left = (nextCountdown ?? 0) - 1;
       if (left <= 0) {
+        // 3.º episódio seguido sem tocar no comando: pergunta primeiro.
+        if (++autoRuns >= 3) {
+          timer.cancel();
+          setState(() {
+            nextCountdown = null;
+            askStill = true;
+          });
+          return;
+        }
         playNextEpisode();
       } else {
         setState(() => nextCountdown = left);
@@ -1519,7 +2167,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> openGuide() async {
     final guide = currentGuideContext;
     if (guide == null) return;
-    final list = hasChannels ? widget.channels : [current];
+    final list = hasChannels ? this.channels : [current];
     final (channels, positions) = guide.channelsFor(list);
     if (channels.isEmpty) return;
     final at = positions.indexOf(hasChannels ? index : 0);
@@ -1573,7 +2221,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (steppedDown) {
       return tier == null
           ? 'Qualidade reduzida (rede fraca)'
-          : '$tier · rede fraca';
+          : '$tier   rede fraca';
     }
     return tier == null ? 'Melhor versão' : tr('Melhor versão: {0}', [tier]);
   }
@@ -1590,7 +2238,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     weakNetwork = false;
     bufferHits.clear();
     if (!widget.live) return;
-    final best = pickVersion(current, widget.channels, qualityPrefs.mode);
+    final best = pickVersion(current, channels, qualityPrefs.mode);
     version = best.url == current.url ? null : best;
   }
 
@@ -1598,7 +2246,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool stepDown() {
     if (!widget.live || onBackup) return false;
     if (qualityPrefs.mode == QualityMode.chosen) return false;
-    final lower = lowerVersion(playing, current, widget.channels);
+    final lower = lowerVersion(playing, current, channels);
     if (lower == null) return false;
     setState(() {
       version = lower;
@@ -1722,7 +2370,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (watch == null || !zapLoaded) return;
     zapWatch = null;
     firstFrame = watch.elapsed;
-    if (widget.live) zapStats.record(current.title, watch.elapsed);
+    if (widget.live) {
+      zapStats.record(current.title, watch.elapsed);
+      usageStats.zap(watch.elapsed);
+    }
     if (showStats && mounted) setState(() {});
   }
 
@@ -1822,18 +2473,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (hasChannels) switchChannel(1);
       case SwipeDirection.down:
         if (hasChannels) switchChannel(-1);
+      // Em direto recua/avança dentro do que a app já guardou.
       case SwipeDirection.left:
-        if (!widget.live) seekBy(const Duration(seconds: -10));
+        seekBy(const Duration(seconds: -10));
       case SwipeDirection.right:
-        if (!widget.live) seekBy(const Duration(seconds: 10));
+        seekBy(const Duration(seconds: 10));
     }
   }
 
   void seekBy(Duration step) {
     final duration = player.state.duration;
-    var target = player.state.position + step;
+    final from = player.state.position;
+    var target = from + step;
     if (target < Duration.zero) target = Duration.zero;
     if (duration > Duration.zero && target > duration) target = duration;
+    learnFromSeek(from, target);
     unawaited(player.seek(target));
     seekHintTimer?.cancel();
     setState(() => seekHint = step.isNegative ? '−10 s' : '+10 s');
@@ -1868,7 +2522,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     showHint(volume == 0 ? 'Sem som' : 'Volume ${volume.round()} %');
   }
 
-  void openOptions() => setState(() {
+  /// Parte do painel aberta pelos botões Áudio/Legendas (null = tudo).
+  OptionsSection? optionsOnly;
+
+  void openOptions([OptionsSection? only]) => setState(() {
+    optionsOnly = only;
     showOptions = true;
     showBanner = false;
   });
@@ -1889,6 +2547,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final audio = audioTracks, subtitles = subtitleTracks;
     final track = player.state.track;
     return PlayerOptionsPanel(
+      only: optionsOnly,
       audio: [
         for (var i = 0; i < audio.length; i++)
           trackLabel(audio[i].title, audio[i].language, i),
@@ -1896,6 +2555,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       audioSelected: audio.indexWhere((t) => t.id == track.audio.id),
       onAudio: (i) async {
         await player.setAudioTrack(audio[i]);
+        final lang = audio[i].language;
+        if (seriesKey.isNotEmpty && lang != null && lang.isNotEmpty) {
+          unawaited(
+            seriesMemory.update(seriesKey, (m) => m.copyWith(audio: lang)),
+          );
+        }
         unawaited(
           playbackPrefs.setAudio(
             current,
@@ -1928,12 +2593,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       onOtherMonitor: widget.live && hasChannels && MiniWindow.isDesktopWindow
           ? () {
               closeOptions();
-              unawaited(openChannelWindow(widget.channels, index));
+              unawaited(openChannelWindow(channels, index));
             }
           : null,
-      onMultiView: widget.live && widget.channels.length > 1
-          ? openMultiView
-          : null,
+      onMultiView: widget.live && channels.length > 1 ? openMultiView : null,
       onPictureInPicture: pipSupported
           ? enterPip
           : (miniWindow.enabled ? enterMini : null),
@@ -1961,6 +2624,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         await player.setSubtitleTrack(
           i < 0 ? SubtitleTrack.no() : subtitles[i],
         );
+        final subLang = i < 0 ? 'off' : subtitles[i].language;
+        if (seriesKey.isNotEmpty && subLang != null && subLang.isNotEmpty) {
+          unawaited(
+            seriesMemory.update(seriesKey, (m) => m.copyWith(text: subLang)),
+          );
+        }
         // Escolher de novo a legenda externa já carregada: fica como está.
         final isExternal =
             i >= 0 &&
@@ -2019,13 +2688,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     numberTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
-      final target = channelForNumber(typedNumber, widget.channels.length);
+      final target = channelForNumber(typedNumber, channels.length);
       setState(() => typedNumber = '');
       if (target != null && target != index) goTo(target);
     });
   }
 
-  bool get hasChannels => widget.channels.length > 1;
+  bool get hasChannels => channels.length > 1;
 
   /// Pede o guia em segundo plano; nunca atrasa nem bloqueia a imagem.
   void loadEpg() {
@@ -2062,9 +2731,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Mini-leitor dentro da app ao sair com Voltar (PC e telemóvel; na
+  /// box de TV não há rato nem toque para o usar).
+  bool floatAllowed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    floatAllowed =
+        MiniWindow.isDesktopWindow ||
+        MediaQuery.sizeOf(context).shortestSide < 600;
+  }
+
+  /// Box de TV (ecrã de 540 dp também conta como "pequeno"): só com toque.
+  bool get floatNow =>
+      MiniWindow.isDesktopWindow ||
+      (floatAllowed &&
+          FocusManager.instance.highlightMode == FocusHighlightMode.touch);
+
   @override
   void initState() {
     super.initState();
+    // Outro vídeo a abrir: o mini-leitor anterior fecha.
+    if (adopted == null) floatingPlayer.close();
     pictureInPicture.inPip.addListener(onPipChanged);
     miniWindow.active.addListener(onMiniChanged);
     unawaited(setupPip());
@@ -2110,6 +2799,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
     if (!widget.live) {
       subscriptions.add(player.stream.position.listen((_) => saveProgress()));
+      if (seriesKey.isNotEmpty) {
+        loadSeriesMemory();
+        subscriptions.add(player.stream.position.listen(onSeriesPosition));
+        HardwareKeyboard.instance.addHandler(onAnyKey);
+      }
     } else {
       unawaited(loadBackupSources());
     }
@@ -2236,7 +2930,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   size: 64,
                   color: castError != null
                       ? theme.colorScheme.error
-                      : const Color(0xFFFF8A00),
+                      : Brand.accent,
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -2305,6 +2999,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     openedAt = DateTime.now();
+    watchingSince ??= openedAt;
     farChecks = 0;
     if (playbackRate != 1.0) {
       playbackRate = 1.0;
@@ -2365,7 +3060,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('cache-secs', local ? '60' : '600');
       await native.setProperty('cache-pause-wait', local ? '1' : '3');
       await native.setProperty('sub-auto', subs.isEmpty ? 'exact' : 'no');
-      await native.setProperty('sub-files', subs.join(separator));
+      // Lista vazia: limpar com change-list. Pôr '' deixava uma entrada
+      // vazia e o mpv tentava abrir '' em cada filme ("Can not open external
+      // file", visto no registo do PC).
+      if (subs.isEmpty) {
+        await native.command(['change-list', 'sub-files', 'clr', '']);
+      } else {
+        await native.setProperty('sub-files', subs.join(separator));
+      }
       if (subs.isNotEmpty) {
         await native.setProperty(
           'slang',
@@ -2434,6 +3136,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           failed = true;
           reconnecting = false;
         });
+        usageStats.error(live: false);
         checkConnection();
         return;
       }
@@ -2469,6 +3172,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         failed = true;
         reconnecting = false;
       });
+      usageStats.error(live: true);
       checkConnection();
       return;
     }
@@ -2495,6 +3199,83 @@ class _PlayerScreenState extends State<PlayerScreen> {
     openCurrent();
   }
 
+  /// Barra de toque do direto: sair, canal anterior/seguinte, pausa e
+  /// opções. Cada toque mantém o mini-guia aberto mais 6 s.
+  Widget liveTouchBar() {
+    void keep(VoidCallback action) {
+      action();
+      if (mounted) setState(() => flashBanner(const Duration(seconds: 6)));
+    }
+
+    Widget button(String key, IconData icon, String label, VoidCallback? on) =>
+        IconButton.filledTonal(
+          key: ValueKey(key),
+          tooltip: label,
+          iconSize: 28,
+          onPressed: on,
+          icon: Icon(icon),
+        );
+
+    return Center(
+      child: Material(
+        key: const ValueKey('barra-toque-direto'),
+        color: Brand.bg.withAlpha(0xdd),
+        shape: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Wrap(
+            spacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              button(
+                'toque-sair',
+                Icons.arrow_back,
+                tr('Sair'),
+                () => unawaited(Navigator.of(context).maybePop()),
+              ),
+              if (hasChannels)
+                button(
+                  'toque-canal-anterior',
+                  Icons.keyboard_arrow_up,
+                  tr('Canal anterior'),
+                  () => keep(() => switchChannel(-1)),
+                ),
+              button(
+                'toque-recuar',
+                Icons.replay_10,
+                tr('Recuar 10 s'),
+                () => keep(() => seekBy(const Duration(seconds: -10))),
+              ),
+              StreamBuilder<bool>(
+                stream: player.stream.playing,
+                initialData: player.state.playing,
+                builder: (context, snap) => button(
+                  'toque-pausa',
+                  snap.data == false ? Icons.play_arrow : Icons.pause,
+                  snap.data == false ? tr('Continuar') : tr('Pausa'),
+                  () => keep(() => unawaited(player.playOrPause())),
+                ),
+              ),
+              if (hasChannels)
+                button(
+                  'toque-canal-seguinte',
+                  Icons.keyboard_arrow_down,
+                  tr('Canal seguinte'),
+                  () => keep(() => switchChannel(1)),
+                ),
+              button(
+                'toque-opcoes',
+                Icons.tune,
+                tr('Opções'),
+                () => openOptions(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void flashBanner([Duration duration = const Duration(seconds: 4)]) {
     bannerTimer?.cancel();
     showBanner = true;
@@ -2506,22 +3287,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void switchChannel(int step) {
     if (!hasChannels) return;
-    goTo(wrapChannel(index, step, widget.channels.length));
+    goTo(wrapChannel(index, step, channels.length));
   }
 
   /// Volta ao canal visto antes (tecla LAST ou seta esquerda).
   void previousChannel() {
     final previous = previousIndex;
-    if (previous != null && previous < widget.channels.length) goTo(previous);
+    if (previous != null && previous < channels.length) goTo(previous);
   }
 
+  /// Minutos vistos no canal atual (estatísticas anónimas, se ligadas).
+  void countWatched() {
+    final since = watchingSince;
+    if (!widget.live || since == null) return;
+    watchingSince = null;
+    usageStats.watched(current.title, DateTime.now().difference(since));
+  }
+
+  DateTime? watchingSince;
+
   void goTo(int target) {
+    countWatched();
     retryTimer?.cancel();
     onlineTimer?.cancel();
     setState(() {
       previousIndex = index;
       index = target;
-      current = widget.channels[index];
+      current = channels[index];
       onBackup = false;
       chooseVersion();
       failed = false;
@@ -2538,6 +3330,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    countWatched();
     topBarTimer?.cancel();
     latencyTimer?.cancel();
     retryTimer?.cancel();
@@ -2553,24 +3346,44 @@ class _PlayerScreenState extends State<PlayerScreen> {
     miniWindow.active.removeListener(onMiniChanged);
     if (inMini) {
       unawaited(miniWindow.exit().then((_) => desktopFullScreen.release()));
-    } else {
+    } else if (!releasedEarly) {
       unawaited(desktopFullScreen.release());
     }
     unawaited(mobileFullScreen.release());
     if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();
+    // O que já foi traduzido fica guardado e continua da próxima vez.
+    translating?.cancel();
+    translateTick?.cancel();
+    skipLearnTimer?.cancel();
+    HardwareKeyboard.instance.removeHandler(onAnyKey);
     for (final subscription in subscriptions) {
       unawaited(subscription.cancel());
     }
     // Veio da pré-visualização: devolve o leitor à lista, que continua a
     // tocar o mesmo vídeo (ou o canal/episódio para onde se mudou).
-    if (adopted != null &&
-        !failed &&
-        !onBackup &&
-        version == null &&
-        casting == null &&
-        !inMini) {
+    // Filmes e séries continuam no mini-leitor; canais na pré-visualização.
+    final keep =
+        !failed && !onBackup && version == null && casting == null && !inMini;
+    if (keep &&
+        !widget.live &&
+        floatNow &&
+        !player.state.completed &&
+        player.state.duration > Duration.zero) {
+      final episodes = widget.episodes;
+      floatingPlayer.show(
+        FloatingSession(
+          entry: current,
+          player: player,
+          controller: controller,
+          reopen: (session) => reopenFloating(session, episodes),
+          onStop: (entry, position, duration) =>
+              unawaited(watchProgress.record(entry, position, duration)),
+        ),
+      );
+    } else if (keep &&
+        (adopted != null || (widget.live && previewReturn.onOffered != null))) {
       previewReturn.offer(current.url, (player, controller));
     } else {
       player.dispose();
@@ -2578,8 +3391,159 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  // --- Lista rápida (OK duplo / clique direito duplo) ---
+  late final SwitchList? movieList = widget.live || widget.episodes.isNotEmpty
+      ? null
+      : takeSwitchList(widget.entry.url);
+  final okTwice = DoublePress(), rightTwice = DoublePress();
+
+  /// Categorias da conta por país (canais ou filmes), para a lista rápida.
+  late final SwitchCatalog? catalog = widget.episodes.isNotEmpty
+      ? null
+      : takeSwitchCatalog();
+  bool showList = false;
+
+  /// Título e itens da lista rápida (null se não houver para onde trocar).
+  (String, List<PlaylistEntry>, int)? get quickList {
+    if (widget.live && (hasChannels || catalog != null)) {
+      return (tr('Canais'), channels, index);
+    }
+    if (widget.episodes.length > 1) {
+      return (tr('Episódios'), widget.episodes, episode);
+    }
+    final movies = movieList;
+    final entries =
+        loadedMovies ??
+        ((movies?.entries.isNotEmpty ?? false) ? movies!.entries : null);
+    if (movies != null && entries != null && entries.length > 1) {
+      final at = entries.indexWhere((e) => e.url == current.url);
+      return (movies.title, entries, at < 0 ? 0 : at);
+    }
+    if (!widget.live && widget.episodes.isEmpty && catalog != null) {
+      final list = entries ?? [current];
+      final at = list.indexWhere((e) => e.url == current.url);
+      return (tr('Filmes'), list, at < 0 ? 0 : at);
+    }
+    return null;
+  }
+
+  List<PlaylistEntry>? loadedMovies;
+  bool get canQuickList =>
+      quickList != null || (movieList?.load != null && loadedMovies == null);
+
+  Future<void> openQuickList() async {
+    if (casting != null) return;
+    final load = movieList?.load;
+    if (quickList == null && load != null && loadedMovies == null) {
+      try {
+        final list = await load().timeout(const Duration(seconds: 15));
+        if (!mounted) return;
+        setState(() => loadedMovies = list);
+      } catch (_) {
+        return;
+      }
+    }
+    if (quickList == null || !mounted) return;
+    setState(() {
+      showList = true;
+      showOptions = false;
+      showBanner = false;
+    });
+  }
+
+  void closeQuickList() {
+    if (!showList) return;
+    setState(() => showList = false);
+    refocusPlayer();
+  }
+
+  /// Escolha na lista rápida: troca o conteúdo sem sair do ecrã inteiro
+  /// (a lista pode ser de outra categoria).
+  void pickFromList(List<PlaylistEntry> list, int i) {
+    setState(() => showList = false);
+    if (widget.live) {
+      final changed = !identical(list, channels);
+      if (changed) setState(() => channels = list);
+      goTo(i);
+      // O canal anterior era da outra lista: o "voltar ao anterior" deixa
+      // de apontar para ele.
+      if (changed) previousIndex = null;
+      return;
+    }
+    if (widget.episodes.isEmpty) loadedMovies = list;
+    saveProgress(force: true);
+    nextTimer?.cancel();
+    setState(() {
+      nextCountdown = null;
+      if (widget.episodes.isNotEmpty) episode = i;
+      current = list[i];
+      failed = false;
+    });
+    refocusPlayer();
+    openCurrent();
+  }
+
+  /// OK do comando: a 2.ª pressão rápida abre a lista (desfaz a pausa que a
+  /// 1.ª fez num filme).
+  void onOkPress(VoidCallback single) {
+    if (okTwice.press() && canQuickList) {
+      if (!widget.live && !player.state.playing) unawaited(player.play());
+      unawaited(openQuickList());
+      return;
+    }
+    single();
+  }
+
+  /// Clique direito: abre as opções; o 2.º seguido troca pela lista.
+  void onRightClick() {
+    if (rightTwice.press() && canQuickList) {
+      if (showOptions) closeOptions();
+      unawaited(openQuickList());
+      return;
+    }
+    showOptions ? closeOptions() : openOptions();
+  }
+
+  /// PC: ao voltar à lista, o ecrã inteiro já foi largado (com a janela
+  /// invisível) e o dispose não o volta a largar.
+  bool releasedEarly = false, leaving = false;
+
+  /// Voltar do ecrã inteiro para a lista sem saltos (PC).
+  void leaveSmoothly(Object? result) {
+    if (leaving) return;
+    leaving = true;
+    releasedEarly = true;
+    final navigator = Navigator.of(context);
+    unawaited(
+      desktopFullScreen.releaseWith(() async {
+        if (!mounted) return;
+        setState(() {});
+        await Future<void>.delayed(Duration.zero);
+        if (navigator.mounted) navigator.pop(result);
+        // A lista acaba de aparecer por baixo antes de a janela voltar.
+        await Future<void>.delayed(const Duration(milliseconds: 130));
+      }),
+    );
+  }
+
+  bool get smoothLeave =>
+      desktopFullScreen.enabled && desktopFullScreen.isOn && !inMini;
+
   @override
-  Widget build(BuildContext context) => inMini
+  Widget build(BuildContext context) => PopScope(
+    canPop: !showList && (leaving || !smoothLeave),
+    onPopInvokedWithResult: (didPop, result) {
+      if (didPop) return;
+      if (showList) {
+        closeQuickList();
+      } else {
+        leaveSmoothly(result);
+      }
+    },
+    child: screenBody(),
+  );
+
+  Widget screenBody() => inMini
       ? MiniPlayerFrame(
           onRestore: () => unawaited(miniWindow.exit()),
           child: compactVideo(),
@@ -2617,6 +3581,174 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!showTopBar && mounted) setState(() => showTopBar = true);
   }
 
+  /// Botões da barra de baixo (legendas, áudio, TV, opções, janela),
+  /// como nos leitores do mercado. Também nos filmes, dentro dos
+  /// controlos do media_kit.
+  List<Widget> barButtons() {
+    Widget button(String key, IconData icon, String tip, VoidCallback on) =>
+        ExcludeFocus(
+          child: IconButton(
+            key: ValueKey(key),
+            tooltip: tip,
+            color: Colors.white,
+            icon: Icon(icon),
+            onPressed: on,
+          ),
+        );
+    final desktop = MiniWindow.isDesktopWindow;
+    return [
+      button(
+        'barra-legendas',
+        Icons.closed_caption_outlined,
+        tr('Legendas'),
+        () => openOptions(OptionsSection.subtitles),
+      ),
+      button(
+        'barra-audio',
+        Icons.audiotrack_outlined,
+        tr('Áudio'),
+        () => openOptions(OptionsSection.audio),
+      ),
+      button(
+        'barra-transmitir',
+        casting == null ? Icons.cast : Icons.cast_connected,
+        casting == null
+            ? tr('Enviar para a TV')
+            : tr('A enviar para {0}', [casting!.name]),
+        () => unawaited(startCast()),
+      ),
+      button(
+        'barra-opcoes',
+        Icons.tune,
+        tr('Opções (áudio, legendas, qualidade…)'),
+        () => openOptions(),
+      ),
+      if (desktop) ...[
+        button(
+          'barra-mini',
+          Icons.picture_in_picture_alt_outlined,
+          tr('Mini-leitor'),
+          enterMini,
+        ),
+        button(
+          'barra-ecra-inteiro',
+          desktopFullScreen.isOn ? Icons.fullscreen_exit : Icons.fullscreen,
+          desktopFullScreen.isOn
+              ? tr('Sair do ecrã inteiro (F11)')
+              : tr('Ecrã inteiro (F11)'),
+          () => unawaited(
+            desktopFullScreen.toggle().then((_) {
+              if (mounted) setState(() {});
+            }),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Filmes e séries: barra de baixo do media_kit com os nossos botões.
+  Widget vodControlsTheme(Widget child) {
+    final buttons = barButtons();
+    if (MiniWindow.isDesktopWindow) {
+      final data = kDefaultMaterialDesktopVideoControlsThemeData.copyWith(
+        bottomButtonBar: [
+          const MaterialDesktopPlayOrPauseButton(),
+          const MaterialDesktopVolumeButton(),
+          const MaterialDesktopPositionIndicator(),
+          const Spacer(),
+          ...buttons,
+        ],
+      );
+      return MaterialDesktopVideoControlsTheme(
+        normal: data,
+        fullscreen: data,
+        child: child,
+      );
+    }
+    final data = kDefaultMaterialVideoControlsThemeData.copyWith(
+      bottomButtonBar: [
+        const MaterialPositionIndicator(),
+        const Spacer(),
+        ...buttons,
+      ],
+    );
+    return MaterialVideoControlsTheme(
+      normal: data,
+      fullscreen: data,
+      child: child,
+    );
+  }
+
+  /// Direto no PC: barra de baixo com o rato (o toque tem a sua).
+  Widget liveBottomBar() {
+    Widget button(String key, IconData icon, String tip, VoidCallback on) =>
+        ExcludeFocus(
+          child: IconButton(
+            key: ValueKey(key),
+            tooltip: tip,
+            color: Colors.white,
+            icon: Icon(icon),
+            onPressed: on,
+          ),
+        );
+    return Positioned(
+      key: const ValueKey('barra-baixo-direto'),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: IgnorePointer(
+        ignoring: !showTopBar,
+        child: AnimatedOpacity(
+          opacity: showTopBar ? 1 : 0,
+          duration: const Duration(milliseconds: 250),
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: Brand.bg.withAlpha(0xb3)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  if (hasChannels)
+                    button(
+                      'barra-canal-anterior',
+                      Icons.keyboard_arrow_up,
+                      tr('Canal anterior'),
+                      () => switchChannel(-1),
+                    ),
+                  StreamBuilder<bool>(
+                    stream: player.stream.playing,
+                    initialData: player.state.playing,
+                    builder: (context, snap) => button(
+                      'barra-pausa',
+                      snap.data == false ? Icons.play_arrow : Icons.pause,
+                      snap.data == false ? tr('Continuar') : tr('Pausa'),
+                      () => unawaited(player.playOrPause()),
+                    ),
+                  ),
+                  if (hasChannels)
+                    button(
+                      'barra-canal-seguinte',
+                      Icons.keyboard_arrow_down,
+                      tr('Canal seguinte'),
+                      () => switchChannel(1),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      current.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ...barButtons(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget topBar() => Positioned(
     key: const ValueKey('barra-leitor'),
     top: 0,
@@ -2629,31 +3761,43 @@ class _PlayerScreenState extends State<PlayerScreen> {
         duration: const Duration(milliseconds: 250),
         child: AppBar(
           title: Text(current.title),
-          backgroundColor: const Color(0xb3090e1c),
+          backgroundColor: Brand.bg.withAlpha(0xb3),
           elevation: 0,
           scrolledUnderElevation: 0,
           // Toque (telemóvel/PC): enviar para a TV e opções à vista. Fora
           // do caminho do comando, que usa as teclas do leitor.
+          // Enviar para a TV, opções, mini-leitor e ecrã inteiro estão na
+          // barra de baixo, como nos outros leitores. Em cima só a janela.
           actions: [
-            ExcludeFocus(
-              child: IconButton(
-                key: const ValueKey('barra-transmitir'),
-                tooltip: casting == null
-                    ? tr('Enviar para a TV')
-                    : tr('A enviar para {0}', [casting!.name]),
-                color: casting == null ? null : const Color(0xffff9800),
-                icon: Icon(casting == null ? Icons.cast : Icons.cast_connected),
-                onPressed: () => unawaited(startCast()),
+            // Telemóvel em direto: sem barra de baixo do media_kit.
+            if (!MiniWindow.isDesktopWindow && widget.live) ...[
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-opcoes'),
+                  tooltip: tr('Opções (áudio, legendas, qualidade…)'),
+                  icon: const Icon(Icons.tune),
+                  onPressed: () => openOptions(),
+                ),
               ),
-            ),
-            ExcludeFocus(
-              child: IconButton(
-                key: const ValueKey('barra-opcoes'),
-                tooltip: tr('Opções (áudio, legendas, qualidade…)'),
-                icon: const Icon(Icons.tune),
-                onPressed: openOptions,
+            ],
+            if (MiniWindow.isDesktopWindow) ...[
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-minimizar'),
+                  tooltip: tr('Minimizar'),
+                  icon: const Icon(Icons.minimize),
+                  onPressed: () => unawaited(windowManager.minimize()),
+                ),
               ),
-            ),
+              ExcludeFocus(
+                child: IconButton(
+                  key: const ValueKey('barra-fechar'),
+                  tooltip: tr('Fechar o leitor (Esc)'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => unawaited(Navigator.of(context).maybePop()),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2669,11 +3813,39 @@ class _PlayerScreenState extends State<PlayerScreen> {
           : SystemMouseCursors.none,
       onHover: (_) => wakeTopBar(),
       child: Listener(
-        onPointerDown: (_) => wakeTopBar(),
+        onPointerDown: (_) {
+          autoRuns = 0;
+          wakeTopBar();
+        },
         child: Stack(
           children: [
             Positioned.fill(child: playerBody()),
             topBar(),
+            if (widget.live &&
+                MiniWindow.isDesktopWindow &&
+                !showOptions &&
+                !inMini)
+              liveBottomBar(),
+            if (showList && quickList != null)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: closeQuickList,
+                  child: Builder(
+                    builder: (_) {
+                      final (title, entries, at) = quickList!;
+                      return QuickSwitchPanel(
+                        title: title,
+                        entries: entries,
+                        current: at,
+                        onPick: pickFromList,
+                        onClose: closeQuickList,
+                        catalog: catalog,
+                      );
+                    },
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -2684,8 +3856,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     onToggle: casting != null
         ? () {}
         : widget.live
-        ? onOk
-        : () => unawaited(player.playOrPause()),
+        ? () => onOkPress(onOk)
+        : skipVisible
+        ? skipIntro
+        : () => onOkPress(() => unawaited(player.playOrPause())),
     onFullScreen: desktopFullScreen.enabled
         ? () => unawaited(desktopFullScreen.toggle())
         : null,
@@ -2698,13 +3872,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ? () => setState(() => flashBanner(const Duration(seconds: 5)))
         : null,
     onDigit: hasChannels ? onDigit : null,
-    onOptions: openOptions,
+    onOptions: () => openOptions(),
     // PC: setas saltam 10 s em filmes/séries; opções no clique direito.
     onSeek: !widget.live && desktopPlayer
         ? (dir) => seekBy(Duration(seconds: 10 * dir))
         : null,
     onGuide: widget.live && currentGuideContext != null ? openGuide : null,
-    enabled: !showOptions && !failed && nextCountdown == null,
+    enabled: !showOptions && !failed && nextCountdown == null && !askStill,
     focusNode: keysFocus,
     child: Stack(
       alignment: Alignment.center,
@@ -2716,9 +3890,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: const Color(0xdd090e1c),
+                  color: Brand.bg.withAlpha(0xdd),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xffff9800)),
+                  border: Border.all(color: Brand.accent),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -2751,17 +3925,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
             onTap: onTouchTap,
             onDoubleTap: onTouchDoubleTap,
             onSwipe: onTouchSwipe,
-            onLongPress: showOptions ? null : openOptions,
-            onSecondaryClick: showOptions ? closeOptions : openOptions,
+            onLongPress: showOptions ? null : () => openOptions(),
+            onSecondaryClick: onRightClick,
             onWheel: showOptions ? null : onWheel,
             child: Center(
-              child: Video(
-                controller: controller,
-                fit: aspect.boxFit,
-                aspectRatio: aspect.ratio,
-                // Em direto, o clique é da app (mostra agora/a seguir);
-                // os controlos do media_kit pausavam o canal no PC.
-                controls: widget.live ? NoVideoControls : AdaptiveVideoControls,
+              child: vodControlsTheme(
+                Video(
+                  controller: controller,
+                  fit: aspect.boxFit,
+                  aspectRatio: aspect.ratio,
+                  // Em direto, o clique é da app (mostra agora/a seguir);
+                  // os controlos do media_kit pausavam o canal no PC.
+                  controls: widget.live
+                      ? NoVideoControls
+                      : AdaptiveVideoControls,
+                ),
               ),
             ),
           ),
@@ -2769,7 +3947,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xdd090e1c),
+                color: Brand.bg.withAlpha(0xdd),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Padding(
@@ -2828,6 +4006,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             ),
           ),
+        // Toque (telemóvel/tablet): botões à vista com o mini-guia, em vez
+        // de só gestos escondidos. Com comando ou rato não aparecem.
+        if (widget.live &&
+            showBanner &&
+            !failed &&
+            !showOptions &&
+            FocusManager.instance.highlightMode == FocusHighlightMode.touch)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 24,
+            child: ExcludeFocus(child: liveTouchBar()),
+          ),
         if (onBackup && !failed)
           Positioned(
             right: 24,
@@ -2873,10 +4064,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     child: Text(
                       tierOf(playing.title) == null
                           ? tr(
-                              'A rede não está a chegar para este canal. Liga por cabo ou Wi-Fi de 5 GHz.',
+                              'A rede não está a chegar para este canal. Ligue por cabo ou Wi-Fi de 5 GHz.',
                             )
                           : tr(
-                              'A rede não está a chegar para {0}. Liga por cabo, Wi-Fi de 5 GHz ou escolhe Poupar dados em Definições.',
+                              'A rede não está a chegar para {0}. Ligue por cabo, Wi-Fi de 5 GHz ou escolha Poupar dados em Definições.',
                               [tierOf(playing.title)!.label],
                             ),
                       textAlign: TextAlign.center,
@@ -2898,6 +4089,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   tr('A continuar de {0}', [formatPosition(resumedAt!)]),
                 ),
               ),
+            ),
+          ),
+        if (skipVisible && nextCountdown == null && !showOptions)
+          Positioned(
+            right: MediaQuery.sizeOf(context).shortestSide < 600 ? 16 : 32,
+            bottom: MediaQuery.sizeOf(context).shortestSide < 600 ? 72 : 96,
+            child: FilledButton.icon(
+              key: const ValueKey('saltar-generico'),
+              onPressed: skipIntro,
+              icon: const Icon(Icons.fast_forward_rounded),
+              label: Text(tr('Saltar genérico')),
+            ),
+          ),
+        if (askStill)
+          Positioned.fill(
+            child: StillWatchingCard(
+              onContinue: keepWatching,
+              onExit: () => Navigator.of(context).maybePop(),
             ),
           ),
         if (nextCountdown != null && hasNextEpisode)
@@ -2922,6 +4131,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onClose: () => setState(() => showStats = false),
             ),
           ),
+        // Por cima do vídeo e dos avisos (antes ficava escondido por baixo).
+        if (translating != null) translateBadge(),
         if (showOptions) Positioned.fill(child: optionsPanel()),
       ],
     ),

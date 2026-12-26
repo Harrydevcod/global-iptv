@@ -3,6 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/category_info.dart';
@@ -14,6 +16,7 @@ import 'focus_visuals.dart';
 import 'poster_grid.dart';
 import 'trailer_screen.dart';
 import '../l10n/strings.dart';
+import '../core/recommend.dart';
 
 /// Filmes ao estilo das plataformas de streaming: um destaque grande no
 /// topo e filas horizontais (continuar a ver, novidades, mais bem
@@ -198,6 +201,14 @@ class _MovieBrowseState extends State<MovieBrowse> {
   @override
   void initState() {
     super.initState();
+    // Histórico para "Escolhidos para si" e "Porque viu…".
+    if (watchHistory.items.isEmpty) {
+      unawaited(
+        watchHistory.load().then((_) {
+          if (mounted && watchHistory.items.isNotEmpty) setState(() {});
+        }),
+      );
+    }
     featuredPrefs.addListener(repick);
     unawaited(load());
   }
@@ -330,6 +341,25 @@ class _MovieBrowseState extends State<MovieBrowse> {
           if (mine(i)) i,
       ];
       if (saved.isNotEmpty) out.add(_Row(tr('A minha lista'), saved));
+    }
+    // Recomendações pelo que este perfil já abriu.
+    final history = watchHistory.items;
+    if (history.isNotEmpty) {
+      final ids = {for (final i in all) i.id};
+      final seen = {for (final w in history) w.id};
+      final mineHistory = [
+        for (final w in history)
+          if (ids.contains(w.id)) w,
+      ];
+      final picked = pickedForYou(all, categoryAffinity(mineHistory), seen);
+      if (picked.length >= 4) out.add(_Row(tr('Escolhidos para si'), picked));
+      if (mineHistory.isNotEmpty) {
+        final seed = mineHistory.first;
+        final similar = becauseYouWatched(seed, all, seen);
+        if (similar.length >= 4) {
+          out.add(_Row(tr('Porque viu {0}', [seed.name]), similar));
+        }
+      }
     }
     if (all.any((i) => i.added > 0)) {
       final recent = [...all]..sort((a, b) => b.added.compareTo(a.added));
@@ -499,12 +529,11 @@ class FeaturedHero extends StatelessWidget {
         ? (size.height * 0.52).clamp(380.0, 480.0)
         : (size.height * 0.5).clamp(300.0, 520.0);
     final image = posterUrl(info?.backdrop ?? '') ?? posterUrl(item.cover);
-    final meta = [
+    final meta = MetaLine([
       if ((info?.year ?? '').isNotEmpty) info!.year,
       if ((info?.duration ?? '').isNotEmpty) info!.duration,
-      if (ratingOf(item) > 0) '★ ${ratingOf(item).toStringAsFixed(1)}',
       if ((info?.genre ?? '').isNotEmpty) info!.genre,
-    ].join('  ·  ');
+    ], rating: ratingOf(item));
     return SizedBox(
       height: height,
       child: ClipRRect(
@@ -528,26 +557,26 @@ class FeaturedHero extends StatelessWidget {
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    Color(0xf20b1020),
-                    Color(0x990b1020),
-                    Color(0x000b1020),
+                    Brand.bg.withAlpha(0xf2),
+                    Brand.bg.withAlpha(0x99),
+                    Brand.bg.withAlpha(0x00),
                   ],
                   stops: [0, 0.45, 0.85],
                 ),
               ),
             ),
-            const DecoratedBox(
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
                   end: Alignment.center,
-                  colors: [Color(0xff0b1020), Color(0x000b1020)],
+                  colors: [Brand.bg, Brand.bg.withAlpha(0x00)],
                 ),
               ),
             ),
@@ -565,14 +594,14 @@ class FeaturedHero extends StatelessWidget {
                     children: [
                       Text(
                         position == null
-                            ? tr(label).toUpperCase()
-                            : '${tr(label).toUpperCase()}  ·  '
+                            ? tr(label)
+                            : '${tr(label)}   '
                                   '${position!.$1 + 1} / ${position!.$2}',
-                        style: const TextStyle(
-                          color: Color(0xffff9800),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
-                          fontSize: 12,
+                        style: TextStyle(
+                          color: Brand.muted,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -588,23 +617,14 @@ class FeaturedHero extends StatelessWidget {
                                     : Theme.of(context).textTheme.displaySmall)
                                 ?.copyWith(fontWeight: FontWeight.w900),
                       ),
-                      if (meta.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          meta,
-                          style: const TextStyle(color: Color(0xffd0d6e6)),
-                        ),
-                      ],
+                      if (!meta.isEmpty) ...[const SizedBox(height: 8), meta],
                       if ((info?.plot ?? '').isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(
                           info!.plot,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xffd0d6e6),
-                            height: 1.35,
-                          ),
+                          style: TextStyle(color: Brand.ink2, height: 1.35),
                         ),
                       ],
                       const SizedBox(height: 18),

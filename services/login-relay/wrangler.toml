@@ -1,0 +1,32 @@
+# Intermediário do "Entrar com o telemóvel" da app Samsung/LG (Cloudflare Worker).
+# Guarda só dados CIFRADOS (a chave vai no #fragmento do QR e nunca chega aqui),
+# entrega-os uma vez à TV que criou o código e apaga tudo ao fim de 10 minutos.
+name = "global-iptv-login"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# Endereço da marca (subdomínio da zona novatech.cv na mesma conta Cloudflare;
+# a Cloudflare cria o registo DNS e o certificado sozinha, o site não muda).
+# O endereço workers.dev antigo continua ativo para as TVs já instaladas.
+workers_dev = true
+routes = [{ pattern = "iptv.novatech.cv", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "Pairing"
+
+# Durable Objects com SQLite: incluídos no plano grátis dos Workers.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pairing"]
+
+# Estatísticas anónimas da app PC/Android (um objeto por dia, apaga-se aos 90 dias).
+# Ler os totais: GET /api/stats?day=AAAA-MM-DD com o cabeçalho x-stats-token
+# (segredo: npx wrangler secret put STATS_TOKEN).
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "StatsDay"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StatsDay"]

@@ -16,6 +16,21 @@ void main() {
     expect(text, contains('Bearer ***'));
   });
 
+  test('tira credenciais da forma curta das listas M3U', () {
+    final text = scrubSecrets(
+      'abrir http://srv.example:8080/ana/segredo/12345.ts falhou; '
+      'http://srv.example/ana/segredo/77',
+    );
+    expect(text, isNot(contains('segredo')));
+    expect(text, contains('http://srv.example:8080/***/***/12345.ts'));
+    expect(text, contains('http://srv.example/***/***/77'));
+    // Caminhos normais sem números no fim ficam iguais.
+    expect(
+      scrubSecrets('https://site.example/a/b/c.png'),
+      contains('/a/b/c.png'),
+    );
+  });
+
   test('guarda, lê e apaga; não cresce sem fim', () async {
     final dir = await Directory.systemTemp.createTemp('erros');
     final log = ErrorLog(directory: () async => dir, maxBytes: 600);

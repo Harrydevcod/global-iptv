@@ -1,7 +1,7 @@
 name: global_iptv
 description: Leitor IPTV para fontes fornecidas pelo utilizador.
 publish_to: none
-version: 0.25.2+1
+version: 0.46.0+1
 environment:
   sdk: ^3.10.0
 dependencies:
@@ -25,6 +25,9 @@ dependencies:
   # Enviar para Chromecast / Android TV: descobrir aparelhos (mDNS).
   multicast_dns: ^0.3.3
   qr_flutter: ^4.1.0
+  pointycastle: ^4.0.0
+  geolocator: ^14.0.1
+  flutter_timezone: ^5.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -33,6 +36,17 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+  fonts:
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-400.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-500.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSans-700.ttf
+          weight: 700
 
 # Correção do vídeo a piscar no Windows (ver third_party/media_kit_video/PATCHED.md).
 dependency_overrides:

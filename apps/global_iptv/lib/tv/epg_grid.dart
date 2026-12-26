@@ -13,6 +13,7 @@ import '../core/reminders.dart';
 import 'poster_grid.dart';
 import '../core/xmltv.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// O programa [program] de [channel] pode ser visto de novo (arquivo)?
 typedef ReplayCheck = bool Function(GuideChannel channel, EpgProgram program);
@@ -184,7 +185,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
         : null;
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xff10172a),
+      backgroundColor: Brand.bgDeep,
       builder: (context) {
         final shift = library.epgShiftFor(channel.entry);
         return Padding(
@@ -202,7 +203,7 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${channel.entry.title} · ${formatLocalTime(program.start)}'
+                '${channel.entry.title}   ${formatLocalTime(program.start)}'
                 '–${formatLocalTime(program.end)}',
               ),
               if (program.description.isNotEmpty) ...[
@@ -529,8 +530,8 @@ class _EpgGridScreenState extends State<EpgGridScreen> {
                               width: width / 4,
                               child: Text(
                                 formatLocalTime(t),
-                                style: const TextStyle(
-                                  color: Color(0xffff9800),
+                                style: TextStyle(
+                                  color: Brand.accent,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),

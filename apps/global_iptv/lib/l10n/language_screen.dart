@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/content_language.dart';
 import '../tv/focus_visuals.dart';
+import '../core/user_country.dart';
 import 'strings.dart';
 
 /// Mostra a escolha da língua no 1.º arranque; depois, o [child].
@@ -26,8 +27,17 @@ class LanguagePickScreen extends StatelessWidget {
   Future<void> _pick(String code) async {
     // Em inglês, os títulos e descrições também passam a inglês (pode
     // mudar-se depois em Definições > Idioma).
+    // Com o país conhecido, a língua dos títulos segue o país (ex.: Brasil
+    // → pt-BR, França → fr-FR).
+    final byCountry = userCountry.known
+        ? contentLanguageForCountry(userCountry.code)
+        : null;
     if (code == 'en' && contentLanguage.code == 'pt-PT') {
-      await contentLanguage.setCode('en-US');
+      await contentLanguage.setCode(
+        byCountry != null && !byCountry.startsWith('pt') ? byCountry : 'en-US',
+      );
+    } else if (code == 'pt' && byCountry == 'pt-BR') {
+      await contentLanguage.setCode('pt-BR');
     }
     await setAppLanguage(code);
   }
@@ -45,7 +55,7 @@ class LanguagePickScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.language, size: 56, color: tvAccent),
+                Icon(Icons.language, size: 56, color: tvAccent),
                 const SizedBox(height: 16),
                 Text(
                   'GLOBAL IPTV',

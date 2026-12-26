@@ -106,7 +106,7 @@ class _CastPickerDialogState extends State<CastPickerDialog> {
                 title: Text(tr('Nenhuma TV encontrada')),
                 subtitle: Text(
                   tr(
-                    'Liga a TV e confirma que está na mesma rede Wi-Fi. Nas Samsung/LG ativa a partilha de ecrã/DLNA.',
+                    'Ligue a TV e confirme que está na mesma rede Wi-Fi. Nas Samsung/LG ative a partilha de ecrã/DLNA.',
                   ),
                 ),
               ),
@@ -121,7 +121,7 @@ class _CastPickerDialogState extends State<CastPickerDialog> {
                         'Mostra todo o ecrã na TV (função "Transmitir" do Android).',
                       )
                     : windows
-                    ? tr('No Windows: carrega Win + K e escolhe a TV.')
+                    ? tr('No Windows: carregue em Win + K e escolha a TV.')
                     : tr('Usa a função de espelhar do sistema.'),
               ),
               onTap: android

@@ -292,6 +292,7 @@ void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
             }
           }
         });
+    std::lock_guard<std::mutex> lock(textures_mutex_);
     texture_id_ = 0;
   }
   // H/W
@@ -311,23 +312,35 @@ void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
     auto texture_variant =
         std::make_unique<flutter::TextureVariant>(flutter::GpuSurfaceTexture(
             kFlutterDesktopGpuSurfaceTypeDxgiSharedHandle, [&](auto, auto) {
+              // GLOBAL IPTV: called by Flutter on the raster thread. During a
+              // channel switch |texture_id_| may already point to a texture
+              // that is not in |textures_| yet (or was removed): |at()| threw
+              // std::out_of_range here and the app closed (0xc0000409).
               std::lock_guard<std::mutex> lock(textures_mutex_);
-              if (texture_id_) {
-                surface_manager_->Read();
-                return textures_.at(texture_id_).get();
-              } else {
+              if (destroyed_ || !texture_id_ || surface_manager_ == nullptr) {
                 return (FlutterDesktopGpuSurfaceDescriptor*)nullptr;
               }
+              auto it = textures_.find(texture_id_);
+              if (it == textures_.end()) {
+                return (FlutterDesktopGpuSurfaceDescriptor*)nullptr;
+              }
+              surface_manager_->Read();
+              return it->second.get();
             }));
     // Register new texture.
-    texture_id_ =
-        registrar_->texture_registrar()->RegisterTexture(texture_variant.get());
-    std::cout << "media_kit: VideoOutput: Create Texture: " << texture_id_
+    // GLOBAL IPTV: |texture_id_| is only set once the maps hold the new
+    // texture, under the same lock the raster thread uses.
+    auto variant_ptr = texture_variant.get();
+    auto new_id = registrar_->texture_registrar()->RegisterTexture(variant_ptr);
+    std::cout << "media_kit: VideoOutput: Create Texture: " << new_id
               << std::endl;
-    std::lock_guard<std::mutex> lock(textures_mutex_);
-    textures_.emplace(std::make_pair(texture_id_, std::move(texture)));
-    texture_variants_.emplace(
-        std::make_pair(texture_id_, std::move(texture_variant)));
+    {
+      std::lock_guard<std::mutex> lock(textures_mutex_);
+      textures_.emplace(std::make_pair(new_id, std::move(texture)));
+      texture_variants_.emplace(
+          std::make_pair(new_id, std::move(texture_variant)));
+      texture_id_ = new_id;
+    }
     // Notify public texture update callback.
     texture_update_callback_(texture_id_, required_width, required_height);
   }
@@ -342,22 +355,28 @@ void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
     auto texture_variant = std::make_unique<flutter::TextureVariant>(
         flutter::PixelBufferTexture([&](auto, auto) {
           std::lock_guard<std::mutex> lock(textures_mutex_);
-          if (texture_id_) {
-            return pixel_buffer_textures_.at(texture_id_).get();
-          } else {
-            return (FlutterDesktopPixelBuffer*)nullptr;
+          if (destroyed_ || !texture_id_) {
+            return (const FlutterDesktopPixelBuffer*)nullptr;
           }
+          auto it = pixel_buffer_textures_.find(texture_id_);
+          if (it == pixel_buffer_textures_.end()) {
+            return (const FlutterDesktopPixelBuffer*)nullptr;
+          }
+          return (const FlutterDesktopPixelBuffer*)it->second.get();
         }));
     // Register new texture.
-    texture_id_ =
-        registrar_->texture_registrar()->RegisterTexture(texture_variant.get());
-    std::cout << "media_kit: VideoOutput: Create Texture: " << texture_id_
+    auto variant_ptr = texture_variant.get();
+    auto new_id = registrar_->texture_registrar()->RegisterTexture(variant_ptr);
+    std::cout << "media_kit: VideoOutput: Create Texture: " << new_id
               << std::endl;
-    std::lock_guard<std::mutex> lock(textures_mutex_);
-    pixel_buffer_textures_.emplace(
-        std::make_pair(texture_id_, std::move(pixel_buffer_texture)));
-    texture_variants_.emplace(
-        std::make_pair(texture_id_, std::move(texture_variant)));
+    {
+      std::lock_guard<std::mutex> lock(textures_mutex_);
+      pixel_buffer_textures_.emplace(
+          std::make_pair(new_id, std::move(pixel_buffer_texture)));
+      texture_variants_.emplace(
+          std::make_pair(new_id, std::move(texture_variant)));
+      texture_id_ = new_id;
+    }
     // Notify public texture update callback.
     texture_update_callback_(texture_id_, required_width, required_height);
   }

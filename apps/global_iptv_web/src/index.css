@@ -1,0 +1,142 @@
+/* Global IPTV (TV) — sistema visual em DESIGN.md. Todas as cores passam por
+   estas variáveis: trocar a paleta é mudar só este bloco. */
+:root {
+  --c-accent: #f59942;
+  --c-accent-12: rgba(245,153,66,0.12);
+  --c-accent-15: rgba(245,153,66,0.15);
+  --c-accent-16: rgba(245,153,66,0.16);
+  --c-accent-18: rgba(245,153,66,0.18);
+  --c-accent-45: rgba(245,153,66,0.45);
+  --c-accent-70: rgba(245,153,66,0.7);
+  --c-accent-soft: #f8b373;
+  --c-bg: #141d2e;
+  --c-bg-00: rgba(20,29,46,0);
+  --c-bg-70: rgba(20,29,46,0.7);
+  --c-bg-85: rgba(20,29,46,0.85);
+  --c-bg-87: rgba(20,29,46,0.87);
+  --c-bg-92: rgba(20,29,46,0.92);
+  --c-bg-94: rgba(20,29,46,0.94);
+  --c-bg-deep: #172238;
+  --c-bg-deep-00: rgba(23,34,56,0);
+  --c-bg-deep-40: rgba(23,34,56,0.4);
+  --c-bg-deep-60: rgba(23,34,56,0.6);
+  --c-bg-deep-93: rgba(23,34,56,0.93);
+  --c-bg-deep-95: rgba(23,34,56,0.95);
+  --c-black: #000000;
+  --c-black-25: rgba(0,0,0,0.25);
+  --c-black-50: rgba(0,0,0,0.5);
+  --c-black-55: rgba(0,0,0,0.55);
+  --c-black-60: rgba(0,0,0,0.6);
+  --c-black-70: rgba(0,0,0,0.7);
+  --c-black-75: rgba(0,0,0,0.75);
+  --c-danger: #ff8a80;
+  --c-danger-strong: #ff5252;
+  --c-dim: #aebacb;
+  --c-faint: #566a8a;
+  --c-field: #4a5b76;
+  --c-ink: #e8edf5;
+  --c-ink-2: #c9d3e2;
+  --c-muted: #b2bfd2;
+  --c-mono-1: #1d3557;
+  --c-mono-2: #3a2a4d;
+  --c-mono-3: #1f4a46;
+  --c-mono-4: #4a3320;
+  --c-mono-5: #2b3a55;
+  --c-mono-6: #4a2430;
+  --c-ok: #9be7a5;
+  --c-on-accent: #1a0c00;
+  --c-on-primary: #04101f;
+  --c-outline: #66768f;
+  --c-poster: #24324d;
+  --c-primary: #89bcf5;
+  --c-primary-fill: #5aa1f2;
+  --c-primary-20: rgba(90,161,242,0.2);
+  --c-primary-30: rgba(90,161,242,0.3);
+  --c-primary-32: rgba(90,161,242,0.32);
+  --c-primary-35: rgba(90,161,242,0.35);
+  --c-primary-container: #1d4378;
+  --c-primary-dim: #2f78d6;
+  --c-primary-dim-90: rgba(47,120,214,0.9);
+  --c-surface: #1e2a42;
+  --c-surface-bar: #1a2539;
+  --c-surface-focus: #2a3a58;
+  --c-white: #ffffff;
+  --c-white-05: rgba(255,255,255,0.05);
+  --c-white-06: rgba(255,255,255,0.06);
+  --c-white-08: rgba(255,255,255,0.08);
+  --c-white-10: rgba(255,255,255,0.10);
+  --c-white-13: rgba(255,255,255,0.13);
+  --c-white-15: rgba(255,255,255,0.15);
+  --c-white-20: rgba(255,255,255,0.2);
+  --c-white-25: rgba(255,255,255,0.25);
+  --c-white-30: rgba(255,255,255,0.3);
+  --c-white-33: rgba(255,255,255,0.33);
+  --c-white-54: rgba(255,255,255,0.54);
+}
+/* Modo noite: fundos mais escuros e quentes, texto creme em vez de branco,
+   azul menos saturado e laranja mais suave. Menos luz azul e menos encandeamento. */
+:root[data-night] {
+  --c-bg: #121111;
+  --c-bg-00: rgba(18,17,17,0);
+  --c-bg-70: rgba(18,17,17,0.7);
+  --c-bg-85: rgba(18,17,17,0.85);
+  --c-bg-87: rgba(18,17,17,0.87);
+  --c-bg-92: rgba(18,17,17,0.92);
+  --c-bg-94: rgba(18,17,17,0.94);
+  --c-bg-deep: #151312;
+  --c-bg-deep-00: rgba(21,19,18,0);
+  --c-bg-deep-40: rgba(21,19,18,0.4);
+  --c-bg-deep-60: rgba(21,19,18,0.6);
+  --c-bg-deep-93: rgba(21,19,18,0.93);
+  --c-bg-deep-95: rgba(21,19,18,0.95);
+  --c-surface: #1c1a18;
+  --c-surface-bar: #181615;
+  --c-surface-focus: #2a2622;
+  --c-poster: #221f1c;
+  --c-ink: #ddd3c4;
+  --c-ink-2: #c4b9a8;
+  --c-muted: #a69b8b;
+  --c-dim: #8c8274;
+  --c-faint: #4e463d;
+  --c-outline: #6b6155;
+  --c-field: #5a5146;
+  --c-white: #e8dcc8;
+  --c-primary: #c9a46a;
+  --c-primary-20: rgba(201,164,106,0.2);
+  --c-primary-30: rgba(201,164,106,0.3);
+  --c-primary-32: rgba(201,164,106,0.28);
+  --c-primary-35: rgba(201,164,106,0.32);
+  --c-primary-container: #3a2f22;
+  --c-primary-dim: #a7864f;
+  --c-primary-dim-90: rgba(167,134,79,0.9);
+  --c-on-primary: #1a140c;
+  --c-accent: #d9823a;
+  --c-accent-soft: #d9a070;
+  --c-accent-70: rgba(217,130,58,0.55);
+}
+/* Tipo: Noto Sans (minúsculas altas, I/l/1, 0/O e rn/m distintos, números de
+   largura fixa; escolhida por medição, ver DESIGN.md). Subconjunto latino
+   embutido no app.js. */
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 400; src: url('@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 500; src: url('@fontsource/noto-sans/files/noto-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 600; src: url('@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 700; src: url('@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans'; font-style: normal; font-display: swap; font-weight: 800; src: url('@fontsource/noto-sans/files/noto-sans-latin-800-normal.woff2') format('woff2'); }
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body { width: 100%; height: 100%; overflow: hidden; margin: 0; background: transparent; }
+body { color: var(--c-ink); font-family: 'Noto Sans', Arial, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.tabular { font-variant-numeric: tabular-nums; }
+* { box-sizing: border-box; }
+#root { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; overflow: hidden; }
+::-webkit-scrollbar { display: none; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+
+/* Foco de TV: contorno branco de 3 px e luz laranja por baixo (assinatura da marca). */
+.tv-focus { box-shadow: 0 0 0 3px var(--c-white); }
+.tv-glow { box-shadow: 0 12px 28px -8px var(--c-accent-70); }
+.tv-ring { position: relative; }
+.tv-ring::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 3px solid var(--c-white); border-radius: inherit; pointer-events: none; }

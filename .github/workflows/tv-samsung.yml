@@ -1,0 +1,98 @@
+# Gera a app Samsung Tizen (apps/global_iptv_web) pronta a assinar e instalar,
+# e o pacote LG webOS (.ipk, artifact GlobalIPTV-webos).
+# Descarregar: separador Actions > última execução > Artifacts > GlobalIPTV-tizen.
+# Depois, no PC: descompactar e correr instalar-samsung.ps1 (ver docs/tv-samsung.md).
+name: App Samsung Tizen
+
+on:
+  push:
+    branches: ['**']
+    # Aprovar uma versão para os clientes (canal estável): tag tv-estavel-<versão>
+    # no commit aprovado. Os filtros de pastas não se aplicam a tags.
+    tags: ['tv-estavel-*']
+    paths:
+      - 'apps/global_iptv_web/**'
+      - '.github/workflows/tv-samsung.yml'
+  pull_request:
+    paths:
+      - 'apps/global_iptv_web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write # para publicar as atualizações no ramo tv-updates
+
+concurrency:
+  group: tizen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tizen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/global_iptv_web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/global_iptv_web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        # Servidor do operador pré-preenchido: variável do repositório
+        # GLOBAL_DEFAULT_SERVER (Settings > Secrets and variables > Actions > Variables).
+        # Endereço do intermediário "Entrar com o telemóvel" (Cloudflare Worker):
+        # variável GLOBAL_LOGIN_RELAY, ex. https://global-iptv-login.<conta>.workers.dev
+        # Sem ela, o botão não aparece.
+        env:
+          VITE_DEFAULT_SERVER: ${{ vars.GLOBAL_DEFAULT_SERVER }}
+          VITE_LOGIN_RELAY: ${{ vars.GLOBAL_LOGIN_RELAY }}
+        run: npm run build
+      # CLI da LG para gerar o .ipk (ares-package); a mesma app serve as duas TVs.
+      - run: npm install -g @webos-tools/cli@3
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalIPTV-tizen
+          path: apps/global_iptv_web/build/GlobalIPTV-tizen-*.zip
+          retention-days: 30
+      # LG webOS: .ipk + instalar-lg.ps1 (ver docs/tv-lg.md).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalIPTV-webos
+          path: apps/global_iptv_web/build/GlobalIPTV-webos-*.zip
+          retention-days: 30
+      # Atualização automática: assina o app.js e publica-o no ramo tv-updates,
+      # de onde as TVs o vão buscar (raw.githubusercontent.com). Só em pushes do
+      # ramo da app da TV (variável TV_UPDATE_BRANCH, por defeito o de desenvolvimento)
+      # e com o segredo TV_UPDATE_KEY (chave privada Ed25519; a pública está em
+      # platform/update-key.pub). Ver docs/tv-samsung.md.
+      # Canais: beta = tizen/ (cada push do ramo da app); estável = tizen/stable/
+      # (só tags tv-estavel-*, versões aprovadas pelo operador). Cada publicação
+      # mantém o outro canal intacto no ramo tv-updates.
+      - name: Publicar atualização para as TVs
+        if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/tv-estavel-') || github.ref_name == (vars.TV_UPDATE_BRANCH || 'claude/project-thread-9b0nwv'))
+        env:
+          TV_UPDATE_KEY: ${{ secrets.TV_UPDATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$TV_UPDATE_KEY" ] || [ ! -f platform/update-key.pub ]; then
+            echo "::notice::Sem TV_UPDATE_KEY ou platform/update-key.pub: atualização não publicada."
+            exit 0
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/tv-estavel-* ]]; then export TV_CHANNEL=stable; dir=tizen/stable; else export TV_CHANNEL=beta; dir=tizen; fi
+          out="$RUNNER_TEMP/tv-updates"
+          repo="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git clone -q --depth 1 -b tv-updates "$repo" "$out"; then
+            mkdir -p "$out" && git -C "$out" init -q -b tv-updates
+          fi
+          rm -f "$out/$dir"/app-*.js "$out/$dir/manifest.json"
+          node scripts/publish-update.mjs "$out"
+          cd "$out"
+          git add -A .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "App Samsung ($TV_CHANNEL): $(node -p "require('./$dir/manifest.json').version") n.º $(node -p "require('./$dir/manifest.json').build") (${GITHUB_SHA::7})"
+          git push -q "$repo" HEAD:tv-updates

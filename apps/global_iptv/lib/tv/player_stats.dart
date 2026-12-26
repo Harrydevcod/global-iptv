@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Propriedades do mpv lidas para as estatísticas.
 const statsProperties = [
@@ -51,7 +52,7 @@ List<(String, String)> statsLines(
         if (codec.isNotEmpty) codec.split(' ').first,
         if (fps != null && fps > 0)
           '${fps.toStringAsFixed(fps % 1 == 0 ? 0 : 2)} fps',
-      ].join(' · '),
+      ].join('   '),
     ));
   }
   final hw = p['hwdec-current'] ?? '';
@@ -252,7 +253,7 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
       decoration: BoxDecoration(
         color: const Color(0xcc000000),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x55ff9800)),
+        border: Border.all(color: Brand.accent.withAlpha(0x55)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -264,7 +265,7 @@ class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
                 child: Text(
                   tr('Estatísticas do vídeo'),
                   style: TextStyle(
-                    color: Color(0xffff9800),
+                    color: Brand.accent,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

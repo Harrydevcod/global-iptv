@@ -4,13 +4,20 @@ import 'package:flutter/material.dart';
 import '../core/category_info.dart';
 import 'tv_navigation.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Cor de destaque da marca (laranja): item escolhido, fila ativa, brilho.
-const tvAccent = Color(0xffff9800);
+Color get tvAccent => Brand.accent;
 
 /// Brilho à volta do cartão focado (vê-se bem de longe, na TV).
-const tvFocusGlow = [
-  BoxShadow(color: Color(0x88ff9800), blurRadius: 16, spreadRadius: 1),
+/// Assinatura da marca: luz laranja por baixo do que tem o foco.
+List<BoxShadow> get tvFocusGlow => [
+  BoxShadow(
+    color: Brand.accent.withAlpha(0x99),
+    blurRadius: 28,
+    spreadRadius: -8,
+    offset: Offset(0, 12),
+  ),
 ];
 
 /// Fila horizontal com indicadores: setas ‹ › e esbatido nas pontas quando
@@ -115,7 +122,7 @@ class ScrollRowState extends State<ScrollRow> {
         // Fora da navegação do comando: as setas são para rato e toque.
         child: ExcludeFocus(
           child: Material(
-            color: const Color(0xcc0b1020),
+            color: Brand.bg.withAlpha(0xcc),
             shape: const CircleBorder(
               side: BorderSide(color: Color(0x55ffffff)),
             ),
@@ -146,9 +153,11 @@ class ScrollRowState extends State<ScrollRow> {
         child: ListView.separated(
           controller: controller,
           scrollDirection: Axis.horizontal,
-          // Sem margem lateral: o 1.º cartão alinha com o título da fila.
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          clipBehavior: Clip.none,
+          // Margem de 6 px: o 1.º cartão alinha com o título e o brilho do
+          // foco cabe dentro da fila. Corta nas bordas: nenhum cartão sai da
+          // fila para cima das margens ou do resto do ecrã.
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          clipBehavior: Clip.hardEdge,
           itemCount: widget.itemCount,
           separatorBuilder: (_, _) => SizedBox(width: widget.spacing),
           itemBuilder: (context, i) => Focus(
@@ -207,9 +216,7 @@ class ScrollRowState extends State<ScrollRow> {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: widget.titleWeight,
-                        color: rowFocused
-                            ? Colors.white
-                            : const Color(0xffdfe4ee),
+                        color: rowFocused ? Colors.white : Brand.ink,
                       ),
                     ),
                   ),
@@ -218,8 +225,8 @@ class ScrollRowState extends State<ScrollRow> {
                     Text(
                       '${current + 1} / ${widget.itemCount}',
                       key: ValueKey('posicao-${widget.title}'),
-                      style: const TextStyle(
-                        color: Color(0xffb6bfd3),
+                      style: TextStyle(
+                        color: Brand.muted,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -353,7 +360,7 @@ class _SideNavItemState extends State<SideNavItem> {
             color: focused
                 ? const Color(0x26ffffff)
                 : selected
-                ? const Color(0x24ff9800)
+                ? Brand.accent.withAlpha(0x24)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
@@ -381,7 +388,7 @@ class _SideNavItemState extends State<SideNavItem> {
                       ? tvAccent
                       : focused
                       ? Colors.white
-                      : const Color(0xffb6bfd3),
+                      : Brand.muted,
                 ),
                 const SizedBox(width: 10),
               ],
@@ -391,7 +398,7 @@ class _SideNavItemState extends State<SideNavItem> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: strong ? Colors.white : const Color(0xffd0d6e4),
+                    color: strong ? Colors.white : Brand.ink2,
                     fontWeight: selected
                         ? FontWeight.w800
                         : focused
@@ -436,7 +443,7 @@ class CountryBadge extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
               ),
@@ -454,12 +461,11 @@ class RegionCaption extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
     child: Text(
-      text.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 11,
-        letterSpacing: 1.1,
+      text,
+      style: TextStyle(
+        fontSize: 13,
         fontWeight: FontWeight.w700,
-        color: tvAccent,
+        color: Brand.dim,
       ),
     ),
   );

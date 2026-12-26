@@ -4,7 +4,7 @@ name: Instalador Windows
 
 on:
   push:
-    branches: [main, feat/android-tv]
+    branches: [main, feat/android-tv, claude/project-thread-9b0nwv]
     paths:
       - 'apps/global_iptv/**'
       - '.github/workflows/windows-installer.yml'
@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  # Não cancelar: cada versão nova tem de chegar à release (0.27.0 e 0.29.0 perderam-se assim).
+  cancel-in-progress: false
 
 jobs:
   windows:
@@ -50,6 +51,7 @@ jobs:
           --build-number=${{ github.run_number }}
           --dart-define=GLOBAL_VERSION=${{ steps.ver.outputs.name }}
           --dart-define=GLOBAL_BUILD=${{ github.run_number }}
+          --dart-define=GLOBAL_STATS_URL=${{ vars.GLOBAL_STATS_URL }}
 
       # Runtime do Visual C++ ao lado do exe: a app abre em PCs que não o
       # têm instalado (distribuição "app-local" permitida pela Microsoft).

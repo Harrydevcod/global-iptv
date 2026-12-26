@@ -12,9 +12,10 @@ import '../subtitles/subtitle_file.dart';
 import '../subtitles/subtitle_providers.dart';
 import '../subtitles/subtitle_search.dart';
 import '../subtitles/subtitle_settings.dart';
+import 'brand.dart';
 
 String _join(List<String?> parts) =>
-    parts.where((s) => s != null && s.isNotEmpty).join(' · ');
+    parts.where((s) => s != null && s.isNotEmpty).join('   ');
 
 /// Pede confirmação antes de mexer em ficheiros do disco.
 Future<bool> confirmDisk(
@@ -128,10 +129,7 @@ class LocalDuplicatesScreen extends StatelessWidget {
                             ]),
                           ]),
                         ),
-                        leading: const Icon(
-                          Icons.star,
-                          color: Color(0xffff9800),
-                        ),
+                        leading: Icon(Icons.star, color: Brand.accent),
                       ),
                       for (final (j, v) in g.extra.indexed)
                         ListTile(
@@ -268,7 +266,7 @@ class _LocalRenameScreenState extends State<LocalRenameScreen> {
                   subtitle: Text(
                     [
                       for (final s in plan.steps)
-                        '${s.isFolder ? '📁 ' : ''}${short(s.from)}  →  ${short(s.to)}',
+                        '${s.isFolder ? tr('Pasta: ') : ''}${short(s.from)}  →  ${short(s.to)}',
                     ].join('\n'),
                   ),
                 ),

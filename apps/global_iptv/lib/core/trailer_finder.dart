@@ -1,3 +1,4 @@
+import 'api_keys.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -54,9 +55,14 @@ Uri youtubeSearchUrl(XtreamItem item) {
 /// Trailers em falta no catálogo: procura no TMDB e/ou na API do YouTube,
 /// com chaves grátis do próprio utilizador (armazenamento seguro).
 class TrailerFinder {
-  TrailerFinder({FlutterSecureStorage? storage, TrailerHttp? http})
-    : _storage = storage ?? const FlutterSecureStorage(),
-      _http = http ?? _get;
+  TrailerFinder({
+    FlutterSecureStorage? storage,
+    TrailerHttp? http,
+    ApiKeyVault? keys,
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _http = http ?? _get,
+       _vault = keys ?? apiKeys;
+  final ApiKeyVault _vault;
   static const _key = 'global_iptv_trailers_v1';
   final FlutterSecureStorage _storage;
   final TrailerHttp _http;
@@ -83,16 +89,38 @@ class TrailerFinder {
     } catch (_) {
       // Valores por defeito.
     }
+    // Chaves no cofre único; as antigas daqui passam para lá.
+    await _vault.load();
+    final legacy = <ApiService, String>{
+      if (!_vault.has(ApiService.tmdb) && tmdbKey.isNotEmpty)
+        ApiService.tmdb: tmdbKey,
+      if (!_vault.has(ApiService.youtube) && youtubeKey.isNotEmpty)
+        ApiService.youtube: youtubeKey,
+    };
+    if (legacy.isNotEmpty) {
+      await _vault.setAll(legacy);
+      await save();
+    }
+    reloadKeys();
   }();
+
+  /// Lê de novo as chaves do cofre (depois do ecrã "Chaves de API").
+  void reloadKeys() {
+    tmdbKey = _vault.key(ApiService.tmdb);
+    youtubeKey = _vault.key(ApiService.youtube);
+    _cache.clear();
+  }
 
   Future<void> save() async {
     _cache.clear();
+    await _vault.setAll({
+      ApiService.tmdb: tmdbKey,
+      ApiService.youtube: youtubeKey,
+    });
     try {
       await _storage.write(
         key: _key,
         value: jsonEncode({
-          'tmdb': tmdbKey.trim(),
-          'yt': youtubeKey.trim(),
           'mode': mode == TrailerMode.fullscreen ? 'full' : 'compact',
         }),
       );

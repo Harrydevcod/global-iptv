@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import '../l10n/strings.dart';
+import 'desktop_fullscreen.dart';
 
 /// PC: a janela da app passa a um mini-leitor sempre visível no canto
 /// inferior direito (para ver TV enquanto se trabalha). É o equivalente
@@ -23,32 +24,39 @@ class MiniWindow {
   final active = ValueNotifier<bool>(false);
 
   Rect? _saved;
-  bool _wasMaximized = false, _wasFullScreen = false;
+  bool _wasMaximized = false, _wasFullScreen = false, _busy = false;
 
   Future<void> enter() async {
-    if (!enabled || active.value) return;
-    active.value = true;
-    _wasFullScreen = await windowManager.isFullScreen();
-    if (_wasFullScreen) await windowManager.setFullScreen(false);
-    _wasMaximized = await windowManager.isMaximized();
-    if (_wasMaximized) await windowManager.unmaximize();
-    _saved = await windowManager.getBounds();
-    await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
-    await windowManager.setMinimumSize(const Size(240, 135));
-    await windowManager.setSize(size);
-    await windowManager.setAlignment(Alignment.bottomRight);
-    await windowManager.setAlwaysOnTop(true);
+    if (!enabled || active.value || _busy) return;
+    _busy = true;
+    // O ecrã do mini-leitor só aparece com a janela já invisível.
+    await windowFade(realWindow, () async {
+      active.value = true;
+      _wasFullScreen = await windowManager.isFullScreen();
+      if (_wasFullScreen) await windowManager.setFullScreen(false);
+      _wasMaximized = await windowManager.isMaximized();
+      if (_wasMaximized) await windowManager.unmaximize();
+      _saved = await windowManager.getBounds();
+      await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+      await windowManager.setMinimumSize(const Size(240, 135));
+      await windowManager.setSize(size);
+      await windowManager.setAlignment(Alignment.bottomRight);
+      await windowManager.setAlwaysOnTop(true);
+    }).whenComplete(() => _busy = false);
   }
 
   Future<void> exit() async {
-    if (!enabled || !active.value) return;
-    active.value = false;
-    await windowManager.setAlwaysOnTop(false);
-    await windowManager.setTitleBarStyle(TitleBarStyle.normal);
-    final saved = _saved;
-    if (saved != null) await windowManager.setBounds(saved);
-    if (_wasMaximized) await windowManager.maximize();
-    if (_wasFullScreen) await windowManager.setFullScreen(true);
+    if (!enabled || !active.value || _busy) return;
+    _busy = true;
+    await windowFade(realWindow, () async {
+      active.value = false;
+      await windowManager.setAlwaysOnTop(false);
+      await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      final saved = _saved;
+      if (saved != null) await windowManager.setBounds(saved);
+      if (_wasMaximized) await windowManager.maximize();
+      if (_wasFullScreen) await windowManager.setFullScreen(true);
+    }).whenComplete(() => _busy = false);
   }
 }
 

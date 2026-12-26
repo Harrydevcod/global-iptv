@@ -64,8 +64,9 @@ class MediaControlsBridge {
       'cover': track.cover != null && !track.cover!.startsWith('http')
           ? track.cover
           : null,
-      'duration': s.duration.inMilliseconds,
-      'position': s.position.inMilliseconds,
+      'duration': track.live ? 0 : s.duration.inMilliseconds,
+      'position': track.live ? 0 : s.position.inMilliseconds,
+      'live': track.live,
       'playing': s.playing,
       'speed': s.speed,
     };
@@ -88,6 +89,7 @@ class MediaControlsBridge {
       state['artist'],
       state['cover'],
       state['duration'],
+      state['live'],
       state['playing'],
       state['speed'],
     ].join('|');
@@ -95,7 +97,9 @@ class MediaControlsBridge {
     final expected = session.playing
         ? _sentPosition + elapsed * session.speed
         : _sentPosition;
-    final jumped = (session.position - expected).inMilliseconds.abs() > 2500;
+    final jumped =
+        session.current?.live != true &&
+        (session.position - expected).inMilliseconds.abs() > 2500;
     if (key == _sentKey && !jumped) return;
     _sentKey = key;
     _sentPosition = session.position;

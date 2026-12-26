@@ -1,3 +1,6 @@
+import '../core/error_log.dart';
+import '../core/api_keys.dart';
+import '../tv/api_keys_screen.dart';
 import 'dart:async';
 
 // ignore: deprecated_member_use
@@ -84,12 +87,18 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
   }
 
   Future<void> saveKeys() async {
+    final before = keysSnapshot(apiKeys);
     settings
       ..openSubtitlesKey = osKey.text.trim()
       ..subdlKey = subdlKey.text.trim();
     await settings.save();
     if (!mounted) return;
     setState(() => editingKeys = settings.providers().isEmpty);
+    final changed = changedKeys(before, apiKeys);
+    // Só confirma com o cofre global (os testes usam definições próprias).
+    if (identical(settings, subtitleSettings)) {
+      await showKeysSaved(context, changed);
+    }
   }
 
   Future<void> search() async {
@@ -104,8 +113,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
         ?.timeout(const Duration(seconds: 20), onTimeout: () => null)
         .catchError((Object _) => null);
     if (!mounted) return;
+    final typed = titleField.text.trim();
     final q = SubtitleQuery(
-      title: titleField.text.trim(),
+      title: typed,
       year: query.year,
       season: query.season,
       episode: query.episode,
@@ -117,9 +127,9 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       results = null;
       problems = const [];
     });
-    final found = <SubtitleResult>[];
-    final errors = <String>[];
-    await Future.wait([
+    var found = <SubtitleResult>[];
+    var errors = <String>[];
+    Future<void> run(SubtitleQuery q) => Future.wait([
       for (final p in providers)
         p
             .search(q)
@@ -130,6 +140,24 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
               ),
             ),
     ]);
+    await run(q);
+    // Nada encontrado e a app tirou siglas do título: talvez a sigla fizesse
+    // parte do nome (ex.: "IT"). Procura de novo com o nome como estava.
+    final whole = SubtitleQuery.fromTitle(widget.title, keepTags: true).title;
+    if (found.isEmpty && typed == query.title && whole != typed) {
+      found = <SubtitleResult>[];
+      errors = <String>[];
+      await run(
+        SubtitleQuery(
+          title: whole,
+          year: query.year,
+          season: query.season,
+          episode: query.episode,
+          languages: settings.languages,
+          movieHash: hash,
+        ),
+      );
+    }
     // Idioma preferido primeiro; depois as mais descarregadas.
     final order = settings.languages;
     int rank(SubtitleResult r) {
@@ -158,12 +186,21 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     try {
       final doc = await result.provider.download(result);
       if (mounted) Navigator.pop(context, doc);
-    } catch (e) {
+    } catch (e, stack) {
+      // Fica no registo de erros (sem chaves nem endereços) para o suporte.
+      unawaited(
+        errorLog.record(
+          'Legenda ${result.provider.name}: $e',
+          e is SubtitleProviderException ? null : stack,
+          context: 'legendas',
+        ),
+      );
       if (!mounted) return;
       setState(() {
         busy = false;
         problems = [
-          '${result.provider.name}: ${SubtitleProviderException.describe(e)}',
+          '${result.provider.name}: ${SubtitleProviderException.describe(e)}'
+              '${e is SubtitleProviderException ? '' : ' (${e.runtimeType})'}',
         ];
       });
     }
@@ -283,7 +320,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
                           r.language,
                           r.provider.name,
                           if (r.downloads > 0) '${r.downloads} descargas',
-                        ].where((s) => s.isNotEmpty).join(' · '),
+                        ].where((s) => s.isNotEmpty).join('   '),
                       ),
                       onTap: busy ? null : () => pick(r),
                     );

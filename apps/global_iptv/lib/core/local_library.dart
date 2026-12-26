@@ -338,7 +338,7 @@ class LocalLibrary extends ChangeNotifier {
 
   /// Legendas ao lado de um vídeo do conteúdo local.
   List<LocalSubtitle> subtitlesFor(String path) =>
-      _subtitlesByPath[path] ?? const [];
+      _subtitlesByPath[localPathKey(path)] ?? const [];
 
   Future<File> _file() async => File(
     '${(await _directory()).path}${Platform.pathSeparator}local_library.json',
@@ -390,7 +390,11 @@ class LocalLibrary extends ChangeNotifier {
           if (watch is Map) {
             for (final e in watch.entries) {
               final w = LocalWatch.fromJson(e.value);
-              if (w != null) _watch[e.key as String] = w;
+              if (w != null && e.key is String) {
+                final key = _normalizeStoredWatchKey(e.key as String);
+                final old = _watch[key];
+                if (old == null || w.at.isAfter(old.at)) _watch[key] = w;
+              }
             }
           }
           final ov = data['overrides'];
@@ -466,7 +470,9 @@ class LocalLibrary extends ChangeNotifier {
       if (!isAvailable(s.id)) continue;
       final files = _files[s.id] ?? const <LocalFile>[];
       for (final f in files) {
-        if (f.subtitles.isNotEmpty) _subtitlesByPath[f.path] = f.subtitles;
+        if (f.subtitles.isNotEmpty) {
+          _subtitlesByPath[localPathKey(f.path)] = f.subtitles;
+        }
       }
       addToCatalog(
         next,
@@ -904,7 +910,15 @@ class LocalLibrary extends ChangeNotifier {
 
   // --- Visto / continuar a ver ---
 
-  String _watchKey(String path) => '${scopedKey('w')}|$path';
+  String _watchKey(String path) => '${scopedKey('w')}|${localPathKey(path)}';
+
+  /// Os índices existentes podem conter ambos os separadores. Normaliza-os
+  /// ao carregar para que o histórico antigo continue acessível.
+  String _normalizeStoredWatchKey(String key) {
+    final separator = key.indexOf('|');
+    if (separator < 0) return key;
+    return '${key.substring(0, separator + 1)}${localPathKey(key.substring(separator + 1))}';
+  }
 
   LocalWatch? watchOf(String path) => _watch[_watchKey(path)];
 

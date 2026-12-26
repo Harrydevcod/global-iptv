@@ -9,6 +9,389 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.46.0 — Botões na barra de baixo do leitor
+
+- Filmes e séries: a barra de baixo (pausa, volume, tempo) ganhou
+  Legendas, Áudio, Enviar para a TV, Opções e, no PC, Mini-leitor e
+  Ecrã inteiro, como nos outros leitores.
+- Direto no PC: barra de baixo com canal anterior/seguinte, pausa e os
+  mesmos botões; aparece ao mexer o rato.
+- Legendas e Áudio abrem só essa parte do painel. Em cima fica só o
+  título, minimizar e fechar.
+
+## 0.45.0 — Mini-leitor arrastável e visível com a app minimizada
+
+- O mini-leitor dos filmes e séries arrasta-se para qualquer sítio da
+  janela e fica nesse sítio nos filmes seguintes.
+- PC: ao minimizar a app com o mini-leitor aberto, a janela passa a um
+  mini-leitor sempre por cima das outras janelas (arrasta-se pelo ecrã,
+  duplo clique ou Esc volta à app, ecrã inteiro abre o filme).
+
+## 0.44.4 — Sem o botão antigo "Ecrã inteiro" na pré-visualização
+
+- Retirado o botão "Ecrã inteiro" por baixo da pré-visualização; ficam
+  só os botões discretos dentro do vídeo (maximizar e fechar).
+
+## 0.44.3 — Esc no Início pergunta "Sair da app?"
+
+- Esc no PC segue o Return da TV: fecha o que estiver aberto, volta
+  atrás e, no Início, fecha primeiro o mini-leitor e depois pergunta
+  "Sair da app?" (Sair / Ficar, foco em Ficar; Esc outra vez fica).
+
+## 0.44.2 — Tradução de um filme em 30 s a 1 min
+
+- DeepL: 50 falas por pedido, 4 pedidos ao mesmo tempo (um filme de
+  ~1200 falas em cerca de 20–40 s).
+- Gemini: 80 falas por pedido, 4 ao mesmo tempo (cabe no limite grátis de
+  ~15 pedidos por minuto: cerca de 1 min).
+- Groq: 25 falas, um pedido de cada vez (o limite grátis de tokens por
+  minuto é pequeno; é o mais lento).
+
+## 0.44.1 — Esc no PC faz de Voltar
+
+- No Windows, Esc fecha o que estiver aberto (janela, menu, lista rápida)
+  e, se não houver nada, faz o mesmo que o botão Voltar/Return do comando:
+  sai do ecrã inteiro para a lista (o vídeo continua no mini-leitor ou na
+  pré-visualização), volta ao ecrã anterior. No Início não fecha a app.
+
+## 0.44.0 — Enviar chaves de API para a TV
+
+- Definições > Chaves de API > "Enviar para a TV": o PC mostra o seu
+  endereço na rede e um código de 6 dígitos durante 5 minutos. Na app da
+  TV (Chaves de API > Receber do PC) escreve-se os dois e a TV recebe
+  todas as chaves de uma vez, pela rede de casa (nada passa pela
+  internet). Funciona uma só vez; 5 códigos errados fecham o envio.
+
+## 0.43.3 — Lista de legendas sem traduções a meio
+
+- A parte já traduzida que aparece no vídeo durante a tradução é trocada
+  no lugar, em vez de juntar uma legenda nova à lista a cada atualização.
+- Se a tradução falhar ou for cancelada, a parcial sai da lista e volta a
+  legenda original (o que já foi traduzido continua guardado para
+  retomar).
+
+## 0.43.2 — Tradução: modelos novos do Gemini e limite do Groq
+
+- Gemini: os modelos 2.5 já não abrem para chaves novas (erro 404 no
+  registo). Passa a usar o gemini-3.5-flash-lite e, se o Google recusar
+  um modelo, segue o que ele próprio sugere na resposta.
+- Com vários lotes ao mesmo tempo, um modelo recusado já não salta a
+  lista inteira de recurso.
+- Groq/DeepL ocupados (limite grátis por minuto): passa a um lote de cada
+  vez e tenta até 5 vezes, com espera crescente, em vez de desistir.
+
+## 0.43.1 — Indicador da tradução visível
+
+- O indicador da tradução (percentagem e cancelar) ficava escondido por
+  baixo do vídeo. Agora aparece por cima, no canto superior esquerdo, e
+  mostra há quantos segundos espera pela resposta do serviço.
+- Um pedido parado a meio já não prende a tradução: o limite de tempo vale
+  para a resposta inteira.
+- A janela "Traduzir legenda" fecha logo mesmo que guardar a chave demore.
+
+## 0.43.0 — DeepL na tradução de legendas
+
+- Traduzir legenda tem um 3.º motor, o DeepL (como no Subtitle Edit), ao
+  lado do Gemini e do Groq. Chave grátis em deepl.com/pro-api (DeepL API
+  Free, 500 mil caracteres por mês); a app reconhece-a ao colar e testa-a
+  em Definições > Chaves de API. O motor escolhido fica lembrado.
+- O Google Tradutor sem chave (outra opção do Subtitle Edit) não foi
+  incluído: o Google recusa estes pedidos automáticos.
+
+## 0.42.0 — Tradução de legendas em segundo plano
+
+- Traduzir já não prende o ecrã: a janela só escolhe a língua e a chave, e
+  o vídeo continua. Um indicador no canto mostra a percentagem (com
+  cancelar) e a legenda no vídeo vai sendo trocada pela parte traduzida.
+- No fim a legenda traduzida fica escolhida e lembrada para este título.
+- Cada tradução fica guardada no aparelho: a mesma legenda sai logo da
+  próxima vez, e uma tradução interrompida continua de onde ficou.
+- Mais rápida: Gemini 2.5 Flash-Lite por omissão (os outros ficam de
+  recurso), 3 blocos de 20 falas ao mesmo tempo, 45 s por bloco.
+
+## 0.41.1 — Mini-leitor só com rato ou toque
+
+- Na box Android TV (comando), Voltar num filme fecha o leitor como antes:
+  o mini-leitor só aparece no PC e no telemóvel usado ao toque, onde há
+  forma de o fechar.
+
+## 0.41.0 — Voltar continua a tocar
+
+- Filmes e séries: Voltar no ecrã inteiro passa o vídeo para um mini-leitor
+  no canto inferior direito da app (PC e telemóvel), com pausa, ecrã
+  inteiro (volta sem recarregar, no mesmo ponto) e fechar. Abrir outro
+  vídeo ou canal fecha-o; o ponto fica guardado ao fechar.
+- TV em direto: Voltar devolve o canal à pré-visualização ao lado da
+  lista, sem cortar a imagem, mesmo que o canal tenha sido aberto direto
+  em ecrã inteiro.
+
+## 0.40.3 — Tradução de legendas com IA sem "demorou a responder"
+
+- O Gemini levava mais de 25 s a traduzir cada bloco e a app desistia.
+  Agora espera até 90 s, pede menos raciocínio ao Gemini (resposta mais
+  rápida), envia blocos de 25 falas e, se um bloco ainda demorar, parte-o
+  em dois em vez de parar a tradução.
+
+## 0.40.2 — Botões dentro da pré-visualização
+
+- Na pré-visualização (TV em direto, filmes e séries), ecrã inteiro e
+  fechar passam a estar no canto do vídeo, translúcidos, e ficam nítidos
+  com o rato por cima ou com foco do comando, como na app da TV.
+
+## 0.40.1 — Lista rápida igual à da TV
+
+- Seta esquerda abre "Países e categorias" numa só lista: "Lista atual" em
+  cima, depois um título por país e as suas categorias. A categoria aberta
+  aparece como "Portugal – Desporto". Voltar ou seta direita regressam aos
+  canais; outra vez fecham.
+
+## 0.40.0 — Lista rápida por país e categoria
+
+- Na lista rápida (OK duplo / clique direito duplo), seta esquerda sobe da
+  lista de canais para as categorias do país e depois para os países
+  (ex.: Portugal › Geral, Desporto…). Escolher outra categoria mostra os
+  seus canais (ou filmes) e escolher um troca logo, sem sair do ecrã
+  inteiro. Respeita grupos escondidos e controlo parental.
+
+## 0.39.1 — "Abrir no último canal" nas definições do Leitor
+
+- A opção passa da secção "Ao abrir" para a secção "Leitor" das
+  Definições. Continua desligada por defeito: a app só abre no último canal
+  se a ligar.
+
+## 0.39.0 — Lista rápida no leitor
+
+- No ecrã inteiro, OK duas vezes seguidas no comando (ou clique direito
+  duas vezes no PC) abre uma lista à esquerda por cima do vídeo: canais
+  num canal, episódios numa série, filmes da mesma lista ou categoria num
+  filme. O vídeo continua a tocar; escolher troca logo para esse conteúdo.
+  Voltar, Esc ou seta direita fecham a lista.
+
+## 0.38.9 — Voltar do ecrã inteiro para a lista sem saltos
+
+- PC: ao voltar do leitor para a lista, a janela esmaece, fecha o leitor e
+  sai do ecrã inteiro enquanto está invisível, e reaparece já com a lista
+  no tamanho final.
+- PC: entre ecrãs só um esmaecimento curto (160 ms), em vez do "zoom" do
+  Windows.
+
+## 0.38.8 — Transições de janela suaves no PC
+
+- Ecrã inteiro, janela e mini-leitor: a janela esmaece, muda de tamanho e
+  de sítio enquanto está invisível e volta já no estado final (antes viam-se
+  os saltos de tirar o maximizar, redimensionar e mover).
+- O mini-leitor só troca de ecrã com a janela invisível.
+
+## 0.38.7 — Sigla que faz parte do título fica
+
+- "IT: Capítulo Dois" mantém o IT (sigla que também é palavra, seguida de
+  dois pontos).
+- Se a procura sem siglas não encontrar nada, a app procura de novo com o
+  título como está na lista.
+
+## 0.38.6 — Siglas de idioma sempre fora da procura de legendas
+
+- Siglas em maiúsculas (IT, EN, PT, FR, ES…) saem do título da procura em
+  qualquer posição, mesmo sem separador ("IT Gomorra" → "Gomorra").
+
+## 0.38.5 — Procura de legendas sem etiquetas de idioma
+
+- O título usado na procura de legendas deixa de levar as etiquetas de
+  idioma da lista ("EN - ", "PT-BR | ", "|EN|", " - VOSTFR", "MULTI"…).
+
+## 0.38.4 — Tradução de legendas com o Gemini
+
+- Se o modelo do Gemini (ou do Groq) deixar de existir, a tradução passa
+  sozinha ao modelo seguinte da lista.
+- Chave do Gemini inválida (o Google responde 400) mostra "recusou a chave".
+- O erro mostra a mensagem do serviço e fica no registo de erros.
+
+## 0.38.3 — Trailer no PC numa janela própria
+
+- Windows: o trailer abre numa janela do Edge sem barras, centrada sobre a
+  app (o componente WebView2 do flutter_inappwebview fechava a app com
+  falha de acesso). Sem Edge, abre no navegador.
+
+## 0.38.2 — Trailer no PC sem fechar a app
+
+- Windows: o trailer abre sempre sem aceleração gráfica (o leitor interno
+  fazia a app fechar no PC com placa Intel).
+- Se a app fechar com o trailer aberto, da vez seguinte pergunta antes de
+  abrir o leitor interno (YouTube ou tentar de novo).
+- Compilação do APK: cache do Gradle e até 3 tentativas (o Maven Central
+  respondia 429).
+
+## 0.38.1 — SubDL e trailer: novas tentativas
+
+- SubDL: se a descarga anónima for recusada, tenta de novo com a chave
+  (parâmetro api_key e cabeçalho x-api-key); a mensagem diz se o site
+  bloqueou ou se o ficheiro não existe, com o caminho pedido (sem chave).
+- Trailer no Windows: "Tentar de novo" abre o WebView2 sem aceleração
+  gráfica.
+
+## 0.38.0 — legendas, cancelar descargas, trailers e botões no leitor
+
+- Legendas: ao abrir um filme sem legendas no disco, o leitor recebia uma
+  lista de legendas com uma entrada vazia e dava erro ("Can not open
+  external file"); esse erro podia fazer a app reabrir o vídeo e perder a
+  legenda acabada de juntar. A lista vazia agora é limpa. A legenda
+  descarregada vai para um .srt normal e as falhas ficam no registo de
+  erros (sem chaves).
+- Transferências: botão Cancelar (com confirmação) na ficha do filme, nos
+  episódios e no ecrã Transferências, também em pausa ou na fila.
+- Trailers no Windows: o WebView2 usa uma pasta própria em AppData; se o
+  leitor não arrancar em 10 s aparece "Tentar de novo" (com pasta nova) e
+  "Abrir no YouTube"; sem WebView2 instalado, diz como resolver. Os botões
+  (fechar, ecrã inteiro/recolher, abrir no YouTube) ficam por cima do vídeo
+  e escondem-se sozinhos; em ecrã inteiro o PC passa mesmo a ecrã inteiro.
+- Leitor no PC: mini-leitor, minimizar, ecrã inteiro (F11) e fechar na
+  barra de cima do leitor.
+
+## 0.37.0 — chaves de API num cofre único
+
+- Definições > Chaves de API: todas as chaves (Gemini, Groq, TMDB, YouTube,
+  OpenSubtitles, SubDL) num só ecrã. "Colar chave" reconhece o serviço pelo
+  formato (AIza…, gsk_…, token TMDB), pergunta só quando é ambíguo, testa a
+  chave no serviço (a funcionar / recusada / limite / sem internet), guarda
+  e apaga-a da área de transferência. A chave aparece sempre mascarada.
+- Um só registo cifrado no armazenamento seguro do sistema
+  (global_iptv_api_keys_v1); as chaves antigas passam para lá sozinhas e
+  saem dos registos de legendas e trailers.
+- Chave da Groq colada com Gemini escolhido (ou o contrário) troca o
+  fornecedor; sem chave no escolhido, a IA usa o outro.
+- O registo de erros apaga chaves soltas (AIza…, gsk_…, tokens JWT,
+  cabeçalhos x-goog-api-key/Api-Key).
+- Guardar chaves passa a confirmar: janela "Chaves guardadas" com cada
+  chave mascarada e o teste no serviço (Definições, Legendas, Trailers e
+  ecrã de chaves). Apagar uma chave pede confirmação. Sair das Definições
+  com chaves escritas e não guardadas pergunta se quer guardar.
+
+## 0.36.2 — app do PC já não fecha ao trocar de canal
+
+- Windows: a app fechava sozinha ao trocar de canal (erro 0xc0000409 em
+  flutter_windows.dll, visto desde a 0.25). Causa: o leitor de vídeo
+  (media_kit_video) trocava a textura do vídeo e o Flutter pedia a nova
+  antes de ela existir. Corrigido na cópia em third_party/media_kit_video.
+
+## 0.36.1 — estatísticas anónimas ligadas
+
+- Primeira versão compilada com GLOBAL_STATS_URL: envia uma vez por dia
+  o resumo anónimo para https://iptv.novatech.cv/api/stats (desligável
+  em Definições > Privacidade). Serviço com limite de 30 envios por IP
+  a cada 10 minutos.
+
+## 0.36.0 — medir o zapping e estatísticas anónimas (desligadas)
+
+- Definições > Sobre > "Tempo de troca de canal": mede o zapping neste
+  aparelho (mediana, percentil 90, canais mais lentos) e copia o
+  resultado para enviar ao suporte. Antes só existia em versões de teste.
+- Estatísticas anónimas preparadas (minutos por canal, erros, zapping;
+  1 envio por dia, sem conta, endereços nem identificação do aparelho,
+  nada em modo anónimo, desligável em Privacidade). Só ficam ativas
+  quando a variável do repositório GLOBAL_STATS_URL estiver definida;
+  nesta versão não recolhem nem enviam nada.
+
+## 0.35.0 — mensagens do operador e álbum inteiro em Continuar a ouvir
+
+- Mensagens do operador: a app lê `operador/config.json` do ramo
+  `operador` (editável no GitHub) ao abrir. Mostra cada mensagem uma vez
+  no Início (nunca por cima de vídeo), pede para atualizar abaixo da
+  `minVersion`, e mostra o contacto de suporte em Definições > Sobre.
+  Só texto: servidores e contas nunca vêm deste ficheiro. Instruções em
+  `operador/LEIA-ME.md` nesse ramo.
+- Continuar a ouvir: música e audiolivros do disco voltam com o álbum ou
+  livro inteiro na fila, na faixa onde estava.
+
+## 0.34.0 — direto ao toque, abrir no último canal e recuar no direto
+
+- Telemóvel/tablet: tocar no canal em direto mostra, com o mini-guia, uma
+  barra de botões (sair, canal anterior/seguinte, recuar 10 s, pausa,
+  opções). Com comando ou rato não aparece.
+- Definições > Ao abrir > "Abrir no último canal": a app liga logo no
+  canal que estava a ver, como uma box (por perfil; desligado por omissão,
+  nunca em modo anónimo nem no perfil Crianças).
+- Recuar no direto: a app guarda cerca de 1 minuto do que já passou;
+  deslizar para a esquerda (ou o botão) recua 10 s sem voltar a pedir ao
+  servidor. Fora do modo baixa latência.
+- Registo de erros e "Enviar ao suporte" tiram também o utilizador e a
+  palavra-passe dos endereços curtos das listas M3U.
+
+## 0.33.0 — continuar a ouvir e filas sem transbordar
+
+- Início: nova fila "Continuar a ouvir" com o rádio, os episódios de
+  podcast, a música e os audiolivros ouvidos por último. Rádio volta em
+  direto; o resto retoma no ponto onde parou. Botão "Gerir" para tirar
+  da lista. Por perfil, nada em modo anónimo, e o perfil Crianças não vê
+  rádio nem podcasts.
+- Filas horizontais (Vistos recentemente, Continuar a ver, filmes,
+  séries…): os cartões já não saem da fila para cima das margens ao
+  deslizar, em todas as plataformas (PC, telemóvel, box e Android TV).
+
+## 0.32.0 — telemóvel com layout próprio
+
+- Início no telemóvel: o menu passa para a barra de baixo (Início, TV,
+  Filmes, Séries, Pesquisa), ao alcance do polegar; a fila do topo fica
+  só para TV e PC.
+- No telemóvel (toque) os botões já não aparecem laranja nem com contorno
+  ao abrir o ecrã; o foco laranja só se mostra com comando ou teclado.
+- "Enviar ao suporte" no telemóvel mostra só o texto para copiar (o QR
+  servia para ler com outro aparelho).
+- "Resumo até aqui" e "Ainda está a ver?" ajustados à largura do ecrã;
+  botão "Saltar genérico" mais junto ao canto.
+
+## 0.31.0 — 2026-12-23
+
+Iguala a app da TV Samsung:
+- Séries: a app aprende onde está o genérico de abertura quando o salta para a frente e passa a mostrar "Saltar genérico" (OK salta). O áudio e as legendas escolhidos ficam para os outros episódios da mesma série.
+- "Ainda está a ver?": depois de 3 episódios seguidos sem tocar no comando, a app pára e pergunta.
+- Filmes: filas "Escolhidos para si" (as categorias que mais vê) e "Porque viu…" (parecidos com o último que abriu, ainda por ver).
+- Séries: "Resumo até aqui" com IA (a chave Gemini/Groq das legendas). Só conta o que já viu, sem estragar surpresas.
+- Definições > Sobre > "Enviar ao suporte": código QR com a versão e os últimos erros, sem contas nem palavras-passe.
+- Definições > Sobre > "Canal de atualizações": Estável (só versões aprovadas) ou Beta (cada versão nova). Enquanto não houver versões aprovadas, o Estável recebe a última.
+
+## 0.30.0 — 2026-12-23
+
+Novidades:
+- Modo noite: das 19h às 7h a app passa a cores mais escuras e quentes, com menos luz azul, como na app Samsung. Em Definições > Aparência pode escolher "19h–7h", "Sempre" ou "Nunca".
+- Menu do topo (Início, TV, Filmes…) numa linha própria em ecrãs até 1500 px, com letra maior e sempre com os nomes. Na TV deixou de encolher.
+
+## 0.29.0 — 2026-12-23
+
+Novo visual (o mesmo da app Samsung):
+- Cores da marca azul + laranja em toda a app, fundos azul-ardósia (nunca preto puro). O laranja fica só para o foco, o progresso e o botão com foco.
+- Letra Noto Sans, escolhida por medição entre 20 letras: maior altura das minúsculas, "I", "l" e "1" e "0"/"O" mais fáceis de distinguir ao longe, números de largura fixa.
+- Cores afinadas para TV: menos saturadas (as TVs exageram a cor), texto secundário mais claro e azul do texto com contraste suficiente para ler a 3 m (APCA Lc 60). Azul e laranja continuam distinguíveis para daltónicos.
+- Texto pequeno ligeiramente maior. Cores dos perfis menos vivas e sem violeta.
+- Sem gradientes decorativos, sem roxo, sem estrelas em texto (★), sem separadores "·" e sem etiquetas em maiúsculas.
+- Textos revistos: tratamento por "você" em toda a app e menos frases feitas.
+
+## 0.28.0 — 2026-12-23
+
+Novidades:
+- País do utilizador: no 1.º arranque a app pergunta se pode usar a localização aproximada. Só guarda o país, nunca a posição. Sem autorização, usa o fuso horário do aparelho (não pede nada).
+- Com o país: os canais desse país aparecem primeiro na lista, a rádio abre nas estações desse país e os podcasts pesquisam no catálogo desse país (com Portugal como alternativa).
+- Língua: a interface e os títulos/descrições são sugeridos pelo país (ex.: Brasil → português do Brasil, França → francês).
+- Definições > País: ver o país e a origem, usar a localização, voltar ao fuso horário ou escolher à mão.
+
+## 0.27.0 — 2026-12-23
+
+Novidades:
+- Rádio: estações de Cabo Verde e do mundo (Radio Browser), pesquisa por nome e género, favoritas por perfil. O nome da música vai-se atualizando enquanto toca.
+- Podcasts: pesquisa no catálogo de Portugal, feeds RSS, subscrições e continuar onde ficou, por perfil.
+- Ecrã de bloqueio do Android: na rádio não mostra seguinte/anterior.
+
+Correções:
+- Conteúdo local no Windows: o histórico deixa de se perder quando o mesmo caminho é escrito com outras maiúsculas ou barras.
+- Perfil Crianças sem rádio nem podcasts; "Apagar tudo" limpa também rádio e podcasts.
+
+## 0.26.0 — 2026-12-23
+
+- **Entrar com o telemóvel em qualquer rede** (PC e Android): o código QR
+  passa a usar o mesmo serviço da app Samsung (iptv.novatech.cv), por isso o
+  telemóvel já não tem de estar no mesmo Wi-Fi. Funciona com dados móveis.
+  Os dados vão cifrados com uma chave que só existe no código QR: o serviço
+  não os consegue ler. Sem internet, volta ao modo antigo pela rede local.
+
 ## 0.25.2 — 2026-12-19
 
 Melhoria:

@@ -7,6 +7,7 @@ import '../core/search.dart';
 import 'poster_grid.dart';
 import '../core/xtream.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Pesquisa única: canais, filmes e séries numa só caixa.
 class SearchScreen extends StatefulWidget {
@@ -95,7 +96,7 @@ class _SearchScreenState extends State<SearchScreen> {
             : failed.contains(kind)
             ? tr('{0} indisponível', [tr(labels[kind]!)])
             : tr('{0} a carregar…', [tr(labels[kind]!)]),
-    ].join(' · ');
+    ].join('   ');
   }
 
   @override
@@ -131,9 +132,9 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
               '${labels[kind]} (${results.length})',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: Color(0xffff9800),
+                color: Brand.accent,
               ),
             ),
           ),

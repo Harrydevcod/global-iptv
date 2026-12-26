@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Intervalo de anos de lançamento ("2025", "2010–2019", "Antes de 1990").
 class YearRange {
@@ -93,8 +94,8 @@ class YearFilterButton extends StatelessWidget {
           style: current == null
               ? null
               : OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xffff9800),
-                  side: const BorderSide(color: Color(0xffff9800)),
+                  foregroundColor: Brand.accent,
+                  side: BorderSide(color: Brand.accent),
                 ),
         ),
       ),

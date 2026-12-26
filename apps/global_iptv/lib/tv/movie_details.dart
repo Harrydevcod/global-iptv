@@ -3,6 +3,8 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'brand.dart';
+
 import '../core/downloads.dart';
 import '../core/xtream.dart';
 import 'download_button.dart';
@@ -96,11 +98,10 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
           final trailerUrl = data.trailerUrl;
           final wide = MediaQuery.sizeOf(context).width >= 900;
           final phone = MediaQuery.sizeOf(context).width < 600;
-          final meta = [
+          final meta = MetaLine([
             if (data.year.isNotEmpty) data.year,
             if (data.duration.isNotEmpty) data.duration,
-            if (ratingOf(item) > 0) '★ ${ratingOf(item).toStringAsFixed(1)}',
-          ].join('  ·  ');
+          ], rating: ratingOf(item));
           final text = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -113,10 +114,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                             : Theme.of(context).textTheme.displaySmall)
                         ?.copyWith(fontWeight: FontWeight.w900),
               ),
-              if (meta.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(meta, style: const TextStyle(color: Color(0xffd0d6e6))),
-              ],
+              if (!meta.isEmpty) ...[const SizedBox(height: 8), meta],
               if (started) ...[
                 const SizedBox(height: 12),
                 SizedBox(
@@ -197,12 +195,12 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
-              const DecoratedBox(
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
-                    colors: [Color(0xff0b1020), Color(0x660b1020)],
+                    colors: [Brand.bg, Brand.bg.withAlpha(0x66)],
                   ),
                 ),
               ),

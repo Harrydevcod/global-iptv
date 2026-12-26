@@ -47,6 +47,31 @@ void main() {
     },
   );
 
+  testWidgets('botão Legendas da barra mostra só as legendas', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlayerOptionsPanel(
+            only: OptionsSection.subtitles,
+            audio: const ['PT', 'EN'],
+            audioSelected: 0,
+            onAudio: (_) {},
+            subtitles: const ['Português'],
+            subtitleSelected: -1,
+            onSubtitle: (_) {},
+            aspect: AspectMode.fit,
+            onAspect: (_) {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Legendas'), findsOneWidget);
+    expect(find.text('Português'), findsOneWidget);
+    expect(find.text('Áudio'), findsNothing);
+    expect(find.text('Proporção'), findsNothing);
+  });
+
   testWidgets('seta direita abre o painel; setas movem o foco; voltar fecha', (
     tester,
   ) async {
