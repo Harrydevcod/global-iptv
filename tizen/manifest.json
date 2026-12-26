@@ -1,12 +1,13 @@
 {
-  "build": 1798122936,
-  "version": "0.38.6",
-  "commit": "ce4b598",
-  "file": "app-1798122936.js",
-  "size": 1668331,
-  "sig": "V1oPGw7wa+xp8LuiMq8+OIvuWUsOixAAidDPa2N/gVUqBAVDA/1RJ2IqSjq0fZhi/7dZdivDUmAHfPxoSgW+CA==",
+  "build": 1798303406,
+  "version": "0.39.0",
+  "commit": "a6da542",
+  "file": "app-1798303406.js",
+  "size": 1669008,
+  "sig": "tkwa0wz34NSzLA6ZVFfa3d/kJ1t8b67Whqx0QECcQdGU8g8PeS84JwU5OfUzMquk5y+R2Ot1ieSS8Z+jTBB8Dg==",
   "shell": 1,
   "notes": [
-    "Tradução de legendas mais rápida: o Gemini traduz 80 falas por pedido, 4 pedidos ao mesmo tempo. O Groq faz um pedido de cada vez, para não passar o limite grátis."
+    "Primeira versão para TVs LG (webOS 5 ou mais recente): a mesma app da Samsung, instalada em modo de programador.",
+    "Ao sair para o menu da TV, o vídeo pausa e retoma ao voltar."
   ]
 }
