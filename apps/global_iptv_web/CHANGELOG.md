@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.39.2
+
+- Comando: CH+ passa ao canal seguinte e CH− ao anterior (estavam trocados). O mesmo nos episódios e na lista rápida (OK OK).
+
 ## 0.39.1
 
 - LG: os canais tocam no leitor da própria TV (HLS), em vez de serem descodificados pela app. Arranque mais rápido e sem travamentos.

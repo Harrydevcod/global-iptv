@@ -104,8 +104,8 @@ export function ZapList({
   useKeys((key) => {
     if (key === 'back') return false; // useBack
     if (picking) {
-      if (key === 'up' || key === 'chUp') return stepGroup(-1);
-      if (key === 'down' || key === 'chDown') return stepGroup(1);
+      if (key === 'up' || key === 'chDown') return stepGroup(-1);
+      if (key === 'down' || key === 'chUp') return stepGroup(1);
       if (key === 'right') return setPicking(false);
       if (key === 'ok') {
         const g = gs[gCursor];
@@ -116,8 +116,9 @@ export function ZapList({
       return true;
     }
     if (key === 'left') return openGroups();
-    if (key === 'up' || key === 'chUp') return setCursor((c) => (c - 1 + n) % n);
-    if (key === 'down' || key === 'chDown') return setCursor((c) => (c + 1) % n);
+    // CH+ = seguinte (como no ecrã inteiro); setas seguem a lista.
+    if (key === 'up' || key === 'chDown') return setCursor((c) => (c - 1 + n) % n);
+    if (key === 'down' || key === 'chUp') return setCursor((c) => (c + 1) % n);
     // Como na app PC/Android: seta direita fecha (a lista está à esquerda).
     if (key === 'right') return onClose();
     if (key === 'ok') {

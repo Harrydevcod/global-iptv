@@ -339,8 +339,8 @@ export function VodPlayer({ queue, start, series }: { queue: VodItem[]; start: n
       const step = sk.n >= 8 ? 60000 : sk.n >= 3 ? 30000 : 10000;
       return seekBy(dir * step);
     }
-    if (key === 'chDown') return go(index + 1);
-    if (key === 'chUp') return go(index - 1);
+    if (key === 'chUp') return go(index + 1);
+    if (key === 'chDown') return go(index - 1);
     if (key === 'up' || key === 'info') return showOsd(5000);
     return false;
   }, !options && !list);

@@ -281,8 +281,10 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
   useKeys((key) => {
     if (key === 'back') return false; // tratado pela app (volta à lista)
     if (key === 'tools') return setOptions(true);
-    if (key === 'chUp' || key === 'up') return zap(-1);
-    if (key === 'chDown' || key === 'down') return zap(1);
+    // CH+ vai para o canal seguinte (número maior), como num televisor; as
+    // setas seguem a lista (cima = canal acima na lista).
+    if (key === 'chUp' || key === 'down') return zap(1);
+    if (key === 'chDown' || key === 'up') return zap(-1);
     // Recuar no direto (como na app PC/Android): ⏪ recua 5 min, ⏩ avança, ⏸ pausa.
     if (key === 'rew') {
       if (!canShift) return app.toast(tr('Este canal não deixa recuar (o servidor não guarda o arquivo dele).'));
