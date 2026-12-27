@@ -34,8 +34,35 @@ if ($Frase) {
 
 Write-Host "3/4 A instalar $([IO.Path]::GetFileName($Pacote)) ..." -ForegroundColor Cyan
 ares-install --device $Nome $Pacote
-if ($LASTEXITCODE -ne 0) { throw "A instalação falhou. Confirme que a app Developer Mode está ligada (Dev Mode Status: ON) e o IP." }
+if ($LASTEXITCODE -ne 0) {
+  # TVs recentes (ex.: webOS 25) têm um SSH antigo que só aceita ssh-rsa e a
+  # CLI da LG falha com "All configured authentication methods failed".
+  # Plano B: o ssh do Windows com ssh-rsa ligado + serviço de instalação da TV.
+  Write-Host "    A CLI falhou; a tentar pelo ssh do Windows (pede a passphrase da chave) ..." -ForegroundColor Yellow
+  $chave = Join-Path $env:USERPROFILE ".ssh\$($Nome)_webos"
+  if (-not (Test-Path $chave)) { throw "Não encontrei a chave $chave. Corra de novo com -Frase." }
+  $op = @("-i", $chave, "-P", "9922", "-o", "HostKeyAlgorithms=+ssh-rsa", "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa", "-o", "StrictHostKeyChecking=no")
+  $nomeIpk = [IO.Path]::GetFileName($Pacote)
+  & scp -O @op $Pacote "prisoner@$($TvIp):/media/developer/temp/$nomeIpk"
+  if ($LASTEXITCODE -ne 0) { throw "Não consegui enviar o pacote. Confirme Dev Mode ON e Key Server ligado." }
+  $opSsh = @("-i", $chave, "-p", "9922", "-o", "HostKeyAlgorithms=+ssh-rsa", "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa", "-o", "StrictHostKeyChecking=no")
+  # Os comandos vão num ficheiro .sh (evita as aspas do PowerShell no ssh).
+  $sh = Join-Path $env:TEMP "instalar-globaliptv.sh"
+  $linhas = @(
+    "luna-send-pub -i -f luna://com.webos.appInstallService/dev/install '{`"id`":`"cv.globaliptv.tv`",`"ipkUrl`":`"/media/developer/temp/$nomeIpk`",`"subscribe`":true}' &",
+    "sleep 25; kill `$! 2>/dev/null",
+    "rm -f /media/developer/temp/$nomeIpk /media/developer/temp/instalar-globaliptv.sh",
+    "luna-send-pub -n 1 luna://com.webos.applicationManager/launch '{`"id`":`"cv.globaliptv.tv`"}'"
+  )
+  [IO.File]::WriteAllText($sh, ($linhas -join "`n") + "`n")
+  & scp -O @op $sh "prisoner@$($TvIp):/media/developer/temp/instalar-globaliptv.sh"
+  & ssh @opSsh "prisoner@$TvIp" "sh /media/developer/temp/instalar-globaliptv.sh"
+  if ($LASTEXITCODE -ne 0) { throw "A instalação pelo ssh falhou." }
+  Write-Host "Pronto (instalada pelo ssh)." -ForegroundColor Green
+  Write-Host "Nota: renove o modo de programador na app Developer Mode (Extend) antes de expirar, ou a app é apagada." -ForegroundColor Green
+  return
+}
 
 Write-Host "4/4 A abrir a app ..." -ForegroundColor Cyan
 ares-launch --device $Nome cv.globaliptv.tv
-Write-Host "Pronto. Nota: o modo de programador da LG expira ao fim de 50 horas; renove na app Developer Mode (Extend)." -ForegroundColor Green
+Write-Host "Pronto. Nota: renove o modo de programador na app Developer Mode (Extend) antes de expirar, ou a app é apagada." -ForegroundColor Green

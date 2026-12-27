@@ -29,6 +29,12 @@ Depois disso as versões novas chegam sozinhas pela atualização automática.
 
 ## Atenção
 
+- TVs recentes (testado na 55UA73006LA, webOS 25) têm um servidor SSH antigo que só
+  aceita ssh-rsa: o `ares-install` falha com "All configured authentication methods
+  failed". O `instalar-lg.ps1` passa então a enviar o .ipk com o ssh/scp do Windows
+  (ssh-rsa ligado) e instala pelo serviço da TV (`appInstallService/dev/install`);
+  pede a passphrase da chave (a que a app Developer Mode mostra, em maiúsculas).
+
 - O modo de programador da LG expira ao fim de 50 horas sem renovar: abra a app
   Developer Mode e carregue em **Extend**. Se expirar, a app é apagada e tem de
   voltar a instalar (o script faz tudo).
