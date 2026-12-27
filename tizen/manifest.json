@@ -1,18 +1,13 @@
 {
-  "build": 1798383152,
-  "version": "0.40.0",
-  "commit": "393dfe5",
-  "file": "app-1798383152.js",
-  "size": 1670799,
-  "sig": "MOlU6KEPI2wTtLe+X7ZKxebZ834gIqr+VFGsXmlHgrknxJ02J9ZKAB67DH25w2D+9wTQEwSgJvyuY+CYQJ9lAQ==",
+  "build": 1798386368,
+  "version": "0.41.0",
+  "commit": "8a66d00",
+  "file": "app-1798386368.js",
+  "size": 1672690,
+  "sig": "Oqb6an1CtD6hQ744BrZrRtAnqET1bS99DAyxGK5F6HCbaNTOzLSWo1d9KoFW3pGg3pkC/e4W0MGuyASrjQj5Cg==",
   "shell": 1,
   "notes": [
-    "Visual: letra maior nos menus, legendas dos cartões, ajuda das teclas e Guia de TV, para ler bem a 3 metros.",
-    "Filas: o título da fila com o cursor acende a branco (sem a barra laranja ao lado).",
-    "Início: nova fila \"Canais favoritos\".",
-    "Catálogo: o título diz TV em direto, Filmes ou Séries (em vez de \"Catálogo Xtream\").",
-    "Guia de TV: o programa escolhido fica azul e os que já passaram ficam mais escuros.",
-    "Leitor: painel do canal mais legível, com o número ao lado do nome.",
-    "Detalhes: capa sem imagem mostra a inicial do título."
+    "Início com conteúdo a sério: fila de canais do seu país em direto (pelos países escolhidos em Definições, senão Cabo Verde) e \"Novidades em Filmes\".",
+    "Os 6 cartões \"Explorar\" deram lugar a uma linha discreta de atalhos: Rádio, Podcasts, Guia de TV e As minhas contas."
   ]
 }
