@@ -38,12 +38,14 @@ function MiniGuide({ channel, number, programs, zap, rewind }: { channel: Channe
   const [now, next] = programs ? nowAndNext(programs, new Date()) : [null, null];
   const left = now ? Math.max(0, Math.round((now.end.getTime() - Date.now()) / 60000)) : 0;
   return (
-    <div className="absolute left-6 top-6 w-[600px] rounded-[14px] px-5 py-4" style={{ background: 'var(--c-bg-87)', border: '1px solid var(--c-white-10)' }}>
+    <div className="absolute left-6 top-6 w-[640px] rounded-[16px] px-6 py-5" style={{ background: 'var(--c-bg-94)', border: '1px solid var(--c-white-10)', boxShadow: '0 16px 40px -12px var(--c-black-60)' }}>
       <div className="flex items-center">
         <ChannelLogo url={channel.logo} name={channel.name} size={44} />
         <div className="ml-4 min-w-0 flex-1">
-          <div className="text-[13px] text-muted tabular">{number}</div>
-          <div className="text-[24px] font-extrabold leading-[1.1] ellipsis">{channel.name}</div>
+          <div className="flex items-baseline min-w-0">
+            <span className="flex-none text-[20px] font-bold text-primary tabular">{number}</span>
+            <span className="ml-3 text-[26px] font-extrabold leading-[1.15] ellipsis">{channel.name}</span>
+          </div>
         </div>
       </div>
       {now ? (
@@ -53,11 +55,11 @@ function MiniGuide({ channel, number, programs, zap, rewind }: { channel: Channe
             <span className="ml-4 text-[14px] text-muted tabular flex-none">{tr('faltam {0} min', left)}</span>
           </div>
           <div className="mt-2 flex items-center">
-            <span className="text-[13px] text-muted tabular">{formatTime(now.start)}</span>
+            <span className="text-[14px] text-muted tabular">{formatTime(now.start)}</span>
             <div className="mx-3 flex-1 h-1 rounded-sm bg-[var(--c-white-20)]">
               <div className="h-1 rounded-sm bg-accent" style={{ width: `${Math.round(progressOf(now, new Date()) * 100)}%` }} />
             </div>
-            <span className="text-[13px] text-muted tabular">{formatTime(now.end)}</span>
+            <span className="text-[14px] text-muted tabular">{formatTime(now.end)}</span>
           </div>
           {next && (
             <div className="mt-2 text-[15px] text-muted ellipsis">
@@ -79,7 +81,7 @@ function MiniGuide({ channel, number, programs, zap, rewind }: { channel: Channe
           ...(rewind ? ([[['fast_rewind'], tr('recuar no direto')]] as [KeyCap[], string][]) : []),
         ]}
       />
-      {zap && <div className="mt-1 text-[12px] text-[var(--c-dim)]">{zap}</div>}
+      {zap && <div className="mt-1 text-[13px] text-[var(--c-dim)]">{zap}</div>}
     </div>
   );
 }

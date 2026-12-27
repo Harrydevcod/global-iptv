@@ -11,7 +11,7 @@ import { LazyImg } from './LazyImg';
 export const POSTER_W = 140;
 export const POSTER_H = 210;
 
-export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress }: { item: Pick<VodItem, 'name' | 'cover' | 'rating'>; width?: number; height?: number; progress?: number }) {
+export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress, bare }: { item: Pick<VodItem, 'name' | 'cover' | 'rating'>; width?: number; height?: number; progress?: number; bare?: boolean }) {
   const [failed, setFailed] = useState(false);
   const rating = ratingOf(item);
   return (
@@ -19,18 +19,18 @@ export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress 
       {item.cover && !failed ? (
         <LazyImg src={item.cover} width={width} onError={() => setFailed(true)} className="absolute left-0 top-0 w-full h-full" />
       ) : (
-        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center text-[34px] font-extrabold text-[var(--c-faint)]">
+        <div className="absolute left-0 top-0 w-full h-full flex items-center justify-center font-extrabold text-[var(--c-faint)]" style={{ fontSize: Math.round(width * 0.25) }}>
           {item.name.trim().charAt(0).toUpperCase()}
         </div>
       )}
       {rating > 0 && (
-        <div className="absolute right-[6px] top-[6px] flex items-center rounded-md px-[6px] py-[1px] text-[12px] font-extrabold" style={{ background: 'var(--c-black-60)', color: 'var(--c-accent-soft)' }}>
+        <div className="absolute right-[6px] top-[6px] flex items-center rounded-md px-[6px] py-[1px] text-[13px] font-extrabold" style={{ background: 'var(--c-black-60)', color: 'var(--c-accent-soft)' }}>
           <Icon name="star" size={13} className="mr-[2px]" />
           {rating.toFixed(1)}
         </div>
       )}
-      <div className="absolute left-0 bottom-0 w-full px-2 pb-2 pt-8" style={{ background: 'linear-gradient(var(--c-bg-deep-00), var(--c-bg-deep-93))' }}>
-        <div className="text-[13px] font-bold leading-[16px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+      {!bare && <div className="absolute left-0 bottom-0 w-full px-2 pb-2 pt-8" style={{ background: 'linear-gradient(var(--c-bg-deep-00), var(--c-bg-deep-93))' }}>
+        <div className="text-[14px] font-bold leading-[17px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
           {item.name}
         </div>
         {progress !== undefined && progress > 0 && (
@@ -38,7 +38,7 @@ export function PosterArt({ item, width = POSTER_W, height = POSTER_H, progress 
             <div className="h-[3px] rounded-sm bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -79,8 +79,7 @@ export function PosterRow({ title, children, onMore, id }: { title: string; chil
     <FocusContext.Provider value={focusKey}>
       <div ref={box} className="pt-3">
         <div className="flex items-center h-10 pl-2">
-          {hasFocusedChild && <div className="w-1 h-5 mr-2 rounded-sm bg-accent" />}
-          <span className="text-[22px] font-extrabold text-[var(--c-ink)]">{title}</span>
+          <span className="text-[22px] font-extrabold" style={{ color: hasFocusedChild ? 'var(--c-white)' : 'var(--c-ink-2)', transition: 'color 160ms' }}>{title}</span>
           {onMore && (
             <div className="ml-3">
               <Button variant="text" label={tr('Ver tudo ›')} onPress={onMore} />

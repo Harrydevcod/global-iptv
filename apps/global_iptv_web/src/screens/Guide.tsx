@@ -148,7 +148,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
           onBack={app.back}
           actions={
             <div className="flex items-center pr-2">
-              <span className="mr-4 text-[13px] text-muted">{tr('OK num programa futuro: lembrete')}</span>
+              <span className="mr-4 text-[14px] text-muted">{tr('OK num programa futuro: lembrete')}</span>
               <IconButton icon="chevron_left" title={tr('Mais cedo')} onPress={() => shift(-1)} />
               <IconButton icon="chevron_right" title={tr('Mais tarde')} onPress={() => shift(1)} />
             </div>
@@ -172,7 +172,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
               <div key={c.id} className="absolute left-0 w-full flex" style={{ top: k * ROW, height: ROW }}>
                 <div className="flex-none flex items-center px-3" style={{ width: NAME_W, background: r === row ? 'var(--c-primary-20)' : undefined }}>
                   <ChannelLogo url={c.logo} name={c.name} size={32} />
-                  <span className="ml-2 text-[13px] leading-[16px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <span className="ml-2 text-[14px] leading-[17px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.num || r + 1}&nbsp;&nbsp;{c.name}
                   </span>
                 </div>
@@ -213,9 +213,9 @@ function Cell({ left, width, title, onAir, focused, dim, past, replay, reminder 
   return (
     <div className="absolute top-0 h-full p-[2px]" style={{ left, width }}>
       <div
-        className="h-full rounded-md px-2 py-[6px] text-[13px] leading-[16px] overflow-hidden"
+        className="h-full rounded-md px-2 py-[6px] text-[14px] leading-[17px] overflow-hidden"
         style={{
-          background: onAir ? 'var(--c-surface-focus)' : 'var(--c-surface)',
+          background: focused ? 'var(--c-primary-container)' : onAir ? 'var(--c-surface-focus)' : past ? 'var(--c-bg-deep)' : 'var(--c-surface)',
           border: `3px solid ${focused ? 'var(--c-white)' : 'transparent'}`,
           color: dim || (past && !replay) ? 'var(--c-white-54)' : 'var(--c-white)',
           fontWeight: onAir ? 700 : 400,

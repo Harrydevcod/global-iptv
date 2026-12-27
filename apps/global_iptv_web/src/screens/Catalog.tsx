@@ -309,7 +309,7 @@ export function Catalog({ tab }: { tab: 0 | 1 | 2; search?: boolean }) {
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className="w-full h-full flex flex-col">
-        <AppBar title={tr('Catálogo Xtream')} onBack={app.back} />
+        <AppBar title={tab === 0 ? tr('TV em direto') : tab === 1 ? tr('Filmes') : tr('Séries')} onBack={app.back} />
         <div className="relative flex-1 flex min-h-0" style={{ padding: 24 }}>
           {tab === 0 ? <LiveTab /> : <VodTab kind={tab === 1 ? 'movie' : 'series'} tab={tab} />}
         </div>

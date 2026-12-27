@@ -84,7 +84,7 @@ export function PinDialog({ title, text, onSubmit, onClose }: { title: string; t
             <Key focusKey="pin-0" label="0" onPress={() => add('0')} />
             <Key label={<Icon name="close" size={22} />} onPress={onClose} />
           </div>
-          <div className="mt-3 text-[12px] text-muted">{tr('Pode usar os números do comando.')}</div>
+          <div className="mt-3 text-[13px] text-muted">{tr('Pode usar os números do comando.')}</div>
         </div>
       </div>
     </FocusContext.Provider>

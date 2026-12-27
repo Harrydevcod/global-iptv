@@ -59,7 +59,7 @@ function EpisodeRow({ ep, title, number, progress, onPress, focusKey }: { ep: Vo
         <div className="flex items-center">
           <span className="flex-none mr-2 text-[14px] text-[var(--c-dim)] tabular">{number}.</span>
           <span className="text-[16px] ellipsis">{title}</span>
-          {progress >= 0.95 && <span className="ml-3 flex-none text-[12px] font-semibold text-[var(--c-ok)]">{tr('Visto')}</span>}
+          {progress >= 0.95 && <span className="ml-3 flex-none text-[13px] font-semibold text-[var(--c-ok)]">{tr('Visto')}</span>}
         </div>
         {ep.plot && (
           <div className="mt-[2px] text-[13px] text-muted" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>

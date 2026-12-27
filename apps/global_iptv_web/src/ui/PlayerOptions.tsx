@@ -45,7 +45,7 @@ function Option({ label, selected, onPress, icon, focusKey, sub, more }: { label
       </div>
       <div className="ml-2 min-w-0 flex-1">
         <div className="text-[15px] ellipsis" style={{ color: selected ? 'var(--c-accent)' : undefined, fontWeight: selected ? 700 : 400 }}>{label}</div>
-        {sub && <div className="text-[12px] text-muted ellipsis">{sub}</div>}
+        {sub && <div className="text-[13px] text-muted ellipsis">{sub}</div>}
       </div>
       {more && <Icon name="chevron_right" size={22} className="flex-none text-muted" />}
     </div>
@@ -598,7 +598,7 @@ export function TranslateBadge() {
           {job.error ? tr('A tradução falhou') : job.running ? tr('A traduzir a legenda: {0}%', pct) : tr('Legenda traduzida')}
         </span>
       </div>
-      {(job.error || job.note) && <div className="mt-1 text-[12.5px] text-muted">{[job.error, job.note].filter(Boolean).join(" ")}</div>}
+      {(job.error || job.note) && <div className="mt-1 text-[13.5px] text-muted">{[job.error, job.note].filter(Boolean).join(" ")}</div>}
       {job.running && (
         <div className="mt-2 h-[5px] rounded bg-[var(--c-white-20)]">
           <div className="h-[5px] rounded bg-accent" style={{ width: `${pct}%` }} />

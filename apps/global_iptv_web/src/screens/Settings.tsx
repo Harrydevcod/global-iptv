@@ -131,7 +131,7 @@ function SubtitlePrefs() {
             );
           })}
         </div>
-        {full && <div className="text-[12px] text-muted">{tr('Já tem 3. Tire uma para escolher outra.')}</div>}
+        {full && <div className="text-[13px] text-muted">{tr('Já tem 3. Tire uma para escolher outra.')}</div>}
       </div>
     </>
   );
@@ -223,7 +223,7 @@ function ContentLangPrefs() {
           </div>
         ))}
       </div>
-      <div className="mt-1 ml-10 text-[12px] text-muted">{tr('A chave TMDB guarda-se em Chaves de API, mais abaixo.')}</div>
+      <div className="mt-1 ml-10 text-[13px] text-muted">{tr('A chave TMDB guarda-se em Chaves de API, mais abaixo.')}</div>
     </div>
   );
 }

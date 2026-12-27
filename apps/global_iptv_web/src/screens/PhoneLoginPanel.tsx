@@ -137,7 +137,7 @@ export function PhonePanel<T>({
               {state.kind === 'connecting' && <span className="text-accent">{busyText}</span>}
               {state.kind === 'error' && <span className="text-[var(--c-danger)]">{state.text}</span>}
             </div>
-            <div className="mt-auto text-[12px] text-muted">{tr('Os dados vão cifrados com uma chave que só esta TV conhece e são apagados do intermediário logo a seguir.')}</div>
+            <div className="mt-auto text-[13px] text-muted">{tr('Os dados vão cifrados com uma chave que só esta TV conhece e são apagados do intermediário logo a seguir.')}</div>
             <div className="mt-4 flex">
               <Button focusKey="phone-new" icon="refresh" variant="tonal" label={tr('Novo código')} disabled={state.kind === 'connecting'} onPress={() => setRound((r) => r + 1)} />
               <div className="w-3" />

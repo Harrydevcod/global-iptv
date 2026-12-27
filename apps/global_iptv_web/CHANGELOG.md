@@ -3,6 +3,16 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.40.0
+
+- Visual: letra maior nos menus, legendas dos cartões, ajuda das teclas e Guia de TV, para ler bem a 3 metros.
+- Filas: o título da fila com o cursor acende a branco (sem a barra laranja ao lado).
+- Início: nova fila "Canais favoritos".
+- Catálogo: o título diz TV em direto, Filmes ou Séries (em vez de "Catálogo Xtream").
+- Guia de TV: o programa escolhido fica azul e os que já passaram ficam mais escuros.
+- Leitor: painel do canal mais legível, com o número ao lado do nome.
+- Detalhes: capa sem imagem mostra a inicial do título.
+
 ## 0.39.2
 
 - Comando: CH+ passa ao canal seguinte e CH− ao anterior (estavam trocados). O mesmo nos episódios e na lista rápida (OK OK).

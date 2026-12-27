@@ -78,7 +78,7 @@ export function Details({ item }: { item: VodItem }) {
           </div>
           <div className="flex items-start" style={{ padding: '20px 48px 32px 48px' }}>
             <div className="flex-none">
-              <PosterArt item={{ ...item, rating: '', name: '', cover: info?.poster || item.cover }} width={220} height={330} />
+              <PosterArt bare item={{ ...item, rating: '', name: info?.title || item.name, cover: info?.poster || item.cover }} width={220} height={330} />
             </div>
             <div className="ml-10 flex-1 min-w-0">
               <div className="text-[36px] font-extrabold leading-[1.1] tracking-[-0.5px]">{info?.title || item.name}</div>

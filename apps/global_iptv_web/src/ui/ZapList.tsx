@@ -167,7 +167,7 @@ export function ZapList({
               });
             })()}
           </div>
-          <div className="mt-auto pt-3 text-[12.5px] text-[var(--c-dim)]">{tr('OK abre · Voltar ou direita volta aos canais')}</div>
+          <div className="mt-auto pt-3 text-[13.5px] text-[var(--c-dim)]">{tr('OK abre · Voltar ou direita volta aos canais')}</div>
         </div>
       </div>
     );
@@ -209,14 +209,14 @@ export function ZapList({
                 )}
                 <div className={`${vod && !it.image ? '' : 'ml-3 '}min-w-0 flex-1`}>
                   <div className="text-[16px] truncate" style={{ fontWeight: active ? 700 : 500 }}>{it.title}</div>
-                  {it.subtitle && <div className="text-[12.5px] text-muted truncate">{it.subtitle}</div>}
+                  {it.subtitle && <div className="text-[13.5px] text-muted truncate">{it.subtitle}</div>}
                 </div>
                 {playing && <Icon name="play_arrow" size={20} style={{ color: 'var(--c-accent)' }} />}
               </div>
             );
           })}
         </div>
-        <div className="mt-auto pt-3 text-[12.5px] text-[var(--c-dim)]">{gs.length ? tr('OK muda · esquerda: países e categorias · Voltar fecha') : tr('OK muda · cima/baixo escolhe · Voltar ou direita fecha')}</div>
+        <div className="mt-auto pt-3 text-[13.5px] text-[var(--c-dim)]">{gs.length ? tr('OK muda · esquerda: países e categorias · Voltar fecha') : tr('OK muda · cima/baixo escolhe · Voltar ou direita fecha')}</div>
       </div>
     </div>
   );

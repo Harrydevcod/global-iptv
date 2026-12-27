@@ -141,7 +141,7 @@ export function SourceTest() {
                     </div>
                     <div className="ml-3 flex-none text-right text-[14px]">
                       {s.ms !== undefined && <div>{secs(s.ms)}</div>}
-                      {s.bytes ? <div className="text-[12px] text-muted">{mb(s.bytes)}</div> : null}
+                      {s.bytes ? <div className="text-[13px] text-muted">{mb(s.bytes)}</div> : null}
                     </div>
                   </div>
                 ))}

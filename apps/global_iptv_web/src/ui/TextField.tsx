@@ -78,7 +78,7 @@ export function TextField({
   return (
     <div ref={ref} onClick={() => input.current?.focus()} className={`relative ${dense ? 'h-12' : 'h-14'} ${pill ? 'rounded-full' : 'rounded'}`} style={{ border: active ? '2px solid var(--c-white)' : '1px solid var(--c-field)', boxShadow: typing ? '0 0 0 2px var(--c-primary)' : undefined }}>
       {icon && <Icon name={icon} size={24} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--c-ink)]" />}
-      {!icon && floating && <span className="absolute left-3 -top-2 px-1 text-[12px] bg-bg" style={{ color: active ? 'var(--c-white)' : 'var(--c-dim)' }}>{label}</span>}
+      {!icon && floating && <span className="absolute left-3 -top-2 px-1 text-[13px] bg-bg" style={{ color: active ? 'var(--c-white)' : 'var(--c-dim)' }}>{label}</span>}
       <input
         ref={input}
         type={reveal ? (shown ? 'text' : 'password') : type}

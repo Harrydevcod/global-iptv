@@ -39,8 +39,8 @@ function NavButton({ label, icon, selected, onPress }: { label: string; icon: Ic
       style={{ background: selected ? 'var(--c-primary-20)' : 'transparent', border: `2px solid ${focused ? 'var(--c-white)' : 'transparent'}` }}
     >
       <div className="flex items-center" style={{ color: active ? 'var(--c-white)' : 'var(--c-muted)' }}>
-        <Icon name={icon} size={20} />
-        <span className={`ml-[6px] text-[14px] ${selected ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
+        <Icon name={icon} size={22} />
+        <span className={`ml-[6px] text-[16px] ${selected ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
       </div>
       <div className="mt-[3px] h-[3px] rounded-sm bg-accent" style={{ width: selected ? 22 : 0 }} />
     </div>
@@ -106,7 +106,7 @@ export function HomeTile({
         </div>
         <div className="flex-1" />
         <div className="text-[17px] font-bold ellipsis">{title}</div>
-        {subtitle && <div className="text-[13px] text-muted ellipsis">{subtitle}</div>}
+        {subtitle && <div className="mt-[2px] text-[14px] text-muted ellipsis">{subtitle}</div>}
         {progress !== undefined && (
           <div className="mt-2 h-1 rounded-sm bg-[var(--c-white-20)]">
             <div className="h-1 rounded-sm bg-accent" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -137,9 +137,9 @@ function LogoTile({ name, logo, last, favorite, onPress }: { name: string; logo?
       >
         <ChannelLogo url={logo} name={name} size={76} />
         {favorite && <Icon name="star" size={16} className="absolute" style={{ right: 8, top: 8, color: 'var(--c-accent-soft)' }} />}
-        {last && <span className="absolute rounded px-[6px] text-[10px] font-bold" style={{ left: 8, top: 8, background: 'var(--c-accent)', color: 'var(--c-bg)' }}>{tr('Último')}</span>}
+        {last && <span className="absolute rounded px-[6px] text-[12px] font-bold" style={{ left: 8, top: 8, background: 'var(--c-accent)', color: 'var(--c-bg)' }}>{tr('Último')}</span>}
       </div>
-      <div className="mt-2 h-4 text-[12px] text-center ellipsis" style={{ color: focused ? 'var(--c-ink)' : 'transparent' }}>{name}</div>
+      <div className="mt-2 h-5 text-[14px] leading-5 text-center ellipsis" style={{ color: focused ? 'var(--c-ink)' : 'transparent' }}>{name}</div>
     </div>
   );
 }
@@ -151,8 +151,7 @@ function HomeRow({ title, count, children, action }: { title: string; count: num
     <FocusContext.Provider value={focusKey}>
       <div className="pt-4">
         <div className="flex items-center pl-[6px] h-10">
-          {hasFocusedChild && <div className="w-1 h-5 mr-2 rounded-sm bg-accent" />}
-          <span className="text-[22px] font-bold">{title}</span>
+          <span className="text-[22px] font-bold" style={{ color: hasFocusedChild ? 'var(--c-white)' : 'var(--c-ink-2)', transition: 'color 160ms' }}>{title}</span>
           {action && <div className="ml-3">{action}</div>}
         </div>
         {/* Altura pela fila mais alta e folga à volta: o cartão em foco cresce
@@ -189,6 +188,7 @@ export function Home() {
   useLibraryVersion();
   useProgressVersion();
   const recents = app.library?.recents ?? [];
+  const favorites = app.library?.favorites ?? [];
   const myList = useMyList();
   const expiry = useExpiry();
   const listening = useMemo(() => loadListening(app.profile.id), [app.profile.id]);
@@ -312,7 +312,7 @@ export function Home() {
               <div className="flex-1"><HomeTile title={tr('Rádio')} subtitle={tr('Estações em direto')} icon="radio" onPress={() => app.push({ name: 'radio' })} /></div>
               <div className="flex-1"><HomeTile title={tr('Podcasts')} subtitle={tr('Pesquisa e episódios')} icon="podcasts" onPress={() => app.push({ name: 'podcasts' })} /></div>
               <div className="flex-1">
-                <HomeTile title={tr('As minhas contas')} subtitle={tr('Xtream guardadas')} icon="manage_accounts" accent="var(--c-accent)" onPress={() => app.push({ name: 'accounts' })} />
+                <HomeTile title={tr('As minhas contas')} subtitle={tr('Contas guardadas')} icon="manage_accounts" onPress={() => app.push({ name: 'accounts' })} />
               </div>
             </div>
           </div>
@@ -324,6 +324,13 @@ export function Home() {
             >
               {recents.slice(0, 14).map((r, i) => (
                 <LogoTile key={r.id} name={r.name} logo={r.logo} last={i === 0} favorite={!!app.library?.isFavorite(r.id)} onPress={() => playRecent(i)} />
+              ))}
+            </HomeRow>
+          )}
+          {favorites.length > 0 && (
+            <HomeRow title={tr('Canais favoritos')} count={favorites.length}>
+              {favorites.slice(0, 20).map((r, i) => (
+                <LogoTile key={r.id} name={r.name} logo={r.logo} last={false} favorite={false} onPress={() => app.push({ name: 'player', channels: favorites.map(toChannel), index: i })} />
               ))}
             </HomeRow>
           )}
@@ -343,7 +350,7 @@ export function Home() {
                     progress={e.position / e.duration}
                     onPress={() => (e.series ? app.push({ name: 'episodes', series: e.series }) : app.push({ name: 'vod', queue: [e.item], index: 0 }))}
                   />
-                  <div className="mt-2 text-[12px] text-muted ellipsis text-center" style={{ width: POSTER_W }}>
+                  <div className="mt-2 text-[13.5px] text-muted ellipsis text-center" style={{ width: POSTER_W }}>
                     {e.series
                       ? episodeTitle(e.item.name, e.series.name, e.item.episode || 1)
                       : tr('Faltam {0} min', Math.max(1, Math.round((e.duration - e.position) / 60000)))}
