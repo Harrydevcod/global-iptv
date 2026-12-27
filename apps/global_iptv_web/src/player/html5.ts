@@ -5,6 +5,7 @@ import { NO_TRACKS, aspectRect, type AudioState, type Aspect, type OpenOptions, 
 import { trackLabel } from './trackNames';
 import { plainSubtitle } from './avplay';
 import { tr } from '../i18n';
+import { platform } from '../platform/platform';
 
 // Leitor HTML5: hls.js (dá faixas de áudio/legendas) ou HLS nativo; MPEG-TS com mpegts.js (MSE).
 // Usado na LG, no PC e na Samsung quando se escolhe "HTML5" nas opções.
@@ -88,7 +89,9 @@ export class Html5Player implements Player {
     const nativeHls = isHls && !!v.canPlayType('application/vnd.apple.mpegurl');
     if (isFile) {
       v.src = url;
-    } else if (options.preview && nativeHls) {
+    } else if ((options.preview || platform === 'webos') && nativeHls) {
+      // LG: o HLS do próprio aparelho (descodificação da TV); o hls.js/mpegts.js
+      // em JavaScript encravava no arranque e dava travamentos.
       v.src = url;
     } else if (isHls && Hls.isSupported()) {
       const low = options.latency === 'low';

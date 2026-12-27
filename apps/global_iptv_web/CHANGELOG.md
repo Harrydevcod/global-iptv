@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.39.1
+
+- LG: os canais tocam no leitor da própria TV (HLS), em vez de serem descodificados pela app. Arranque mais rápido e sem travamentos.
+- A pré-visualização só abre o canal quando o cursor pára, para não abrir um vídeo por cada canal ao descer a lista.
+
 ## 0.39.0
 
 - Primeira versão para TVs LG (webOS 5 ou mais recente): a mesma app da Samsung, instalada em modo de programador.

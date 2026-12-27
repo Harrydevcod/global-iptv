@@ -13,7 +13,7 @@ import type { Channel, LiveFormat, XtreamClient } from '../core/xtream';
 import { avplayAvailable } from '../player/avplay';
 import { loadLive, peekLive, type LiveData } from '../core/liveCache';
 import { XtreamError } from '../core/xtream';
-import { wrapUrl } from '../platform/platform';
+import { platform, wrapUrl } from '../platform/platform';
 import { video } from '../player';
 import { AppBar } from '../ui/AppBar';
 import { Button } from '../ui/Button';
@@ -211,7 +211,7 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
     const target = pickVersion(channel, list, app.settings.quality);
     // Na TV a pré-visualização pede HLS (o aparelho toca-o sem gastar memória
     // da app); se o servidor não o tiver, volta ao formato escolhido.
-    const light: LiveFormat = avplayAvailable() && !target.url ? 'm3u8' : app.settings.format;
+    const light: LiveFormat = (avplayAvailable() || platform === 'webos') && !target.url ? 'm3u8' : app.settings.format;
     let tries = 0;
     const open = (format: LiveFormat): boolean =>
       video.play(wrapUrl(client.liveUrl(target, format)), designRect(box.current!), {
@@ -228,8 +228,13 @@ function Preview({ channel, list, client, onFull, onClose }: { channel: Channel 
           setBuffering(false);
         },
       }, { latency: app.settings.latency, preview: true });
-    const reused = open(light);
-    if (reused) setBuffering(false);
+    // Só abre quando o cursor pára (descer a lista abria um vídeo por canal
+    // e o servidor recusava/abrandava com tantas ligações).
+    const t = setTimeout(() => {
+      const reused = open(light);
+      if (reused) setBuffering(false);
+    }, 400);
+    return () => clearTimeout(t);
   }, [channel?.id]);
 
   if (!channel) {

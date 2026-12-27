@@ -9,7 +9,7 @@ import { cachedEpg, formatTime, nowAndNext, peekEpg, progressOf, type EpgProgram
 import type { Channel } from '../core/xtream';
 import { useKeys } from '../keys';
 import { liveReturn } from '../core/liveReturn';
-import { wrapUrl } from '../platform/platform';
+import { liveFormat, wrapUrl } from '../platform/platform';
 import { FULL, video } from '../player';
 import { loadAspect } from '../core/aspectPrefs';
 import { PlayerOptions, StatsOverlay } from '../ui/PlayerOptions';
@@ -173,7 +173,7 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
     const url =
       shift > 0
         ? client.catchupUrl(target, { title: '', description: '', start: new Date(Date.now() - shift * 60000), end: new Date(Date.now() + 60 * 60000) }, offset.current)
-        : client.liveUrl(target, app.settings.format);
+        : client.liveUrl(target, liveFormat(app.settings.format, attempts.current));
     const reused = video.play(wrapUrl(url), FULL, {
       onEnded: () => {
         if (shift > 0) back(tr('De volta ao direto.'));

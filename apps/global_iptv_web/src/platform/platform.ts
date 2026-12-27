@@ -78,3 +78,12 @@ export function deviceLabel(): string {
 /** No PC, os pedidos passam pelo servidor de desenvolvimento (CORS). */
 export const wrapUrl = (url: string): string =>
   import.meta.env.DEV && platform === 'browser' ? `/__proxy?url=${encodeURIComponent(url)}` : url;
+
+/**
+ * Formato pedido ao servidor para o direto. Na LG o .ts teria de ser
+ * desmontado em JavaScript (a TV não aceita TS no MSE): pede HLS, que a TV
+ * toca sozinha. Depois de uma falha volta ao formato escolhido.
+ */
+export function liveFormat<F extends string>(chosen: F, attempt = 0): F | 'm3u8' {
+  return platform === 'webos' && attempt === 0 ? 'm3u8' : chosen;
+}
