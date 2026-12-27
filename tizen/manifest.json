@@ -1,13 +1,13 @@
 {
-  "build": 1798380205,
-  "version": "0.39.0",
-  "commit": "85acb06",
-  "file": "app-1798380205.js",
-  "size": 1669008,
-  "sig": "qkAMvovBAvTJzZPPW+jwHzg0+h3W7/eMH4u4yqQOqfMWS9uoEoRYIVjVVV8x7o9YwhDfOyp37vQ7Dmv35pvdBA==",
+  "build": 1798381088,
+  "version": "0.39.1",
+  "commit": "8d8d073",
+  "file": "app-1798381088.js",
+  "size": 1669432,
+  "sig": "yRl5HQTn0r2nqaajtpxKKGQss2bVpdHIVU/1O/wheXlwV/8+LehnOfKYvFJUf4NogkIf0bo+xXO8fp782xKYBw==",
   "shell": 1,
   "notes": [
-    "Primeira versão para TVs LG (webOS 5 ou mais recente): a mesma app da Samsung, instalada em modo de programador.",
-    "Ao sair para o menu da TV, o vídeo pausa e retoma ao voltar."
+    "LG: os canais tocam no leitor da própria TV (HLS), em vez de serem descodificados pela app. Arranque mais rápido e sem travamentos.",
+    "A pré-visualização só abre o canal quando o cursor pára, para não abrir um vídeo por cada canal ao descer a lista."
   ]
 }
