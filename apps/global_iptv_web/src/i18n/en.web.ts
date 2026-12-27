@@ -505,4 +505,6 @@ export const enWeb: Record<string, string> = {
   "GLOBAL IPTV para LG": "GLOBAL IPTV for LG",
   "Canais favoritos": "Favourite channels",
   "Contas guardadas": "Saved accounts",
+  "{0} em direto": "{0} live",
+  "Novidades em Filmes": "New movies",
 };

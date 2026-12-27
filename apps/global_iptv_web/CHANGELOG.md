@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.41.0
+
+- Início com conteúdo a sério: fila de canais do seu país em direto (pelos países escolhidos em Definições, senão Cabo Verde) e "Novidades em Filmes".
+- Os 6 cartões "Explorar" deram lugar a uma linha discreta de atalhos: Rádio, Podcasts, Guia de TV e As minhas contas.
+
 ## 0.40.0
 
 - Visual: letra maior nos menus, legendas dos cartões, ajuda das teclas e Guia de TV, para ler bem a 3 metros.

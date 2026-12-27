@@ -16,6 +16,11 @@ import { filterAllowed } from '../app/state';
 import type { VodItem } from '../core/xtream';
 import { accountExpiry, daysLeft, shouldWarn } from '../core/expiry';
 import { tr } from '../i18n';
+import { loadLive, peekLive, type LiveData } from '../core/liveCache';
+import { categoryCountry } from '../core/categories';
+import { applyVodCountries, loadVodCountries } from '../core/vodCountries';
+import type { Channel } from '../core/xtream';
+import type { VodData } from '../core/vodCache';
 
 // Ecrã inicial (porte de HomeScreen em lib/main.dart e lib/tv/home_widgets.dart).
 
@@ -192,6 +197,7 @@ export function Home() {
   const myList = useMyList();
   const expiry = useExpiry();
   const listening = useMemo(() => loadListening(app.profile.id), [app.profile.id]);
+  const discover = useDiscover();
   const watching = (app.progress?.entries ?? []).filter((e) => e.duration && e.position / e.duration < 0.95).slice(0, 12);
   const last = recents[0] ?? null;
   const [program, setProgram] = useState<EpgProgram | null>(null);
@@ -302,19 +308,19 @@ export function Home() {
               )}
             </div>
           </div>
-          {/* Explorar */}
-          <div className="pt-4">
-            <div className="pl-[6px] text-[22px] font-bold">{tr('Explorar')}</div>
-            <div className="flex py-3">
-              <div style={{ flex: 1.3 }}><HomeTile title={tr('TV em direto')} subtitle={tr('Canais e guia')} icon="live_tv" onPress={() => openCatalog(0)} /></div>
-              <div className="flex-1"><HomeTile title={tr('Filmes')} subtitle={tr('Por categoria')} icon="movie" onPress={() => openCatalog(1)} /></div>
-              <div className="flex-1"><HomeTile title={tr('Séries')} subtitle={tr('Temporadas e episódios')} icon="video_library" onPress={() => openCatalog(2)} /></div>
-              <div className="flex-1"><HomeTile title={tr('Rádio')} subtitle={tr('Estações em direto')} icon="radio" onPress={() => app.push({ name: 'radio' })} /></div>
-              <div className="flex-1"><HomeTile title={tr('Podcasts')} subtitle={tr('Pesquisa e episódios')} icon="podcasts" onPress={() => app.push({ name: 'podcasts' })} /></div>
-              <div className="flex-1">
-                <HomeTile title={tr('As minhas contas')} subtitle={tr('Contas guardadas')} icon="manage_accounts" onPress={() => app.push({ name: 'accounts' })} />
-              </div>
-            </div>
+          {/* Atalhos do que não está no menu do topo: uma linha discreta, não uma grelha de cartões. */}
+          <div className="flex items-center pt-5 pl-[6px]">
+            <Button variant="outlined" icon="radio" label={tr('Rádio')} onPress={() => app.push({ name: 'radio' })} />
+            <div className="w-3" />
+            <Button variant="outlined" icon="podcasts" label={tr('Podcasts')} onPress={() => app.push({ name: 'podcasts' })} />
+            {discover.guide.length > 0 && (
+              <>
+                <div className="w-3" />
+                <Button variant="outlined" icon="grid_view" label={tr('Guia de TV')} onPress={() => app.push({ name: 'guide', channels: discover.guide, index: 0 })} />
+              </>
+            )}
+            <div className="w-3" />
+            <Button variant="outlined" icon="manage_accounts" label={tr('As minhas contas')} onPress={() => app.push({ name: 'accounts' })} />
           </div>
           {recents.length > 0 && (
             <HomeRow
@@ -371,6 +377,26 @@ export function Home() {
                   progress={l.kind === 'podcast' && l.position && l.duration ? l.position / l.duration : undefined}
                   onPress={() => app.push(l.kind === 'radio' ? { name: 'radio', play: l } : { name: 'podcasts', resume: l })}
                 />
+              ))}
+            </HomeRow>
+          )}
+          {discover.country && (
+            <HomeRow
+              title={tr('{0} em direto', discover.country.name)}
+              count={discover.country.channels.length}
+              action={<Button variant="text" label={tr('Ver tudo ›')} onPress={() => openCatalog(0)} />}
+            >
+              {discover.country.channels.map((c, i) => (
+                <LogoTile key={c.id} name={c.name} logo={c.logo} last={false} favorite={!!app.library?.isFavorite(c.id)} onPress={() => app.push({ name: 'player', channels: discover.country!.channels, index: i })} />
+              ))}
+            </HomeRow>
+          )}
+          {discover.movies.length > 0 && (
+            <HomeRow title={tr('Novidades em Filmes')} count={discover.movies.length} action={<Button variant="text" label={tr('Ver tudo ›')} onPress={() => openCatalog(1)} />}>
+              {discover.movies.map((it) => (
+                <div key={it.id} className="flex-none p-[6px]">
+                  <PosterCard item={it} progress={app.progress?.fraction(it)} onPress={() => app.push({ name: 'details', item: it })} />
+                </div>
               ))}
             </HomeRow>
           )}
@@ -434,3 +460,70 @@ function useExpiry(): string | null {
 }
 
 export const toChannel = (r: ChannelRef) => ({ ...r, catchup: false });
+
+/**
+ * Conteúdo real para o Início: canais do país da pessoa e filmes mais recentes.
+ * Carrega depois do 1.º desenho (o Início abre logo) e usa as cópias já na TV.
+ */
+function useDiscover(): { country: { name: string; channels: Channel[] } | null; movies: VodItem[]; guide: Channel[] } {
+  const app = useApp();
+  const client = app.client;
+  const [live, setLive] = useState<LiveData | undefined>(() => (client ? peekLive(client) : undefined));
+  const [movies, setMovies] = useState<VodData | undefined>(() => (client ? peekVod(client, 'movie') : undefined));
+  useEffect(() => {
+    setLive(client ? peekLive(client) : undefined);
+    setMovies(client ? peekVod(client, 'movie') : undefined);
+    if (!client) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      void loadLive(client)
+        .then((d) => alive && setLive(d))
+        .catch(() => undefined)
+        .then(() => (alive && !client.account.m3u ? loadVod(client, 'movie') : undefined))
+        .then((d) => alive && d && setMovies(d))
+        .catch(() => undefined);
+    }, 900);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [client]);
+  const prefs = loadVodCountries(app.profile.id);
+  const prefKey = prefs.codes.join(',');
+  return useMemo(() => {
+    let country: { name: string; channels: Channel[] } | null = null;
+    let guide: Channel[] = [];
+    if (live) {
+      const ok = filterAllowed(app, live.channels, live.categories);
+      guide = ok.items;
+      const byCode = new Map<string, { name: string; ids: Set<string> }>();
+      for (const c of ok.categories) {
+        const cc = categoryCountry(c.name);
+        if (!cc.code) continue;
+        const e = byCode.get(cc.code) ?? { name: cc.name, ids: new Set<string>() };
+        e.ids.add(c.id);
+        byCode.set(cc.code, e);
+      }
+      for (const code of [...prefs.codes, 'CV', 'PT', 'BR']) {
+        const e = byCode.get(code);
+        if (!e) continue;
+        const chans = ok.items.filter((ch) => e.ids.has(ch.categoryId));
+        if (chans.length >= 3) {
+          country = { name: e.name, channels: chans.slice(0, 24) };
+          break;
+        }
+      }
+    }
+    let list: VodItem[] = [];
+    if (movies) {
+      const ok = filterAllowed(app, movies.items, movies.categories);
+      const view = applyVodCountries(ok.items, ok.categories, prefs);
+      const withCover = view.items.filter((i) => i.cover.trim());
+      list = (withCover.length >= 6 ? withCover : view.items)
+        .slice()
+        .sort((a, b) => b.added - a.added)
+        .slice(0, 20);
+    }
+    return { country, movies: list, guide };
+  }, [live, movies, app.profile.id, prefKey]);
+}

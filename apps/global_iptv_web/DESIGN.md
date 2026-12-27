@@ -37,6 +37,8 @@ tem o foco.
 - Ajuda de teclas: `ui/KeyHints.tsx` com teclas desenhadas.
 - Botões: principal azul cheio; secundário neutro (texto claro, borda discreta).
 - Listas longas de opções têm índice lateral (Definições).
+- Início mostra conteúdo real (canais do país, novidades), não grelhas de cartões iguais; atalhos secundários numa linha de botões.
+- Títulos de fila acendem a branco com o foco; letra mínima 13 px de desenho (≈20 px na TV).
 - Dados lado a lado com espaço (`ui/Meta.tsx`), nunca "a · b · c". Estrela
   desenhada (ícone), nunca o carácter ★.
 - Sem barra colorida num lado de caixas arredondadas; seleção = fundo tingido.
