@@ -1,13 +1,12 @@
 {
-  "build": 1798381088,
-  "version": "0.39.1",
-  "commit": "8d8d073",
-  "file": "app-1798381088.js",
-  "size": 1669432,
-  "sig": "yRl5HQTn0r2nqaajtpxKKGQss2bVpdHIVU/1O/wheXlwV/8+LehnOfKYvFJUf4NogkIf0bo+xXO8fp782xKYBw==",
+  "build": 1798381882,
+  "version": "0.39.2",
+  "commit": "ae3d3c0",
+  "file": "app-1798381882.js",
+  "size": 1669574,
+  "sig": "19wDGD7bSV0J3Xr/gOSXlMx7gAAO7kdO17vCFpIxnldzLQ1Re5Mmlbi47ijBYZYzXNFx/+A2wKuBXuUP3NUNDA==",
   "shell": 1,
   "notes": [
-    "LG: os canais tocam no leitor da própria TV (HLS), em vez de serem descodificados pela app. Arranque mais rápido e sem travamentos.",
-    "A pré-visualização só abre o canal quando o cursor pára, para não abrir um vídeo por cada canal ao descer a lista."
+    "Comando: CH+ passa ao canal seguinte e CH− ao anterior (estavam trocados). O mesmo nos episódios e na lista rápida (OK OK)."
   ]
 }
