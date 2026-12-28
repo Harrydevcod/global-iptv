@@ -132,11 +132,11 @@ export function ZapList({
   if (picking) {
     const grows = gs.slice(gTop, gTop + ROWS + 2);
     return (
-      <div className="absolute left-0 top-0 h-full flex" style={{ zIndex: 40, width: 470 }}>
-        <div className="h-full w-full flex flex-col py-6 pl-6 pr-8" style={{ background: 'linear-gradient(90deg, var(--c-bg) 0%, var(--c-bg) 82%, transparent 100%)', opacity: 0.95 }}>
+      <div className="absolute left-0 top-0 h-full flex" style={{ zIndex: 40, width: 530 }}>
+        <div className="h-full w-full flex flex-col py-6 pl-6" style={{ paddingRight: 84, background: 'linear-gradient(90deg, var(--c-bg) 0%, var(--c-bg) 88%, transparent 100%)', opacity: 0.96 }}>
           <div className="flex items-center">
             <Icon name="apps" size={22} style={{ color: 'var(--c-accent)' }} />
-            <div className="ml-2 text-[18px] font-bold truncate">{tr('Países e categorias')}</div>
+            <div className="ml-2 min-w-0 flex-1 text-[18px] font-bold truncate">{tr('Países e categorias')}</div>
           </div>
           <div className="mt-3 relative overflow-hidden" style={{ height: ROWS * ROW_H }}>
             {(() => {
@@ -148,7 +148,7 @@ export function ZapList({
                 y += h;
                 if (g.header)
                   return (
-                    <div key={g.id} className="absolute left-0 w-full px-3 flex items-end text-[13px] font-semibold text-muted" style={{ top: at, height: h - 6 }}>
+                    <div key={g.id} className="absolute left-0 w-full px-3 flex items-end text-[13px] font-semibold text-muted truncate" style={{ top: at, height: h - 6 }}>
                       {g.title}
                     </div>
                   );
@@ -159,8 +159,8 @@ export function ZapList({
                     className="absolute left-0 w-full flex items-center rounded-[10px] px-3"
                     style={{ top: at, height: h - 6, background: active ? 'var(--c-primary-32)' : 'transparent', outline: active ? '2px solid var(--c-accent)' : 'none' }}
                   >
-                    <div className="min-w-0 flex-1 text-[16px] truncate" style={{ fontWeight: active ? 700 : 500 }}>{g.title}</div>
-                    {g.count !== undefined && <div className="ml-3 text-[13px] text-muted tabular">{g.count}</div>}
+                    <div className={`min-w-0 flex-1 text-[16px] ${active ? 'line-clamp-2 leading-[19px] break-words' : 'truncate'}`} style={{ fontWeight: active ? 700 : 500 }}>{g.title}</div>
+                    {g.count !== undefined && <div className="ml-3 flex-none text-[13px] text-muted tabular">{g.count}</div>}
                     {g.id === group && <Icon name="play_arrow" size={20} style={{ color: 'var(--c-accent)' }} />}
                   </div>
                 );
@@ -173,13 +173,13 @@ export function ZapList({
     );
   }
   return (
-    <div className="absolute left-0 top-0 h-full flex" style={{ zIndex: 40, width: 470 }}>
+    <div className="absolute left-0 top-0 h-full flex" style={{ zIndex: 40, width: 530 }}>
       {/* Fundo quase opaco: a lista tem de ler-se por cima de qualquer imagem. */}
-      <div className="h-full w-full flex flex-col py-6 pl-6 pr-8" style={{ background: 'linear-gradient(90deg, var(--c-bg) 0%, var(--c-bg) 82%, transparent 100%)', opacity: 0.95 }}>
+      <div className="h-full w-full flex flex-col py-6 pl-6" style={{ paddingRight: 84, background: 'linear-gradient(90deg, var(--c-bg) 0%, var(--c-bg) 88%, transparent 100%)', opacity: 0.96 }}>
         <div className="flex items-center">
           <Icon name="view_list" size={22} style={{ color: 'var(--c-accent)' }} />
-          <div className="ml-2 text-[18px] font-bold truncate">{title}</div>
-          <div className="ml-auto text-[13px] text-muted tabular">{tr('{0} de {1}', cursor + 1, n)}</div>
+          <div className="ml-2 min-w-0 flex-1 text-[18px] font-bold truncate">{title}</div>
+          <div className="ml-3 flex-none text-[13px] text-muted tabular">{tr('{0} de {1}', cursor + 1, n)}</div>
         </div>
         <div className="mt-3 relative" style={{ height: ROWS * ROW_H }}>
           {rows.map((it, k) => {

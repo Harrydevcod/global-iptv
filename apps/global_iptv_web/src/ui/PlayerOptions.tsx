@@ -45,7 +45,7 @@ function Option({ label, selected, onPress, icon, focusKey, sub, more }: { label
       </div>
       <div className="ml-2 min-w-0 flex-1">
         <div className="text-[15px] ellipsis" style={{ color: selected ? 'var(--c-accent)' : undefined, fontWeight: selected ? 700 : 400 }}>{label}</div>
-        {sub && <div className="text-[13px] text-muted ellipsis">{sub}</div>}
+        {sub && <div className="text-[13px] text-muted line-clamp-2">{sub}</div>}
       </div>
       {more && <Icon name="chevron_right" size={22} className="flex-none text-muted" />}
     </div>

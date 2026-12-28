@@ -49,3 +49,10 @@ tem o foco.
 - `overflow: hidden` em html/body: o palco é fixo 1280x720 ampliado.
 - `:focus-visible`: o foco é da navegação espacial (Norigin), não do browser.
 - Travessão em intervalos de horas (18:30–19:00) é a tipografia correta.
+
+## Menus laterais: nada transborda (pedido do utilizador, 2026-12-28)
+
+- Todo o texto de um menu lateral (lista de categorias, Definições, Opções do leitor, lista rápida do OK duplo) cabe na sua coluna: nome com `ellipsis`/`truncate` + `min-w-0`, contadores e ícones à direita com `flex-none`.
+- O item em foco mostra o nome completo em até 2 linhas (`line-clamp-2`); descrições de opções usam 2 linhas, não reticências.
+- Painéis por cima do vídeo: o conteúdo acaba onde o fundo ainda é sólido; o esbatido fica para lá do conteúdo, nunca por baixo de texto, números ou do contorno de foco.
+- Contentores com scroll deixam espaço ao contorno de foco (3 px) dos dois lados.

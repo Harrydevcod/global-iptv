@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.1
+
+- Menus laterais sem nada a sair fora: a lista rápida do OK duplo acaba antes da parte esbatida (contador, números e contorno sempre visíveis), a categoria em foco mostra o nome completo em duas linhas, e as descrições das Opções do leitor deixam de ficar cortadas.
+
 ## 0.44.0
 
 - Pesquisa inteligente: diga ao microfone do comando (ou escreva) um pedido como "comédias portuguesas recentes" ou "o jogo do Benfica hoje" e carregue em OK. A IA (a sua chave Gemini ou Groq) percebe o pedido e a app mostra os filmes, séries, canais e programas do Guia que encaixam. A IA só recebe a frase, nunca a sua lista nem a conta.

@@ -100,12 +100,12 @@ function CategoryItem({ label, count, selected, onPress }: { label: string; coun
     <div
       ref={ref}
       onClick={onPress}
-      className="relative flex items-center h-10 rounded-xl pl-[58px] pr-3"
+      className={`relative flex items-center rounded-xl pl-[58px] pr-3 ${focused ? 'min-h-[40px] py-[7px]' : 'h-10'}`}
       style={{ background: focused ? 'var(--c-surface-focus)' : selected ? 'var(--c-primary-20)' : 'transparent', boxShadow: focused ? '0 0 0 3px var(--c-white)' : undefined }}
     >
       {selected && <div className="absolute left-[44px] top-[10px] w-1 h-5 rounded-sm bg-accent" />}
-      <span className={`flex-1 text-[14px] ellipsis ${selected ? 'font-bold text-white' : 'text-[var(--c-ink)]'}`}>{label}</span>
-      <span className="ml-2 text-[13px] text-muted">{count}</span>
+      <span className={`flex-1 min-w-0 text-[14px] ${focused ? 'line-clamp-2 leading-[18px] break-words' : 'ellipsis'} ${selected ? 'font-bold text-white' : 'text-[var(--c-ink)]'}`}>{label}</span>
+      <span className="ml-2 flex-none text-[13px] text-muted">{count}</span>
     </div>
   );
 }
@@ -149,7 +149,7 @@ export function CategorySidebar({
           { value: 'genres', label: tr('Tipos'), icon: 'category' },
         ]}
       />
-      <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
+      <div className="mt-3 -ml-1 pl-1 pr-1 flex-1 min-h-0 overflow-y-auto">
         {groups.map((g) => {
           const isOpen = open.includes(g.id);
           return (
