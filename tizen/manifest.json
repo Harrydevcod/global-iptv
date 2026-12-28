@@ -1,14 +1,12 @@
 {
-  "build": 1798475975,
-  "version": "0.42.0",
-  "commit": "75f018f",
-  "file": "app-1798475975.js",
-  "size": 1675222,
-  "sig": "KcvV/9VcGNCR2eyZUCdbioIZeUt2OihkD6G9R6Z0OOi7fenwQVDiAlyI0D7CuxlDz1LhSqIivuZkVb6jCuIVBg==",
+  "build": 1798476342,
+  "version": "0.43.0",
+  "commit": "2d636bd",
+  "file": "app-1798476342.js",
+  "size": 1678982,
+  "sig": "jfMhNQH4wSk8jMf+Lw0CJ9Bh4EwLVoWBdxVieOJbaPzNqWB/4ZSXlGt5QtoVVZO4vx1sXlgM1aPjxP2wHirWDA==",
   "shell": 1,
   "notes": [
-    "Filmes e Séries: quando o título não tem imagem larga, o destaque mostra a capa inteira à direita (antes ficava vazio ou com a capa esticada e desfocada).",
-    "Detalhes: imagem de fundo grande à direita, título e resumo maiores e mais arrumados.",
-    "Esperas: canais, filmes e episódios mostram a forma da lista a chegar, em vez da roda a girar."
+    "Filmes e Séries (como a Netflix): ao parar o cursor num título das filas, o painel de cima mostra esse título (imagem, ano, duração, resumo). Nos filmes, passados uns segundos, o filme começa a passar sem som nesse painel. Desliga-se em Definições > Aparência > Pré-visualizar filmes."
   ]
 }
