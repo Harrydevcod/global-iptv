@@ -1,13 +1,14 @@
 {
-  "build": 1798386368,
-  "version": "0.41.0",
-  "commit": "8a66d00",
-  "file": "app-1798386368.js",
-  "size": 1672690,
-  "sig": "Oqb6an1CtD6hQ744BrZrRtAnqET1bS99DAyxGK5F6HCbaNTOzLSWo1d9KoFW3pGg3pkC/e4W0MGuyASrjQj5Cg==",
+  "build": 1798475975,
+  "version": "0.42.0",
+  "commit": "75f018f",
+  "file": "app-1798475975.js",
+  "size": 1675222,
+  "sig": "KcvV/9VcGNCR2eyZUCdbioIZeUt2OihkD6G9R6Z0OOi7fenwQVDiAlyI0D7CuxlDz1LhSqIivuZkVb6jCuIVBg==",
   "shell": 1,
   "notes": [
-    "Início com conteúdo a sério: fila de canais do seu país em direto (pelos países escolhidos em Definições, senão Cabo Verde) e \"Novidades em Filmes\".",
-    "Os 6 cartões \"Explorar\" deram lugar a uma linha discreta de atalhos: Rádio, Podcasts, Guia de TV e As minhas contas."
+    "Filmes e Séries: quando o título não tem imagem larga, o destaque mostra a capa inteira à direita (antes ficava vazio ou com a capa esticada e desfocada).",
+    "Detalhes: imagem de fundo grande à direita, título e resumo maiores e mais arrumados.",
+    "Esperas: canais, filmes e episódios mostram a forma da lista a chegar, em vez da roda a girar."
   ]
 }
