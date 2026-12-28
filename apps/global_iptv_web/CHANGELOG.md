@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.2
+
+- Revisão visual de todos os ecrãs com nomes compridos e listas grandes.
+- Início: canais sem logótipo mostram sempre o nome por baixo (antes só se via "CDT, CDT, CDT" até pôr o foco).
+- Guia de TV: o nome do programa a dar começa depois da linha laranja de "agora", que tapava a primeira letra.
+
 ## 0.44.1
 
 - Menus laterais sem nada a sair fora: a lista rápida do OK duplo acaba antes da parte esbatida (contador, números e contorno sempre visíveis), a categoria em foco mostra o nome completo em duas linhas, e as descrições das Opções do leitor deixam de ficar cortadas.

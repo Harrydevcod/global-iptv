@@ -144,7 +144,7 @@ function LogoTile({ name, logo, last, favorite, onPress }: { name: string; logo?
         {favorite && <Icon name="star" size={16} className="absolute" style={{ right: 8, top: 8, color: 'var(--c-accent-soft)' }} />}
         {last && <span className="absolute rounded px-[6px] text-[12px] font-bold" style={{ left: 8, top: 8, background: 'var(--c-accent)', color: 'var(--c-bg)' }}>{tr('Último')}</span>}
       </div>
-      <div className="mt-2 h-5 text-[14px] leading-5 text-center ellipsis" style={{ color: focused ? 'var(--c-ink)' : 'transparent' }}>{name}</div>
+      <div className="mt-2 h-5 text-[14px] leading-5 text-center ellipsis" style={{ color: focused ? 'var(--c-ink)' : logo ? 'transparent' : 'var(--c-muted)' }}>{name}</div>
     </div>
   );
 }

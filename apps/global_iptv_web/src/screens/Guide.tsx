@@ -194,6 +194,8 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
                           replay={canCatchUp(p, new Date(now), c.archiveDays ?? 0)}
                           reminder={p.start.getTime() > now && reminders.has(client.accountKey, c, p.start.getTime())}
                           focused={sel === p}
+                          // O título do programa a dar começa depois da linha "agora", para não ficar tapado por ela.
+                          inset={p.start.getTime() <= now && now < b ? Math.min(px(a, now) + 6, Math.max(0, px(a, b) - 120)) : 0}
                         />
                       );
                     })
@@ -209,7 +211,7 @@ export function Guide({ channels, start }: { channels: Channel[]; start: number 
   );
 }
 
-function Cell({ left, width, title, onAir, focused, dim, past, replay, reminder }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean; past?: boolean; replay?: boolean; reminder?: boolean }) {
+function Cell({ left, width, title, onAir, focused, dim, past, replay, reminder, inset = 0 }: { left: number; width: number; title: string; onAir: boolean; focused: boolean; dim?: boolean; past?: boolean; replay?: boolean; reminder?: boolean; inset?: number }) {
   return (
     <div className="absolute top-0 h-full p-[2px]" style={{ left, width }}>
       <div
@@ -219,6 +221,7 @@ function Cell({ left, width, title, onAir, focused, dim, past, replay, reminder 
           border: `3px solid ${focused ? 'var(--c-white)' : 'transparent'}`,
           color: dim || (past && !replay) ? 'var(--c-white-54)' : 'var(--c-white)',
           fontWeight: onAir ? 700 : 400,
+          paddingLeft: 8 + inset,
         }}
       >
         <div className="flex items-start">
