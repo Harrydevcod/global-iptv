@@ -1,12 +1,12 @@
 {
-  "build": 1798476816,
-  "version": "0.44.0",
-  "commit": "b91bf5a",
-  "file": "app-1798476816.js",
-  "size": 1686873,
-  "sig": "q9OKwtCnr2q0EU7E29XCeixtWS/aft6dIZasSgDuasGR5bxVhM6+RLClrGWFpZoiXwvJUVwI20+Tm9sav0kKDQ==",
+  "build": 1798477687,
+  "version": "0.44.1",
+  "commit": "3e527fe",
+  "file": "app-1798477687.js",
+  "size": 1687660,
+  "sig": "P9bqIZsh/1g+0hcmKBhB1swWGHpkcN4Pr/+4ULplNwGONe5ts2ShedXcUv32oj6+hCRrkzTtAlMuEjxmUCUKAw==",
   "shell": 1,
   "notes": [
-    "Pesquisa inteligente: diga ao microfone do comando (ou escreva) um pedido como \"comédias portuguesas recentes\" ou \"o jogo do Benfica hoje\" e carregue em OK. A IA (a sua chave Gemini ou Groq) percebe o pedido e a app mostra os filmes, séries, canais e programas do Guia que encaixam. A IA só recebe a frase, nunca a sua lista nem a conta."
+    "Menus laterais sem nada a sair fora: a lista rápida do OK duplo acaba antes da parte esbatida (contador, números e contorno sempre visíveis), a categoria em foco mostra o nome completo em duas linhas, e as descrições das Opções do leitor deixam de ficar cortadas."
   ]
 }
