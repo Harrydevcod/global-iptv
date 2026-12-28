@@ -510,4 +510,11 @@ export const enWeb: Record<string, string> = {
   "A carregar episódios…": "Loading episodes…",
   "Em Filmes, o destaque e o título em que parar nas filas passam sem som depois de uns segundos.": "In Movies, the featured title and the one you stop on in the rows play muted after a few seconds.",
   "Pré-visualizar filmes": "Preview movies",
+  "A perguntar à IA…": "Asking the AI…",
+  "Perguntar à IA: “{0}”": "Ask the AI: “{0}”",
+  "Percebe pedidos como “comédias portuguesas recentes” ou “o jogo do Benfica hoje”.": "Understands requests like “recent Portuguese comedies” or “today’s Benfica match”.",
+  "Precisa de uma chave Gemini ou Groq: Definições > Chaves de API.": "Needs a Gemini or Groq key: Settings > API keys.",
+  "Falta a chave Gemini ou Groq em Definições > Chaves de API.": "Missing a Gemini or Groq key in Settings > API keys.",
+  "A IA não respondeu ({0}). Tente outra vez.": "The AI did not answer ({0}). Try again.",
+  "nota {0}+": "rating {0}+",
 };

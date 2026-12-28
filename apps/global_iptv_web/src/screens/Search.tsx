@@ -16,6 +16,11 @@ import { tr } from '../i18n';
 import { formatTime } from '../core/epg';
 import { currentGuide, onGuideChange } from '../core/xmltvSource';
 import type { ProgramHit } from '../core/xmltv';
+import { applySmart, askSmart, looksLikeSentence, type SmartQuery, type SmartResults } from '../core/smartSearch';
+import { hasAiKey } from '../core/recap';
+import { countryByCode, genreLabels } from '../core/categories';
+import type { Category } from '../core/xtream';
+import { Meta } from '../ui/Meta';
 
 // Pesquisa única: canais, filmes e séries de uma vez (lib/tv/search_screen.dart).
 
@@ -45,6 +50,8 @@ export function Search() {
   const [movies, setMovies] = useState<VodItem[] | null>(null);
   const [series, setSeries] = useState<VodItem[] | null>(null);
   const [failed, setFailed] = useState<Kind[]>([]);
+  const cats = useRef<Record<Kind, Category[]>>({ live: [], movie: [], series: [] });
+  const [ai, setAi] = useState<{ for: string; busy?: boolean; error?: string; q?: SmartQuery; res?: SmartResults; programs?: ProgramHit[] } | null>(null);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -67,9 +74,21 @@ export function Search() {
 
   useEffect(() => {
     const fail = (k: Kind) => () => setFailed((f) => [...f, k]);
-    loadLive(client).then((d) => setChannels(filterAllowed(app, d.channels, d.categories).items), fail('live'));
-    loadVod(client, 'movie').then((d) => setMovies(filterAllowed(app, d.items, d.categories).items), fail('movie'));
-    loadVod(client, 'series').then((d) => setSeries(filterAllowed(app, d.items, d.categories).items), fail('series'));
+    loadLive(client).then((d) => {
+      const ok = filterAllowed(app, d.channels, d.categories);
+      cats.current.live = ok.categories;
+      setChannels(ok.items);
+    }, fail('live'));
+    loadVod(client, 'movie').then((d) => {
+      const ok = filterAllowed(app, d.items, d.categories);
+      cats.current.movie = ok.categories;
+      setMovies(ok.items);
+    }, fail('movie'));
+    loadVod(client, 'series').then((d) => {
+      const ok = filterAllowed(app, d.items, d.categories);
+      cats.current.series = ok.categories;
+      setSeries(ok.items);
+    }, fail('series'));
     return () => clearTimeout(timer.current);
   }, []);
 
@@ -80,6 +99,27 @@ export function Search() {
   };
 
   const searching = normalizeForSearch(query).length > 0;
+  const sentence = searching && looksLikeSentence(query);
+  const aiReady = hasAiKey();
+  // Pergunta à IA: a frase vira filtros; a procura é feita aqui, no catálogo da TV.
+  const askAi = (text: string) => {
+    if (!aiReady) return app.push({ name: 'settings' });
+    setAi({ for: text, busy: true });
+    askSmart(text)
+      .then((q) => {
+        const res = applySmart(q, {
+          channels: channels ? { items: channels, categories: cats.current.live } : undefined,
+          movies: movies ? { items: movies, categories: cats.current.movie } : undefined,
+          series: series ? { items: series, categories: cats.current.series } : undefined,
+        });
+        const programs: ProgramHit[] = [];
+        if (guide) for (const term of q.programs) for (const h of guide.search(term)) if (byGuideId.has(h.xmltvId) && programs.length < 40 && !programs.includes(h)) programs.push(h);
+        setAi({ for: text, q, res, programs });
+        setTimeout(() => setFocus('search-first'), 50);
+      })
+      .catch((e: Error) => setAi({ for: text, error: e.message === 'sem-chave' ? tr('Falta a chave Gemini ou Groq em Definições > Chaves de API.') : tr('A IA não respondeu ({0}). Tente outra vez.', e.message) }));
+  };
+  const aiDone = ai && ai.for === query && ai.res ? ai : null;
   const results = useMemo(
     () => ({
       live: searching && channels ? searchByName(channels, query, 60) : [],
@@ -89,12 +129,13 @@ export function Search() {
     }),
     [query, channels, movies, series, byGuideId],
   );
+  const shown = aiDone ? { ...aiDone.res!, program: aiDone.programs ?? [] } : results;
   const loaded: Record<Kind, boolean> = { live: !!channels, movie: !!movies, series: !!series };
   const status = (['live', 'movie', 'series'] as Kind[]).every((k) => loaded[k] || failed.includes(k))
     ? ''
     : (['live', 'movie', 'series'] as Kind[]).map((k) => (loaded[k] ? `${tr(labels[k])} ✓` : failed.includes(k) ? tr('{0} indisponível', tr(labels[k])) : tr('{0} a carregar…', tr(labels[k])))).join(' · ');
-  const order = (['live', 'movie', 'series'] as Kind[]).filter((k) => results[k].length);
-  const total = order.reduce((n, k) => n + results[k].length, 0) + results.program.length;
+  const order = (['live', 'movie', 'series'] as Kind[]).filter((k) => shown[k].length);
+  const total = order.reduce((n, k) => n + shown[k].length, 0) + shown.program.length;
   const now = Date.now();
   const when = (h: ProgramHit) =>
     h.program.start.getTime() <= now ? tr('Agora') : `${sameDay(h.program.start) ? '' : tr('Amanhã') + ' '}${formatTime(h.program.start)}`;
@@ -113,7 +154,9 @@ export function Search() {
             onSubmit={() => {
               clearTimeout(timer.current);
               setQuery(text);
-              setTimeout(() => setFocus('search-first'), 50);
+              // Frase ditada ao microfone ou escrita: pergunta logo à IA.
+              if (looksLikeSentence(text) && aiReady) askAi(text);
+              else setTimeout(() => setFocus('search-first'), 50);
             }}
           />
           {status && (
@@ -138,27 +181,45 @@ export function Search() {
                   </>
                 )}
               </>
-            ) : !total && !status ? (
+            ) : null}
+            {sentence && (
+              <ResultRow
+                focusKey={aiDone ? undefined : 'search-ai'}
+                title={ai?.for === query && ai.busy ? tr('A perguntar à IA…') : tr('Perguntar à IA: “{0}”', query.trim())}
+                subtitle={
+                  ai?.for === query && ai.error
+                    ? ai.error
+                    : aiReady
+                      ? tr('Percebe pedidos como “comédias portuguesas recentes” ou “o jogo do Benfica hoje”.')
+                      : tr('Precisa de uma chave Gemini ou Groq: Definições > Chaves de API.')
+                }
+                logo=""
+                icon="auto_awesome"
+                onPress={() => askAi(query)}
+              />
+            )}
+            {aiDone?.q && <AiFilters q={aiDone.q} />}
+            {!searching ? null : !total && !status ? (sentence && !aiDone ? null :
               <div className="pt-10 text-center text-[15px] text-muted">{tr('Nada encontrado para “{0}”.', query.trim())}</div>
             ) : (
               order.map((k, ki) => (
                 <div key={k}>
                   <div className="flex items-center px-4 pt-4 pb-1 text-[15px] font-semibold text-muted">
                     <Icon name={icons[k]} size={18} className="mr-2" />
-                    {tr(labels[k])} ({results[k].length})
+                    {tr(labels[k])} ({shown[k].length})
                   </div>
                   {k === 'live'
-                    ? results.live.map((c, i) => (
+                    ? shown.live.map((c, i) => (
                         <ResultRow
                           key={c.id}
                           focusKey={ki === 0 && i === 0 ? 'search-first' : undefined}
                           title={c.name}
                           logo={c.logo}
                           icon="live_tv"
-                          onPress={() => app.push({ name: 'player', channels: results.live, index: i })}
+                          onPress={() => app.push({ name: 'player', channels: shown.live, index: i })}
                         />
                       ))
-                    : results[k].map((it, i) => (
+                    : shown[k].map((it, i) => (
                         <ResultRow
                           key={it.id}
                           focusKey={ki === 0 && i === 0 ? 'search-first' : undefined}
@@ -171,13 +232,13 @@ export function Search() {
                 </div>
               ))
             )}
-            {searching && results.program.length > 0 && (
+            {searching && shown.program.length > 0 && (
               <div>
                 <div className="flex items-center px-4 pt-4 pb-1 text-[15px] font-semibold text-muted">
                   <Icon name="calendar_today" size={18} className="mr-2" />
-                  {tr('Programas')} ({results.program.length})
+                  {tr('Programas')} ({shown.program.length})
                 </div>
-                {results.program.map((h, i) => {
+                {shown.program.map((h, i) => {
                   const ch = byGuideId.get(h.xmltvId)!;
                   return (
                     <ResultRow
@@ -198,5 +259,19 @@ export function Search() {
         </div>
       </div>
     </FocusContext.Provider>
+  );
+}
+
+/** O que a IA percebeu do pedido, para a pessoa confirmar. */
+function AiFilters({ q }: { q: SmartQuery }) {
+  const kinds = q.kinds.map((k) => tr(labels[k]));
+  const countries = q.countries.map((c) => countryByCode(c)?.name ?? c);
+  const genres = q.channelGenres.map((g) => tr(genreLabels[g]));
+  const years = q.yearFrom || q.yearTo ? `${q.yearFrom ?? '…'}–${q.yearTo ?? '…'}` : '';
+  return (
+    <div className="flex items-center px-4 pt-3 pb-1 text-[14px] text-[var(--c-dim)]">
+      <Icon name="auto_awesome" size={18} className="mr-2 flex-none" style={{ color: 'var(--c-primary)' }} />
+      <Meta parts={[...kinds, ...genres, ...countries, years, q.minRating ? tr('nota {0}+', q.minRating) : '']} />
+    </div>
   );
 }

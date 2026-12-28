@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.0
+
+- Pesquisa inteligente: diga ao microfone do comando (ou escreva) um pedido como "comédias portuguesas recentes" ou "o jogo do Benfica hoje" e carregue em OK. A IA (a sua chave Gemini ou Groq) percebe o pedido e a app mostra os filmes, séries, canais e programas do Guia que encaixam. A IA só recebe a frase, nunca a sua lista nem a conta.
+
 ## 0.43.0
 
 - Filmes e Séries (como a Netflix): ao parar o cursor num título das filas, o painel de cima mostra esse título (imagem, ano, duração, resumo). Nos filmes, passados uns segundos, o filme começa a passar sem som nesse painel. Desliga-se em Definições > Aparência > Pré-visualizar filmes.
