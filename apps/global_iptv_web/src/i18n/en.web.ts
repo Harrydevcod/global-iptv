@@ -507,4 +507,5 @@ export const enWeb: Record<string, string> = {
   "Contas guardadas": "Saved accounts",
   "{0} em direto": "{0} live",
   "Novidades em Filmes": "New movies",
+  "A carregar episódios…": "Loading episodes…",
 };

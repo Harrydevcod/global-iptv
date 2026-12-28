@@ -1,4 +1,4 @@
-import { ReceivedNote } from '../ui/ReceivedNote';
+import { SkeletonPosters } from '../ui/Skeleton';
 import { sizedImage } from '../core/imageSize';
 import { becauseYouWatched, categoryAffinity, pickedForYou, sortByAffinity } from '../core/recommend';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +19,6 @@ import { Icon } from '../ui/Icon';
 import { focusFrame, PosterArt, PosterCard, PosterRow, POSTER_H, POSTER_W } from '../ui/Poster';
 import { Meta } from '../ui/Meta';
 import { PinDialog } from '../ui/PinDialog';
-import { Spinner } from '../ui/Spinner';
 import { VirtualGrid } from '../ui/VirtualGrid';
 import { LazyRow } from '../ui/LazyRow';
 import { tr } from '../i18n';
@@ -169,7 +168,10 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
 
   if (!item) return null;
   const info = infos[item.id];
-  const image = info?.backdrop || info?.poster || item.cover;
+  // Imagem larga só quando existe; uma capa ao alto esticada fica desfocada,
+  // por isso aparece inteira, à direita, como um cartaz.
+  const wide = info?.backdrop || '';
+  const poster = info?.poster || item.cover;
   const metaParts = [info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '', info?.genre ?? ''];
   const step = (d: number) => setIndex((i) => (i + d + items.length) % items.length);
   return (
@@ -178,8 +180,13 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
         {/* Área da imagem; com o destaque a tocar fica transparente (o vídeo está por baixo). */}
         {live && <div className="absolute left-0 top-0 h-full bg-[var(--c-bg-deep)]" style={{ width: '30%' }} />}
         <div ref={art} className="absolute right-0 top-0 h-full" style={{ width: '70%' }}>
-          {image && !live && <img key={image} src={sizedImage(image, 1280)} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
+          {wide && !live && <img key={wide} src={sizedImage(wide, 1280)} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />}
         </div>
+        {!wide && !live && (
+          <div className="absolute top-[28px]" style={{ right: 40, boxShadow: '0 18px 40px -14px var(--c-black-70)', borderRadius: 12 }}>
+            <PosterArt bare item={{ name: info?.title || item.name, cover: poster, rating: '' }} width={163} height={244} />
+          </div>
+        )}
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep-95) 0%, var(--c-bg-deep-60) 45%, var(--c-bg-deep-00) 85%)' }} />
         <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 50%)' }} />
         <div className="absolute left-0 bottom-0 max-w-[620px]" style={{ padding: '28px 36px 32px 36px' }}>
@@ -471,11 +478,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
           />
         </div>
         {loading ? (
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <Spinner />
-            <div className="mt-4 text-[15px] text-muted">{tr(w.loading)}</div>
-            <ReceivedNote />
-          </div>
+          <SkeletonPosters text={tr(w.loading)} />
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />
         ) : !all.length ? (

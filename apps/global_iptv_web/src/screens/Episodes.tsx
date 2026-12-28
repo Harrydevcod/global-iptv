@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SkeletonList } from '../ui/Skeleton';
 import { useApp, useProgressVersion } from '../app/state';
 import type { VodItem } from '../core/xtream';
 import { XtreamError } from '../core/xtream';
@@ -169,8 +170,13 @@ export function Episodes({ series }: { series: VodItem }) {
         {error ? (
           <ErrorCard message={error} onRetry={() => void load()} />
         ) : !groups ? (
-          <div className="flex-1 flex items-center justify-center">
-            <Spinner />
+          <div className="flex-1 min-h-0 flex" style={{ padding: 24 }}>
+            <div className="flex-none w-[220px]">
+              <PosterArt item={series} width={220} height={330} />
+            </div>
+            <div className="ml-8 flex-1 min-w-0 flex flex-col">
+              <SkeletonList rows={6} text={tr('A carregar episódios…')} />
+            </div>
           </div>
         ) : (
           <div className="flex-1 min-h-0 flex" style={{ padding: 24 }}>

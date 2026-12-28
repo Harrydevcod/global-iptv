@@ -3,6 +3,12 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.42.0
+
+- Filmes e Séries: quando o título não tem imagem larga, o destaque mostra a capa inteira à direita (antes ficava vazio ou com a capa esticada e desfocada).
+- Detalhes: imagem de fundo grande à direita, título e resumo maiores e mais arrumados.
+- Esperas: canais, filmes e episódios mostram a forma da lista a chegar, em vez da roda a girar.
+
 ## 0.41.0
 
 - Início com conteúdo a sério: fila de canais do seu país em direto (pelos países escolhidos em Definições, senão Cabo Verde) e "Novidades em Filmes".

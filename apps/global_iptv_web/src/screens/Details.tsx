@@ -49,7 +49,8 @@ export function Details({ item }: { item: VodItem }) {
     return all.filter((i) => i.categoryId === item.categoryId && i.id !== item.id).slice(0, 20);
   }, []);
 
-  const backdrop = info?.backdrop || info?.poster || item.cover;
+  // Fundo só com imagem larga; a capa ao alto já aparece à esquerda.
+  const backdrop = info?.backdrop || '';
   const meta = <Meta parts={[info?.year || (item.year ? String(item.year) : ''), info?.duration ?? '']} rating={ratingOf(item)} />;
   const fact = (label: string, value?: string) =>
     value ? (
@@ -69,9 +70,15 @@ export function Details({ item }: { item: VodItem }) {
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="relative w-full h-full overflow-hidden">
-        {backdrop && <img src={sizedImage(backdrop, 1280)} alt="" className="absolute left-0 top-0 w-full h-full" style={{ objectFit: 'cover', opacity: 0.45 }} />}
-        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep-40) 100%)' }} />
+      <div ref={ref} className="relative w-full h-full overflow-hidden" style={{ background: 'var(--c-bg-deep)' }}>
+        {backdrop && (
+          <div className="absolute right-0 top-0 h-[460px]" style={{ width: '72%' }}>
+            <img src={sizedImage(backdrop, 1280)} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center', opacity: 0.85 }} />
+          </div>
+        )}
+        {/* Véus só para ler o texto por cima da imagem. */}
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(90deg, var(--c-bg-deep) 0%, var(--c-bg-deep-95) 30%, var(--c-bg-deep-60) 60%, var(--c-bg-deep-00) 100%)' }} />
+        <div className="absolute left-0 top-0 w-full h-full" style={{ background: 'linear-gradient(0deg, var(--c-bg-deep) 0%, var(--c-bg-deep) 36%, var(--c-bg-deep-00) 64%)' }} />
         <div className="absolute left-0 top-0 w-full h-full overflow-y-auto">
           <div className="h-14 flex items-center px-1">
             <IconButton icon="arrow_back" onPress={app.back} />
@@ -80,9 +87,9 @@ export function Details({ item }: { item: VodItem }) {
             <div className="flex-none">
               <PosterArt bare item={{ ...item, rating: '', name: info?.title || item.name, cover: info?.poster || item.cover }} width={220} height={330} />
             </div>
-            <div className="ml-10 flex-1 min-w-0">
-              <div className="text-[36px] font-extrabold leading-[1.1] tracking-[-0.5px]">{info?.title || item.name}</div>
-              <div className="mt-2 text-[15px] text-[var(--c-ink-2)]">{meta}</div>
+            <div className="ml-10 flex-1 min-w-0 max-w-[720px]">
+              <div className="text-[40px] font-extrabold leading-[1.1] tracking-[-0.5px]">{info?.title || item.name}</div>
+              <div className="mt-3 text-[16px] text-[var(--c-ink-2)]">{meta}</div>
               {!series && started && (
                 <div className="mt-3 h-1 w-[280px] rounded-sm bg-[var(--c-white-20)]">
                   <div className="h-1 rounded-sm bg-primary-fill" style={{ width: `${Math.round(done * 100)}%` }} />
@@ -132,10 +139,10 @@ export function Details({ item }: { item: VodItem }) {
                     <div className="h-1 w-1/3 bg-primary-fill animate-pulse motion-reduce:animate-none" />
                   </div>
                 ) : (
-                  info?.plot && <div className="text-[16px] leading-[1.45]">{info.plot}</div>
+                  info?.plot && <div className="text-[17px] leading-[1.5] text-[var(--c-ink)]" style={{ display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{info.plot}</div>
                 )}
                 {fact(tr('Género'), info?.genre)}
-                {fact('Elenco', info?.cast)}
+                {fact(tr('Elenco'), info?.cast)}
                 {fact(tr('Realização'), info?.director)}
               </div>
             </div>

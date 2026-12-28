@@ -1,4 +1,4 @@
-import { ReceivedNote } from '../ui/ReceivedNote';
+import { SkeletonList } from '../ui/Skeleton';
 import { liveReturn } from '../core/liveReturn';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pickVersion } from '../core/quality';
@@ -497,11 +497,7 @@ function LiveTab() {
       <div className="flex-1 min-w-0 flex flex-col">
         <CatalogTopBar tab={0} onRefresh={() => void load(true)} updated={data ? tr('Atualizado às {0}', formatTime(data.at)) : ''} />
         {loading ? (
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <Spinner />
-            <div className="mt-4 text-[15px] text-muted">{tr('A carregar canais…')}</div>
-            <ReceivedNote />
-          </div>
+          <SkeletonList text={tr('A carregar canais…')} />
         ) : error ? (
           <ErrorCard message={error} onRetry={() => void load(true)} />
         ) : (
