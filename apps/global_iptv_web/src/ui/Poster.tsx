@@ -53,8 +53,8 @@ export function focusFrame(focused: boolean): React.CSSProperties {
   };
 }
 
-export function PosterCard({ item, progress, onPress, focusKey }: { item: VodItem; progress?: number; onPress(): void; focusKey?: string }) {
-  const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress });
+export function PosterCard({ item, progress, onPress, focusKey, onFocus }: { item: VodItem; progress?: number; onPress(): void; focusKey?: string; onFocus?: (el?: HTMLElement) => void }) {
+  const { ref, focused } = useTv<HTMLDivElement>({ focusKey, onEnterPress: onPress, onFocus: (layout) => onFocus?.(layout.node as HTMLElement | undefined) });
   return (
     <div ref={ref} onClick={onPress} className="flex-none" style={{ ...focusFrame(focused), width: POSTER_W, height: POSTER_H }}>
       <PosterArt item={item} progress={progress} />
@@ -77,7 +77,7 @@ export function PosterRow({ title, children, onMore, id }: { title: string; chil
   }, [hasFocusedChild]);
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={box} className="pt-3">
+      <div ref={box} data-row="" className="pt-3">
         <div className="flex items-center h-10 pl-2">
           <span className="text-[22px] font-extrabold" style={{ color: hasFocusedChild ? 'var(--c-white)' : 'var(--c-ink-2)', transition: 'color 160ms' }}>{title}</span>
           {onMore && (

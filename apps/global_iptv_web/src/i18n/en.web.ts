@@ -508,4 +508,6 @@ export const enWeb: Record<string, string> = {
   "{0} em direto": "{0} live",
   "Novidades em Filmes": "New movies",
   "A carregar episódios…": "Loading episodes…",
+  "Em Filmes, o destaque e o título em que parar nas filas passam sem som depois de uns segundos.": "In Movies, the featured title and the one you stop on in the rows play muted after a few seconds.",
+  "Pré-visualizar filmes": "Preview movies",
 };

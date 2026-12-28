@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.43.0
+
+- Filmes e Séries (como a Netflix): ao parar o cursor num título das filas, o painel de cima mostra esse título (imagem, ano, duração, resumo). Nos filmes, passados uns segundos, o filme começa a passar sem som nesse painel. Desliga-se em Definições > Aparência > Pré-visualizar filmes.
+
 ## 0.42.0
 
 - Filmes e Séries: quando o título não tem imagem larga, o destaque mostra a capa inteira à direita (antes ficava vazio ou com a capa esticada e desfocada).

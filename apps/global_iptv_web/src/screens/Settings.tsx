@@ -730,7 +730,7 @@ export function SettingsScreen() {
                   ]}
                 />
               </Row>
-              <Row icon="movie" title={tr('Destaque a tocar sozinho')} subtitle={tr('Em Filmes, o filme em destaque começa a passar sem som depois de 3 s.')}>
+              <Row icon="movie" title={tr('Pré-visualizar filmes')} subtitle={tr('Em Filmes, o destaque e o título em que parar nas filas passam sem som depois de uns segundos.')}>
                 <Segmented<string>
                   className="w-[220px]"
                   focusPrefix="heroprev"

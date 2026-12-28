@@ -64,23 +64,17 @@ export function usePlayItem() {
 
 /* ---------- destaque ---------- */
 
-function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; onFocusKey(k: string): void }) {
+/**
+ * Filme a passar sem som num retângulo (art) depois de `delay` ms parado no
+ * mesmo título; 30 s no máximo e volta à imagem. Desligável em Definições.
+ */
+function useMutedPreview(it: VodItem | undefined, active: boolean, art: React.RefObject<HTMLDivElement>, delay: number) {
   const app = useApp();
-  const open = useOpenItem();
-  const play = usePlayItem();
-  const [index, setIndex] = useState(0);
-  const [infos, setInfos] = useState<Record<string, VodInfo>>({});
-  const lastKey = useRef(0);
-  const { ref, focusKey, hasFocusedChild } = useTv<HTMLDivElement>({ focusKey: 'hero', trackChildren: true, saveLastFocusedChild: true, focusable: true, scroll: false });
-  const item = items[index];
-  const art = useRef<HTMLDivElement>(null);
-  // Destaque a tocar sozinho (como a Netflix): filmes, sem som, depois de 3 s
-  // parado no mesmo título; 30 s no máximo e volta à imagem.
   const [live, setLive] = useState(false);
   const previewing = useRef(false);
   useEffect(() => {
-    const it = items[index];
-    if (!it || !hasFocusedChild || kind !== 'movie' || !app.settings.heroPreview || !app.client || video.state.active) return;
+    setLive(false);
+    if (!it || !active || !app.settings.heroPreview || !app.client || video.state.active) return;
     let url: string;
     try {
       url = wrapUrl(it.url ?? app.client.vodUrl(it));
@@ -107,8 +101,8 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
         onEnded: () => stopPreview(),
       });
       video.setMuted(true);
-    }, 3000);
-    const end = setTimeout(() => stopPreview(), 33000);
+    }, delay);
+    const end = setTimeout(() => stopPreview(), delay + 30000);
     function stopPreview() {
       clearTimeout(end);
       setLive(false);
@@ -123,8 +117,76 @@ function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; on
       clearTimeout(end);
       if (started) stopPreview();
     };
-  }, [index, items, kind, app.settings.heroPreview, hasFocusedChild]);
+  }, [it?.id, active, app.settings.heroPreview]);
+  return { live, previewing };
+}
 
+/**
+ * Painel fixo por cima das filas (como a Netflix na TV): mostra o título em
+ * foco; depois de uns segundos parado, o filme passa sem som à direita.
+ */
+function Spotlight({ item, kind }: { item: VodItem; kind: VodKind }) {
+  const app = useApp();
+  const [info, setInfo] = useState<{ id: string; info: VodInfo } | null>(null);
+  const art = useRef<HTMLDivElement>(null);
+  const { live } = useMutedPreview(item, kind === 'movie', art, 2500);
+  useEffect(() => {
+    let alive = true;
+    const client = app.client;
+    if (!client) return;
+    loadInfo(client, item)
+      .then((i) => alive && setInfo({ id: item.id, info: i }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [item.id]);
+  const i = info?.id === item.id ? info.info : undefined;
+  const wide = i?.backdrop || '';
+  const metaParts = [i?.year || (item.year ? String(item.year) : ''), i?.duration ?? '', i?.genre ?? ''];
+  return (
+    <div className="relative mt-4 h-[214px] flex-none rounded-[18px] overflow-hidden" style={{ background: live ? 'transparent' : 'var(--c-bg-deep)', border: '1px solid var(--c-white-06)' }}>
+      {/* Com o filme a passar, só a parte do texto tem fundo (o vídeo está por baixo da página). */}
+      {live && <div className="absolute left-0 top-0 h-full bg-[var(--c-bg-deep)]" style={{ right: 380 }} />}
+      <div ref={art} className="absolute right-0 top-0 h-full" style={{ width: 380, background: live ? 'transparent' : undefined }}>
+        {!live &&
+          (wide ? (
+            <img key={wide} src={sizedImage(wide, 780)} alt="" className="w-full h-full" style={{ objectFit: 'cover', objectPosition: 'top center' }} />
+          ) : (
+            <div className="absolute top-[14px]" style={{ right: 28 }}>
+              <PosterArt bare item={{ name: i?.title || item.name, cover: i?.poster || item.cover, rating: '' }} width={124} height={186} />
+            </div>
+          ))}
+      </div>
+      {!live && wide && <div className="absolute top-0 h-full" style={{ right: 0, width: 380, background: 'linear-gradient(90deg, var(--c-bg-deep) 0%, var(--c-bg-deep-00) 45%)' }} />}
+      <div className="absolute left-0 top-0 h-full flex flex-col justify-center" style={{ right: 400, padding: '0 28px' }}>
+        <div className="text-[28px] font-extrabold leading-[1.1] tracking-[-0.3px]" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {i?.title || item.name}
+        </div>
+        <Meta className="mt-2 text-[14px] text-[var(--c-ink-2)]" parts={metaParts} rating={ratingOf(item)} />
+        {i?.plot && (
+          <div className="mt-2 text-[14px] leading-[1.4] text-[var(--c-ink-2)]" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+            {i.plot}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Hero({ items, kind, onFocusKey }: { items: VodItem[]; kind: VodKind; onFocusKey(k: string): void }) {
+  const app = useApp();
+  const open = useOpenItem();
+  const play = usePlayItem();
+  const [index, setIndex] = useState(0);
+  const [infos, setInfos] = useState<Record<string, VodInfo>>({});
+  const lastKey = useRef(0);
+  const { ref, focusKey, hasFocusedChild } = useTv<HTMLDivElement>({ focusKey: 'hero', trackChildren: true, saveLastFocusedChild: true, focusable: true, scroll: false });
+  const item = items[index];
+  const art = useRef<HTMLDivElement>(null);
+  // Destaque a tocar sozinho (como a Netflix): filmes, sem som, depois de 3 s
+  // parado no mesmo título; 30 s no máximo e volta à imagem.
+  const { live, previewing } = useMutedPreview(items[index], hasFocusedChild && kind === 'movie', art, 3000);
   const fetchInfo = (i: number) => {
     const it = items[i % items.length];
     if (!it || infos[it.id] || !app.client) return;
@@ -336,6 +398,37 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
     return pickFeatured(view.featuredPool, { liked, fraction });
   }, [data, lockKey]);
 
+  // Título em foco nas filas: o painel de cima mostra-o (como a Netflix).
+  const [spot, setSpot] = useState<VodItem | null>(null);
+  const spotTimer = useRef(0);
+  const rowsBox = useTv<HTMLDivElement>({ focusKey: 'vod-rows', trackChildren: true, saveLastFocusedChild: true, scroll: false });
+  const inRows = rowsBox.hasFocusedChild;
+  useEffect(() => {
+    if (inRows) return;
+    clearTimeout(spotTimer.current);
+    setSpot(null);
+  }, [inRows]);
+  useEffect(() => () => clearTimeout(spotTimer.current), []);
+  const spotEl = useRef<HTMLElement | null>(null);
+  // O painel aparece por cima e encolhe a área das filas: a fila em foco volta à vista.
+  useEffect(() => {
+    if (!spot) return;
+    const t = setTimeout(() => {
+      try {
+        (spotEl.current?.closest('[data-row]') ?? spotEl.current)?.scrollIntoView({ block: 'nearest' });
+      } catch {
+        // segue
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [!!spot]);
+  const focusSpot = (it: VodItem, el?: HTMLElement) => {
+    spotEl.current = el ?? null;
+    clearTimeout(spotTimer.current);
+    // Espera o cursor parar: a passar depressa pelas capas não troca nada.
+    spotTimer.current = window.setTimeout(() => setSpot(it), 600);
+  };
+
   const libV = useLibraryVersion();
   const rows = useMemo(() => {
     const out: { id: string; title: string; items: VodItem[]; categoryId?: string }[] = [];
@@ -484,8 +577,12 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
         ) : !all.length ? (
           <div className="flex-1 flex items-center justify-center text-[16px] text-muted">{tr(w.empty)}</div>
         ) : browsing ? (
+          <>
+          {spot && inRows && <Spotlight item={spot} kind={kind} />}
           <div className="flex-1 min-h-0 overflow-y-auto">
             {featured.length > 0 && <Hero items={featured} kind={kind} onFocusKey={(k) => (lastFocus.current = k)} />}
+            <FocusContext.Provider value={rowsBox.focusKey}>
+            <div ref={rowsBox.ref}>
             {rows.map((r, ri) => (
               <LazyRow key={r.id} eager={ri < 2 || lastFocus.current === `row-${r.id}`}>
               <PosterRow id={r.id} title={r.title} onMore={r.categoryId ? () => choose('cat:' + r.categoryId) : undefined}>
@@ -494,6 +591,7 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
                     key={it.id}
                     item={it}
                     progress={fraction(it)}
+                    onFocus={(el) => focusSpot(it, el)}
                     onPress={() => {
                       lastFocus.current = `row-${r.id}`;
                       openItem(it);
@@ -503,8 +601,11 @@ export function VodTab({ kind, tab }: { kind: VodKind; tab: 1 | 2 }) {
               </PosterRow>
               </LazyRow>
             ))}
+            </div>
+            </FocusContext.Provider>
             <div className="h-6" />
           </div>
+          </>
         ) : filtered.length ? (
           <div className="mt-3 flex-1 min-h-0">{grid}</div>
         ) : (
