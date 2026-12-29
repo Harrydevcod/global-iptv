@@ -1,14 +1,12 @@
 {
-  "build": 1798481066,
-  "version": "0.44.2",
-  "commit": "fb2933d",
-  "file": "app-1798481066.js",
-  "size": 1688104,
-  "sig": "FlvcJAYE88uGd7p0iym+8bA2H/B7nP4AAc/iy2B9ETEptBxQ2/7XnTCqb4pY58/WYKTz0y2NFrvXa//CJxk7Cw==",
+  "build": 1798548592,
+  "version": "0.44.3",
+  "commit": "4c3d969",
+  "file": "app-1798548592.js",
+  "size": 1690080,
+  "sig": "SVZPwq/PCpkLfx97NXAR0KLYsW7wiQ3xD+XMOZ3RC7tFagLIRiuoeJyb9CrX8O7WaftI1zq7NqJrUPxzxZPgDw==",
   "shell": 1,
   "notes": [
-    "Revisão visual de todos os ecrãs com nomes compridos e listas grandes.",
-    "Início: canais sem logótipo mostram sempre o nome por baixo (antes só se via \"CDT, CDT, CDT\" até pôr o foco).",
-    "Guia de TV: o nome do programa a dar começa depois da linha laranja de \"agora\", que tapava a primeira letra."
+    "Pesquisa inteligente mais robusta: carregar OK várias vezes faz só uma pergunta; uma resposta atrasada já não apaga a pergunta nova; sair da Pesquisa a meio não muda o foco noutro ecrã; sem resposta em 20 s mostra aviso em vez de ficar preso; mensagens claras para chave recusada, limite de pedidos e pedido não percebido."
   ]
 }
