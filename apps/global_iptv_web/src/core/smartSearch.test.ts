@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySmart, looksLikeSentence, parseSmart, smartMessages, type SmartQuery } from './smartSearch';
+import { applySmart, askSmart, looksLikeSentence, parseSmart, smartMessages, type SmartQuery } from './smartSearch';
 import type { Channel, VodItem } from './xtream';
 
 const vod = (id: string, name: string, categoryId: string, year: number, rating = '7', added = 0): VodItem => ({ id, name, kind: 'movie', ext: 'mp4', categoryId, cover: '', rating, added, year });
@@ -60,5 +60,36 @@ describe('pesquisa inteligente', () => {
     const m = smartMessages('  jogo do Benfica hoje ', new Date('2026-12-28T12:00:00Z'));
     expect(m[0].content).toContain('2026-12-28');
     expect(m[1].content).toBe('jogo do Benfica hoje');
+  });
+});
+
+describe('askSmart falhas', () => {
+  const withKey = async () => {
+    const mem = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    } as Storage;
+    const k = await import('./apiKeys');
+    (await import('./secretStore')).resetKeyCache();
+    k.resetVaultCache();
+    k.setKey('groq', 'gsk_' + 'b'.repeat(52));
+  };
+  it('desiste ao fim do tempo', async () => {
+    await withKey();
+    const never = () => new Promise<never>(() => {});
+    await expect(askSmart('frase que nunca responde', never, new Date(), 30)).rejects.toMatchObject({ reason: 'tempo' });
+  });
+  it('429 e 401 têm motivo próprio', async () => {
+    await withKey();
+    const st = (status: number) => async () => ({ status, bytes: async () => new Uint8Array() });
+    await expect(askSmart('limite de pedidos aqui', st(429))).rejects.toMatchObject({ reason: 'limite' });
+    await expect(askSmart('chave errada aqui mesmo', st(401))).rejects.toMatchObject({ reason: 'chave' });
+  });
+  it('resposta sem JSON = não percebeu', async () => {
+    await withKey();
+    const body = new TextEncoder().encode(JSON.stringify({ choices: [{ message: { content: 'não sei' } }] }));
+    await expect(askSmart('pedido que a ia nao percebe', async () => ({ status: 200, bytes: async () => body }))).rejects.toMatchObject({ reason: 'percebeu' });
   });
 });

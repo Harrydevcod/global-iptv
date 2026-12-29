@@ -190,22 +190,43 @@ export function applySmart(q: SmartQuery, data: SmartCatalog): SmartResults {
 const cache = new Map<string, SmartQuery>();
 
 /** Pergunta à IA. Lança Error('sem-chave') ou Error com texto para mostrar. */
-export async function askSmart(text: string, http: Fetcher = defaultFetcher, today = new Date()): Promise<SmartQuery> {
+export type SmartFailure = 'sem-chave' | 'chave' | 'limite' | 'tempo' | 'rede' | 'servico' | 'percebeu';
+export class SmartError extends Error {
+  constructor(readonly reason: SmartFailure, readonly status?: number) {
+    super(reason);
+  }
+}
+
+export async function askSmart(text: string, http: Fetcher = defaultFetcher, today = new Date(), timeoutMs = 20000): Promise<SmartQuery> {
   const key = normalizeForSearch(text);
   const hit = cache.get(key);
   if (hit) return hit;
   const s = loadSubtitleSettings();
-  if (!s.aiKey.trim()) throw new Error('sem-chave');
+  if (!s.aiKey.trim()) throw new SmartError('sem-chave');
   const engine = engines[s.aiEngine];
-  const res = await http(engine.endpoint, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${s.aiKey.trim()}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: engine.model, temperature: 0.1, messages: smartMessages(text, today) }),
+  // Sem resposta em 20 s desiste: o ecrã não pode ficar preso em "A perguntar à IA…".
+  const res = await Promise.race([
+    http(engine.endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${s.aiKey.trim()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: engine.model, temperature: 0.1, messages: smartMessages(text, today) }),
+    }),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new SmartError('tempo')), timeoutMs)),
+  ]).catch((e) => {
+    throw e instanceof SmartError ? e : new SmartError('rede');
   });
-  if (res.status !== 200) throw new Error(`IA ${res.status}`);
-  const data = JSON.parse(new TextDecoder().decode(await res.bytes())) as { choices?: { message?: { content?: string } }[] };
-  const q = parseSmart(data.choices?.[0]?.message?.content ?? '');
-  if (!q) throw new Error('A IA não percebeu o pedido.');
+  if (res.status === 401 || res.status === 403) throw new SmartError('chave');
+  if (res.status === 429) throw new SmartError('limite');
+  if (res.status !== 200) throw new SmartError('servico', res.status);
+  let content = '';
+  try {
+    const data = JSON.parse(new TextDecoder().decode(await res.bytes())) as { choices?: { message?: { content?: string } }[] };
+    content = data.choices?.[0]?.message?.content ?? '';
+  } catch {
+    throw new SmartError('percebeu');
+  }
+  const q = parseSmart(content);
+  if (!q) throw new SmartError('percebeu');
   cache.set(key, q);
   return q;
 }

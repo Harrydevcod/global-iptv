@@ -517,4 +517,9 @@ export const enWeb: Record<string, string> = {
   "Falta a chave Gemini ou Groq em Definições > Chaves de API.": "Missing a Gemini or Groq key in Settings > API keys.",
   "A IA não respondeu ({0}). Tente outra vez.": "The AI did not answer ({0}). Try again.",
   "nota {0}+": "rating {0}+",
+  'A chave de IA foi recusada. Verifique-a em Definições > Chaves de API.': 'The AI key was rejected. Check it in Settings > API keys.',
+  'A IA tem demasiados pedidos agora. Espere um minuto e tente outra vez.': 'The AI is getting too many requests right now. Wait a minute and try again.',
+  'A IA demorou demasiado a responder. Tente outra vez.': 'The AI took too long to answer. Try again.',
+  'A IA não percebeu o pedido. Experimente dizer de outra forma.': 'The AI did not understand the request. Try saying it another way.',
+  'Sem ligação à IA. Verifique a internet e tente outra vez.': 'Could not reach the AI. Check the internet and try again.',
 };

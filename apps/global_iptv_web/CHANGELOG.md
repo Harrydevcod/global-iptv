@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.3
+
+- Pesquisa inteligente mais robusta: carregar OK várias vezes faz só uma pergunta; uma resposta atrasada já não apaga a pergunta nova; sair da Pesquisa a meio não muda o foco noutro ecrã; sem resposta em 20 s mostra aviso em vez de ficar preso; mensagens claras para chave recusada, limite de pedidos e pedido não percebido.
+
 ## 0.44.2
 
 - Revisão visual de todos os ecrãs com nomes compridos e listas grandes.

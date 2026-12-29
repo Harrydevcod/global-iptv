@@ -16,7 +16,7 @@ import { tr } from '../i18n';
 import { formatTime } from '../core/epg';
 import { currentGuide, onGuideChange } from '../core/xmltvSource';
 import type { ProgramHit } from '../core/xmltv';
-import { applySmart, askSmart, looksLikeSentence, type SmartQuery, type SmartResults } from '../core/smartSearch';
+import { applySmart, askSmart, looksLikeSentence, SmartError, type SmartQuery, type SmartResults } from '../core/smartSearch';
 import { hasAiKey } from '../core/recap';
 import { countryByCode, genreLabels } from '../core/categories';
 import type { Category } from '../core/xtream';
@@ -102,11 +102,18 @@ export function Search() {
   const sentence = searching && looksLikeSentence(query);
   const aiReady = hasAiKey();
   // Pergunta à IA: a frase vira filtros; a procura é feita aqui, no catálogo da TV.
+  // Cada pergunta tem um número: uma resposta atrasada de uma pergunta antiga não apaga a nova,
+  // e depois de sair do ecrã nada muda nem rouba o foco.
+  const askSeq = useRef(0);
+  useEffect(() => () => void (askSeq.current = -1), []);
   const askAi = (text: string) => {
     if (!aiReady) return app.push({ name: 'settings' });
+    if (ai?.busy && ai.for === text) return;
+    const seq = ++askSeq.current;
     setAi({ for: text, busy: true });
     askSmart(text)
       .then((q) => {
+        if (seq !== askSeq.current) return;
         const res = applySmart(q, {
           channels: channels ? { items: channels, categories: cats.current.live } : undefined,
           movies: movies ? { items: movies, categories: cats.current.movie } : undefined,
@@ -117,7 +124,10 @@ export function Search() {
         setAi({ for: text, q, res, programs });
         setTimeout(() => setFocus('search-first'), 50);
       })
-      .catch((e: Error) => setAi({ for: text, error: e.message === 'sem-chave' ? tr('Falta a chave Gemini ou Groq em Definições > Chaves de API.') : tr('A IA não respondeu ({0}). Tente outra vez.', e.message) }));
+      .catch((e: unknown) => {
+        if (seq !== askSeq.current) return;
+        setAi({ for: text, error: smartErrorText(e) });
+      });
   };
   const aiDone = ai && ai.for === query && ai.res ? ai : null;
   const results = useMemo(
@@ -274,4 +284,15 @@ function AiFilters({ q }: { q: SmartQuery }) {
       <Meta parts={[...kinds, ...genres, ...countries, years, q.minRating ? tr('nota {0}+', q.minRating) : '']} />
     </div>
   );
+}
+
+function smartErrorText(e: unknown): string {
+  const r = e instanceof SmartError ? e.reason : 'rede';
+  if (r === 'sem-chave') return tr('Falta a chave Gemini ou Groq em Definições > Chaves de API.');
+  if (r === 'chave') return tr('A chave de IA foi recusada. Verifique-a em Definições > Chaves de API.');
+  if (r === 'limite') return tr('A IA tem demasiados pedidos agora. Espere um minuto e tente outra vez.');
+  if (r === 'tempo') return tr('A IA demorou demasiado a responder. Tente outra vez.');
+  if (r === 'percebeu') return tr('A IA não percebeu o pedido. Experimente dizer de outra forma.');
+  if (r === 'servico') return tr('A IA não respondeu ({0}). Tente outra vez.', String((e as SmartError).status ?? ''));
+  return tr('Sem ligação à IA. Verifique a internet e tente outra vez.');
 }
