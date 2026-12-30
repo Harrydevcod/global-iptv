@@ -242,6 +242,8 @@ class _MediaKitPreviewState extends State<_MediaKitPreview> {
     super.initState();
     // A pré-visualização começa a tocar: o mini-leitor de outro vídeo fecha.
     floatingPlayer.close();
+    // Leitor de outro canal que voltou do ecrã inteiro: fecha (som a dobrar).
+    if (returned == null) previewReturn.clear();
     errors = player.stream.error.listen((_) {
       if (mounted) setState(() => failed = true);
     });

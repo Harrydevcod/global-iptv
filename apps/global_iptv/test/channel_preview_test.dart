@@ -95,6 +95,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(played, ['Canal Dois']);
     expect(find.byKey(const Key('video-teste')), findsNothing);
+
+    // Cliques repetidos durante a passagem: não abre outro leitor nem
+    // outra pré-visualização (som a dobrar).
+    await tester.tap(find.widgetWithText(ListTile, 'Canal Dois'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Canal Dois'));
+    await tester.pumpAndSettle();
+    expect(played, ['Canal Dois']);
+    expect(find.byKey(const Key('video-teste')), findsNothing);
   });
 
   testWidgets('filmes: 1.º toque pré-visualiza, 2.º maximiza', (tester) async {

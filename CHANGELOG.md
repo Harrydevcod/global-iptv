@@ -9,6 +9,14 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.46.2 — Passagem pré-visualização ↔ ecrã inteiro sem som a dobrar
+
+- Cliques repetidos durante a passagem já não abrem outro leitor nem
+  outra pré-visualização (o som ficava duplicado, triplicado…).
+- Um leitor entregue e não usado fecha logo quando começa outro canal.
+- Esc repetido logo depois de sair do leitor já não sai também da lista.
+- Esmaecimento da janela mais curto (cerca de metade do tempo).
+
 ## 0.46.1 — Canal Estável só recebe versões aprovadas
 
 - A app lia só as 30 últimas releases; com a aprovada mais antiga do que

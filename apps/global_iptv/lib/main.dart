@@ -246,6 +246,7 @@ class _GlobalIptvState extends State<GlobalIptv> {
 
   @override
   void dispose() {
+    playerGate.closed();
     appLanguage.removeListener(_languageChanged);
     nightMode.removeListener(_nightChanged);
     super.dispose();
@@ -2754,6 +2755,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     // Outro vídeo a abrir: o mini-leitor anterior fecha.
     if (adopted == null) floatingPlayer.close();
+    // Pré-visualização de outro vídeo entregue e não levada: fecha.
+    if (adopted == null) playerHandoff.clear();
+    playerGate.opened();
     pictureInPicture.inPip.addListener(onPipChanged);
     miniWindow.active.addListener(onMiniChanged);
     unawaited(setupPip());

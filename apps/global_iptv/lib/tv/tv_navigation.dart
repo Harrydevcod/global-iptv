@@ -10,6 +10,7 @@ import 'package:window_manager/window_manager.dart';
 import '../l10n/strings.dart';
 import 'brand.dart';
 import 'floating_player.dart';
+import '../core/player_factory.dart';
 
 /// Cor do contorno do elemento focado (visível a 3 metros da TV).
 const tvFocusColor = Color(0xffffffff);
@@ -70,6 +71,8 @@ class EscapeBackAction extends Action<EscapeBackIntent> {
     if (dismissed != null) return dismissed;
     final navigator = Navigator.maybeOf(focused);
     if (navigator == null) return null;
+    // Esc repetido logo depois de sair do leitor: não sai também da lista.
+    if (playerGate.justChanged) return null;
     if (floatingPlayer.session.value != null && !navigator.canPop()) {
       // Como na TV: no Início, Esc fecha primeiro o mini-leitor.
       floatingPlayer.close();

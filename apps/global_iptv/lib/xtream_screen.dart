@@ -2227,6 +2227,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
 
   /// Ecrã largo + canal: 1.º toque pré-visualiza, 2.º abre em ecrã inteiro.
   void tapItem(XtreamItem item, List<XtreamItem> visible, bool wide) {
+    // Cliques repetidos durante a passagem para o ecrã inteiro.
+    if (playerGate.busy) return;
     if (wide && item.kind != XtreamKind.series && widget.livePreview) {
       if (previewItem?.id == item.id) {
         maximize(item, visible);
@@ -2241,6 +2243,8 @@ class _XtreamScreenState extends State<XtreamScreen> {
   /// Fecha a pré-visualização antes do ecrã inteiro: muitas contas só
   /// aceitam uma ligação de cada vez.
   void maximize(XtreamItem item, List<XtreamItem> visible) {
+    if (playerGate.busy) return;
+    playerGate.opening();
     final entry = previewEntryOf(item);
     if (entry != null) playerHandoff.request(entry.url);
     previewReturn.onOffered = returnListener = (url) {
@@ -3147,6 +3151,7 @@ class _SeasonsViewState extends State<_SeasonsView> {
   /// 1.º toque pré-visualiza; 2.º (ou "Ecrã inteiro") fecha a
   /// pré-visualização e abre o leitor no mesmo ponto.
   void tap(List<XtreamItem> ordered, XtreamItem item, bool withPreview) {
+    if (playerGate.busy) return;
     if (!withPreview) {
       widget.screen.open(context, ordered, item);
       return;
@@ -3159,6 +3164,8 @@ class _SeasonsViewState extends State<_SeasonsView> {
   }
 
   void maximize(List<XtreamItem> ordered, XtreamItem item) {
+    if (playerGate.busy) return;
+    playerGate.opening();
     final entry = entryOf(item);
     if (entry != null) playerHandoff.request(entry.url);
     previewReturn.onOffered = returnListener = (url) {

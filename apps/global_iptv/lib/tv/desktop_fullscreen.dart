@@ -115,7 +115,7 @@ Future<void> windowFade(
   FullScreenBackend wm,
   Future<void> Function() change,
 ) async {
-  const steps = 5;
+  const steps = 3;
   Future<void> fade(double from, double to, int ms) async {
     for (var i = 1; i <= steps; i++) {
       await wm.setOpacity(from + (to - from) * i / steps);
@@ -124,15 +124,15 @@ Future<void> windowFade(
   }
 
   try {
-    await fade(1, 0, 90);
+    await fade(1, 0, 50);
   } catch (_) {}
   try {
     await change();
     // Deixa o Flutter desenhar 2–3 imagens no tamanho novo antes de mostrar.
-    await Future<void>.delayed(const Duration(milliseconds: 70));
+    await Future<void>.delayed(const Duration(milliseconds: 40));
   } finally {
     try {
-      await fade(0, 1, 140);
+      await fade(0, 1, 80);
     } catch (_) {
       await wm.setOpacity(1);
     }
