@@ -48,6 +48,14 @@ class DesktopFullScreen {
     _on = false;
   }
 
+  /// Já não há nenhum leitor aberto: larga o ecrã inteiro mesmo que a
+  /// contagem tenha ficado presa (ex.: dois leitores abertos por engano).
+  Future<void> releaseAll() async {
+    if (!enabled || _holders == 0) return;
+    _holders = 1;
+    await release();
+  }
+
   /// Sair do leitor sem saltos: a janela esmaece, [leave] (fechar o ecrã
   /// do leitor) e a saída do ecrã inteiro acontecem com ela invisível, e a
   /// lista aparece já no tamanho final. Conta como o [release] do leitor.

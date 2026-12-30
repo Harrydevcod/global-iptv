@@ -2263,7 +2263,7 @@ class _XtreamScreenState extends State<XtreamScreen> {
     };
     setState(() => previewItem = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) play(item, visible);
+      if (mounted) play(item, visible, false);
     });
   }
 
@@ -2501,7 +2501,11 @@ class _XtreamScreenState extends State<XtreamScreen> {
           title: Text(w.entry.title),
           subtitle: LinearProgressIndicator(value: w.fraction),
           trailing: Text(formatPosition(w.position)),
-          onTap: () => widget.onPlay(context, w.entry.title, w.entry.url),
+          onTap: () {
+            if (playerGate.tryOpen()) {
+              widget.onPlay(context, w.entry.title, w.entry.url);
+            }
+          },
         ),
     ];
   }
@@ -2745,7 +2749,13 @@ class _XtreamScreenState extends State<XtreamScreen> {
     );
   }
 
-  void play(XtreamItem item, [List<XtreamItem> visible = const []]) {
+  void play(
+    XtreamItem item, [
+    List<XtreamItem> visible = const [],
+    bool gated = true,
+  ]) {
+    // "Ver" clicado várias vezes: um só leitor (não fica outro por baixo).
+    if (gated && !playerGate.tryOpen()) return;
     if (item.kind == XtreamKind.live || item.kind == XtreamKind.movie) {
       final catalog = switchCatalogFor(item);
       if (catalog != null) offerSwitchCatalog(catalog);

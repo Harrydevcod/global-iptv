@@ -9,6 +9,15 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.46.3 — Ecrã inteiro nunca fica preso ao voltar
+
+- Corrige a 0.46.2: depois de abrir um leitor, a lista deixava de
+  responder aos cliques.
+- "Ver" clicado várias vezes (filmes, séries, continuar a ver, recentes)
+  abre um só leitor.
+- Ao fechar o último leitor, a janela sai sempre do ecrã inteiro (antes
+  podia ficar presa sem barra de título e sem forma de fechar).
+
 ## 0.46.2 — Passagem pré-visualização ↔ ecrã inteiro sem som a dobrar
 
 - Cliques repetidos durante a passagem já não abrem outro leitor nem

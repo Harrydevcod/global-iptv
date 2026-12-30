@@ -246,7 +246,6 @@ class _GlobalIptvState extends State<GlobalIptv> {
 
   @override
   void dispose() {
-    playerGate.closed();
     appLanguage.removeListener(_languageChanged);
     nightMode.removeListener(_nightChanged);
     super.dispose();
@@ -644,6 +643,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> playRecent(int index) async {
+    if (!playerGate.tryOpen()) return;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -658,6 +658,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> resumeVod(WatchEntry item) async {
+    if (!playerGate.tryOpen()) return;
     await Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => PlayerScreen(entry: item.entry)),
@@ -3334,6 +3335,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    playerGate.closed();
     countWatched();
     topBarTimer?.cancel();
     latencyTimer?.cancel();
@@ -3354,6 +3356,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       unawaited(desktopFullScreen.release());
     }
     unawaited(mobileFullScreen.release());
+    // Último leitor fechado: a janela nunca fica presa em ecrã inteiro.
+    if (playerGate.openCount == 0 && !inMini) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          if (playerGate.openCount == 0) return desktopFullScreen.releaseAll();
+        }),
+      );
+    }
     if (holdsDownloads) downloads.unsuspend();
     if (pipSupported) unawaited(pictureInPicture.setAutoEnter(false));
     keysFocus.dispose();

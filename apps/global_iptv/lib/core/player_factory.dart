@@ -189,7 +189,17 @@ class PlayerGate {
   /// Um clique vai abrir o ecrã inteiro.
   void opening() => _last = DateTime.now();
 
+  /// Abre só se não houver um leitor a abrir/aberto (cliques repetidos).
+  bool tryOpen() {
+    if (busy) return false;
+    opening();
+    return true;
+  }
+
   void opened() => _open++;
+
+  /// Leitores de ecrã inteiro abertos agora.
+  int get openCount => _open;
 
   /// Testes: começa sem leitores nem cliques recentes.
   void reset() {
