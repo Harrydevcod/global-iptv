@@ -9,6 +9,12 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.46.1 — Canal Estável só recebe versões aprovadas
+
+- A app lia só as 30 últimas releases; com a aprovada mais antiga do que
+  isso, o canal Estável caía para a última versão (não aprovada). Agora
+  lê 100 e, se não encontrar nenhuma aprovada, não atualiza.
+
 ## 0.46.0 — Botões na barra de baixo do leitor
 
 - Filmes e séries: a barra de baixo (pausa, volume, tempo) ganhou

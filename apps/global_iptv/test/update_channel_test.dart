@@ -33,4 +33,13 @@ void main() {
     );
     expect(pickChannelRelease(const [], UpdateChannel.beta), isNull);
   });
+
+  test('estável: lista cheia sem aprovada não dá a última', () {
+    final full = [
+      for (var i = 0; i < releasePage; i++)
+        {'tag_name': 'v0.$i.0', 'name': 'GLOBAL IPTV 0.$i.0'},
+    ];
+    expect(pickChannelRelease(full, UpdateChannel.stable), isNull);
+    expect(pickChannelRelease(full, UpdateChannel.beta), isNotNull);
+  });
 }

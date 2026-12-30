@@ -28,7 +28,13 @@ const defaultUpdateChannel = String.fromEnvironment(
 /// Marca de aprovação no nome da release.
 const stableMark = '(estável)';
 
+/// Releases lidas de uma vez (máximo do GitHub).
+const releasePage = 100;
+
 /// Escolhe a release do canal numa lista de /releases (mais nova primeiro).
+/// Se a lista vier cheia e sem nenhuma aprovada, a aprovada é mais antiga
+/// do que a página: o estável não atualiza (antes recebia a última, que
+/// não estava aprovada).
 Object? pickChannelRelease(List<Object?> releases, UpdateChannel channel) {
   final published = [
     for (final r in releases)
@@ -40,6 +46,7 @@ Object? pickChannelRelease(List<Object?> releases, UpdateChannel channel) {
   for (final r in published) {
     if ('${r['name'] ?? ''}'.contains(stableMark)) return r;
   }
+  if (releases.length >= releasePage) return null;
   for (final r in published) {
     if (r['prerelease'] != true) return r;
   }
@@ -202,7 +209,7 @@ class AppUpdater {
     try {
       await loadChannel();
       final url = _isGitHubLatest
-          ? feedUrl.replaceFirst(RegExp(r'/latest$'), '?per_page=30')
+          ? feedUrl.replaceFirst(RegExp(r'/latest$'), '?per_page=$releasePage')
           : feedUrl;
       final request = await client.getUrl(Uri.parse(url));
       request.headers
