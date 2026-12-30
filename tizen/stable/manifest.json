@@ -1,0 +1,12 @@
+{
+  "build": 1798548592,
+  "version": "0.44.3",
+  "commit": "4c3d969",
+  "file": "app-1798548592.js",
+  "size": 1690080,
+  "sig": "SVZPwq/PCpkLfx97NXAR0KLYsW7wiQ3xD+XMOZ3RC7tFagLIRiuoeJyb9CrX8O7WaftI1zq7NqJrUPxzxZPgDw==",
+  "shell": 1,
+  "notes": [
+    "Pesquisa inteligente mais robusta: carregar OK várias vezes faz só uma pergunta; uma resposta atrasada já não apaga a pergunta nova; sair da Pesquisa a meio não muda o foco noutro ecrã; sem resposta em 20 s mostra aviso em vez de ficar preso; mensagens claras para chave recusada, limite de pedidos e pedido não percebido."
+  ]
+}
