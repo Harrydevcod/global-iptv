@@ -3,6 +3,11 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.4
+
+- Troca de canal mais rápida ao carregar várias vezes seguidas: o nome e o guia mudam logo, mas só abre o canal onde parar (antes abria cada canal de passagem, o que prendia a TV e atrasava o último).
+- Carregar OK duas vezes depressa já não abre o leitor duas vezes por cima um do outro.
+
 ## 0.44.3
 
 - Pesquisa inteligente mais robusta: carregar OK várias vezes faz só uma pergunta; uma resposta atrasada já não apaga a pergunta nova; sair da Pesquisa a meio não muda o foco noutro ecrã; sem resposta em 20 s mostra aviso em vez de ficar preso; mensagens claras para chave recusada, limite de pedidos e pedido não percebido.

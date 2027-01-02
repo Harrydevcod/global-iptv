@@ -117,6 +117,9 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
   const pausedAt = useRef(0);
   const offset = useRef(0);
   const zapStart = useRef(0);
+  // Última tecla de troca de canal; outra em menos de 600 ms = rajada (ver tune()).
+  const lastZapAt = useRef(0);
+  const zapBurst = useRef(false);
   const lastOk = useRef(0);
   // Religar sozinho: esperas de 2, 5, 10 e 20 s; a contagem recomeça quando a imagem volta.
   const attempts = useRef(0);
@@ -176,6 +179,7 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
       shift > 0
         ? client.catchupUrl(target, { title: '', description: '', start: new Date(Date.now() - shift * 60000), end: new Date(Date.now() + 60 * 60000) }, offset.current)
         : client.liveUrl(target, liveFormat(app.settings.format, attempts.current));
+    const tune = () => {
     const reused = video.play(wrapUrl(url), FULL, {
       onEnded: () => {
         if (shift > 0) back(tr('De volta ao direto.'));
@@ -223,11 +227,20 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
     if (reused) setBuffering(false);
     // Sem imagem 20 s depois de abrir (servidor calado, sem erro): religa.
     else stallTimer.current = setTimeout(() => stalled(), 20000);
+    };
+    // Várias teclas de canal seguidas (cima/baixo, números): o nome e o guia mudam logo,
+    // mas só abre o canal onde o cursor parar. Cada abertura do AVPlay prende a TV;
+    // abrir todos os canais de passagem atrasava o último (e o servidor recusava ligações).
+    const burst = zapBurst.current;
+    zapBurst.current = false;
+    const tuneTimer = burst ? setTimeout(tune, 450) : undefined;
+    if (!burst) tune();
     setPrograms(null);
     let alive = true;
     void cachedEpg(channel.id, () => client.shortEpg(channel)).then((p) => alive && setPrograms(p));
     return () => {
       alive = false;
+      clearTimeout(tuneTimer);
       clearTimeout(stallTimer.current);
     };
   }, [channel?.id, retry, lower, shift]);
@@ -269,7 +282,10 @@ export function LivePlayer({ channels: initial, start }: { channels: Channel[]; 
 
   const goTo = (i: number) => {
     if (i === current || i < 0 || i >= channels.length) return;
-    zapStart.current = performance.now();
+    const t = performance.now();
+    zapBurst.current = t - lastZapAt.current < 600;
+    lastZapAt.current = t;
+    zapStart.current = t;
     attempts.current = 0;
     setReconnectIn(null);
     setLower(null);

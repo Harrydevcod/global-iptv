@@ -232,7 +232,9 @@ export function App() {
     settings,
     privateMode,
     route: stack[stack.length - 1],
-    push: (r) => setStack((s) => [...s, r]),
+    // OK carregado duas vezes depressa abria o mesmo ecrã duas vezes (dois leitores
+    // por cima um do outro; Voltar tinha de ser carregado duas vezes).
+    push: (r) => setStack((s) => (s[s.length - 1]?.name === r.name && (r.name === 'player' || r.name === 'vod') ? s : [...s, r])),
     replace: (r) => setStack((s) => [...s.slice(0, -1), r]),
     back,
     setSettings: (s) => {
