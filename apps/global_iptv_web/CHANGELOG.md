@@ -3,6 +3,10 @@
 Cada versão: uma linha por novidade, em português simples. A app mostra estas
 linhas na janela "Nova versão" e em Definições > Sobre > Novidades.
 
+## 0.44.5
+
+- Direto sempre perto da emissão: se um canal ficar mais de 45 s atrás do direto (20 s em baixa latência), por paragens a carregar, a app religa-o no direto sozinha. Não conta quando pôs em pausa, nem na pré-visualização, nem ao recuar no direto.
+
 ## 0.44.4
 
 - Troca de canal mais rápida ao carregar várias vezes seguidas: o nome e o guia mudam logo, mas só abre o canal onde parar (antes abria cada canal de passagem, o que prendia a TV e atrasava o último).

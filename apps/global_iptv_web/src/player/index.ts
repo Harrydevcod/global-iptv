@@ -157,10 +157,13 @@ class VideoController {
   }
 
   pause(): void {
+    this.userPaused = true;
     this.player?.pause();
   }
 
   resume(): void {
+    this.userPaused = false;
+    this.lagBase = null; // quem pausou quis ficar atrás: conta a partir daqui
     this.player?.resume();
   }
 
@@ -267,12 +270,50 @@ class VideoController {
     return true;
   }
 
+  private userPaused = false;
+  /** Ponto de partida para medir o atraso ao direto: hora real e posição do vídeo. */
+  private lagBase: { wall: number; pos: number } | null = null;
+  private lagTick = 0;
+
+  /**
+   * Atraso ao direto: cada paragem a carregar deixa o canal mais atrás da emissão
+   * (o AVPlay e o HLS da TV não aceleram o vídeo). Mede-se o tempo real que passou
+   * contra o vídeo que andou; acima de 45 s (20 s em baixa latência) religa no direto.
+   */
+  private watchLag(p: Player): void {
+    const o = this.lastOpen;
+    // Só no ecrã inteiro (a pré-visualização pode passar a ecrã inteiro sem reabrir).
+    const r = this.state.rect;
+    const small = !r || r.w < FULL.w * 0.9 || r.h < FULL.h * 0.9;
+    if (!o || o.options?.vod || small || /\/timeshift\//.test(o.url) || this.userPaused || !this.shown) {
+      this.lagBase = null;
+      return;
+    }
+    if (++this.lagTick % 2) return; // de 6 em 6 s: cada consulta ao AVPlay custa
+    const pos = p.time().position;
+    const wall = performance.now();
+    if (!pos) return;
+    if (!this.lagBase || pos < this.lagBase.pos) {
+      this.lagBase = { wall, pos };
+      return;
+    }
+    const lag = wall - this.lagBase.wall - (pos - this.lagBase.pos);
+    if (lag > (o.options?.latency === 'low' ? 20000 : 45000)) {
+      traceMark('live.behind', Math.round(lag));
+      this.lagBase = null;
+      this.reopen(tr('O canal ficou atrasado. De volta ao direto…'), true);
+    }
+  }
+
   private watchAudio(): void {
     clearInterval(this.audioTimer);
     let lost = 0;
     let fixed = false;
+    this.lagBase = null;
+    this.userPaused = false;
     this.audioTimer = setInterval(() => {
       const p = this.player;
+      if (p && this.state.active && !this.muted) this.watchLag(p);
       // Filmes/episódios: não vigia (cada consulta ao AVPlay é síncrona e, na
       // TV de 2020, atrasava o comando; perder o som é coisa do direto).
       if (!p?.audioState || !this.state.active || this.muted || this.lastOpen?.options?.vod) return;
@@ -298,7 +339,7 @@ class VideoController {
   }
 
   /** Volta a abrir o que está a tocar (botão "Recuperar o som" ou vigia). */
-  reopen(notice?: string): boolean {
+  reopen(notice?: string, live = false): boolean {
     const now = Date.now();
     this.fixes = this.fixes.filter((t) => now - t < 120000);
     if (!this.lastOpen || !this.player || this.fixes.length >= 3) return false;
@@ -322,7 +363,8 @@ class VideoController {
       },
       onEnded: () => this.events?.onEnded?.(),
       onNotice: (m) => this.events?.onNotice?.(m),
-    }, t.duration > 0 ? { ...options, startAt: t.position } : options);
+    }, t.duration > 0 && !live ? { ...options, startAt: t.position } : options);
+    this.lagBase = null;
     this.update({ url });
     return true;
   }

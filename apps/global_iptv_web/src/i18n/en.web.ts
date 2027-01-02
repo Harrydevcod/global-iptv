@@ -522,4 +522,5 @@ export const enWeb: Record<string, string> = {
   'A IA demorou demasiado a responder. Tente outra vez.': 'The AI took too long to answer. Try again.',
   'A IA não percebeu o pedido. Experimente dizer de outra forma.': 'The AI did not understand the request. Try saying it another way.',
   'Sem ligação à IA. Verifique a internet e tente outra vez.': 'Could not reach the AI. Check the internet and try again.',
+  'O canal ficou atrasado. De volta ao direto…': 'The channel fell behind. Back to live…',
 };
