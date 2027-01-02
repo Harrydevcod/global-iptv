@@ -146,7 +146,7 @@ class _NowNextLineState extends State<NowNextLine> {
     final text = [
       if (current != null) 'Agora: ${current.title}',
       if (next != null) 'A seguir ${formatLocalTime(next.start)} ${next.title}',
-    ].join('  ·  ');
+    ].join('   ');
     if (text.isEmpty) return const SizedBox.shrink();
     return Text(
       tr(text),

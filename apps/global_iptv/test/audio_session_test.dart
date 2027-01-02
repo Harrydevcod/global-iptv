@@ -62,6 +62,72 @@ void main() {
     s = AudioSession(backend: () => fake, random: Random(1));
   });
 
+  test('rádio em direto não grava progresso como ficheiro local', () async {
+    var saves = 0;
+    s.onProgress = (_, _, _) => saves++;
+    await s.playQueue(const [
+      AudioTrack(path: 'https://example.test/live', title: 'Rádio', live: true),
+    ], 0);
+    fake.pos.add(const Duration(seconds: 40));
+    await s.stop();
+    expect(saves, 0);
+  });
+
+  test('parar após terminar não repõe o progresso do episódio', () async {
+    final saved = <bool>[];
+    await s.playQueue([
+      AudioTrack(
+        path: 'https://example.test/e.mp3',
+        title: 'Episódio',
+        restricted: true,
+        onProgress: (_, _, done) => saved.add(done),
+      ),
+    ], 0);
+    fake.pos.add(const Duration(minutes: 2));
+    fake.done.add(true);
+    await Future<void>.delayed(Duration.zero);
+    await s.stop();
+    expect(saved.last, isTrue);
+  });
+
+  testWidgets('rádio mostra emissão em direto sem duração nem procura', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(bottomNavigationBar: AudioMiniBar(session: s)),
+      ),
+    );
+    await tester.runAsync(
+      () => s.playQueue(const [
+        AudioTrack(
+          path: 'https://example.test/live',
+          title: 'Rádio',
+          live: true,
+        ),
+      ], 0),
+    );
+    fake.pos.add(const Duration(seconds: 40));
+    await tester.pump();
+    final state = MediaControlsBridge.stateOf(s)!;
+    expect(state['duration'], 0);
+    expect(state['position'], 0);
+    expect(state['live'], isTrue);
+    await s.seek(const Duration(seconds: 10));
+    expect(s.position, const Duration(seconds: 40));
+    await tester.tap(find.byKey(const Key('audio-mini')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('audio-em-direto')), findsOneWidget);
+    expect(find.byKey(const Key('audio-tempo')), findsNothing);
+    expect(find.byKey(const Key('audio-anterior')), findsNothing);
+    expect(find.byKey(const Key('audio-seguinte')), findsNothing);
+    await tester.runAsync(s.stop);
+    await tester.pumpAndSettle();
+  });
+
   test('fila, seguinte, anterior e fim', () async {
     await s.playQueue(tracks(3), 1);
     expect(s.current!.title, 'Faixa 1');

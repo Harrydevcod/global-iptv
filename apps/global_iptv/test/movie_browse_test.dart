@@ -77,7 +77,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('EM DESTAQUE'), findsOneWidget);
+    expect(find.textContaining('Em destaque'), findsOneWidget);
     expect(find.text('Novidades'), findsOneWidget);
     expect(find.text('Mais bem avaliados'), findsOneWidget);
     expect(find.text('|PT| Drama'), findsOneWidget);

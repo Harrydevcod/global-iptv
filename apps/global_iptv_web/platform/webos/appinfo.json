@@ -1,0 +1,15 @@
+{
+  "id": "cv.globaliptv.tv",
+  "version": "__VERSION__",
+  "vendor": "Global IPTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "Global IPTV",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#141d2e",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredMemory": 300,
+  "requiredACG": []
+}

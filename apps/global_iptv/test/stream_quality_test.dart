@@ -122,6 +122,11 @@ void main() {
       expect(latencyStep(4, 1.05).rate, 1.05); // ainda a apanhar
       expect(latencyStep(4, 1.0).rate, 1.0);
       expect(latencyStep(20, 1.0).jump, isTrue);
+      // Automático: alvo 10 s, acelera 3 % acima de 15 s, salta a 45 s.
+      expect(latencyStep(12, 1.0, auto: true).rate, 1.0);
+      expect(latencyStep(20, 1.0, auto: true).rate, 1.03);
+      expect(latencyStep(20, 1.0, auto: true).jump, isFalse);
+      expect(latencyStep(50, 1.0, auto: true).jump, isTrue);
     },
   );
 

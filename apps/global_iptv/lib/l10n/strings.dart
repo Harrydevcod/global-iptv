@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../core/user_country.dart';
 import 'en.dart';
 
 /// Línguas da interface. O português é a língua de origem dos textos.
@@ -23,9 +24,11 @@ const _installerKey = 'global_iptv_installer_language_v1';
 const installerLanguageFile = 'language.txt';
 
 /// Língua do sistema, para sugerir no 1.º arranque.
+/// Sistema em português ou país lusófono (fuso horário/localização) → pt.
 String systemAppLanguage() {
   final code = PlatformDispatcher.instance.locale.languageCode;
-  return code == 'pt' ? 'pt' : 'en';
+  if (code == 'pt') return 'pt';
+  return userCountry.known ? appLanguageForCountry(userCountry.code) : 'en';
 }
 
 /// Texto na língua da interface. O texto português é a chave; {0}, {1}…

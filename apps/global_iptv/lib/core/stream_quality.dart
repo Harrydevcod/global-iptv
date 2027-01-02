@@ -132,8 +132,12 @@ PlaylistEntry? lowerVersion(
 
 /// Atraso do direto em relação à emissão.
 enum LatencyMode {
-  /// Reserva maior: menos paragens em redes instáveis.
-  normal('Normal'),
+  /// Por omissão: reserva normal, mas se o atraso crescer (pausa, paragem,
+  /// servidor que começa muito atrás) acelera devagar até ~10 s do direto.
+  auto('Automático'),
+
+  /// Reserva maior: menos paragens em redes instáveis (não mexe no atraso).
+  normal('Estável'),
 
   /// Reserva curta e acelera até ao direto (desporto).
   low('Baixa latência');
@@ -145,12 +149,22 @@ enum LatencyMode {
 /// Reserva (s) que o modo baixa latência tenta manter.
 const lowLatencyTarget = 3.0;
 
+/// Reserva (s) que o modo automático tenta manter.
+const autoLatencyTarget = 10.0;
+
 /// O que fazer com [ahead] segundos de vídeo em reserva no direto:
 /// velocidade a usar e se deve saltar para o direto (voltar a ligar).
-({double rate, bool jump}) latencyStep(double ahead, double rate) {
-  if (ahead >= 15) return (rate: 1.0, jump: true);
-  if (ahead > lowLatencyTarget + 2) return (rate: 1.05, jump: false);
-  if (ahead <= lowLatencyTarget) return (rate: 1.0, jump: false);
+/// [auto]: alvo maior, aceleração suave (3 %) e só salta a partir de 45 s.
+({double rate, bool jump}) latencyStep(
+  double ahead,
+  double rate, {
+  bool auto = false,
+}) {
+  final target = auto ? autoLatencyTarget : lowLatencyTarget;
+  final fast = auto ? 1.03 : 1.05;
+  if (ahead >= (auto ? 45 : 15)) return (rate: 1.0, jump: true);
+  if (ahead > target + (auto ? 5 : 2)) return (rate: fast, jump: false);
+  if (ahead <= target) return (rate: 1.0, jump: false);
   return (rate: rate, jump: false); // Entre os dois: mantém.
 }
 
@@ -164,12 +178,15 @@ class QualityPrefs extends ChangeNotifier {
   static const _latencyKey = 'global_iptv_latency_v1';
 
   QualityMode _mode = QualityMode.auto;
-  LatencyMode _latency = LatencyMode.normal;
+  LatencyMode _latency = LatencyMode.auto;
   Future<void>? _loading;
 
   QualityMode get mode => _mode;
   LatencyMode get latency => _latency;
   bool get lowLatency => _latency == LatencyMode.low;
+
+  /// O leitor vigia o atraso do direto (automático ou baixa latência).
+  bool get watchesLatency => _latency != LatencyMode.normal;
 
   /// HLS: variante a pedir ao mpv ("max" = melhor; "min" = poupar dados).
   String get hlsBitrate => _mode == QualityMode.saver ? 'min' : 'max';

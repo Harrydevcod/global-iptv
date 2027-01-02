@@ -85,7 +85,7 @@ void main() {
     // Mosaico por defeito: capa de reserva com as iniciais e a nota.
     expect(find.text('Filme cómico'), findsOneWidget);
     expect(find.text('FC'), findsOneWidget);
-    expect(find.text('★ 6.5'), findsOneWidget);
+    expect(find.text('6.5'), findsOneWidget);
 
     await tester.tap(find.text('Lista'));
     await tester.pumpAndSettle();

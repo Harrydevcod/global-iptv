@@ -141,14 +141,14 @@ class _SourceTestScreenState extends State<SourceTestScreen> {
                 tr('1.º bloco de vídeo {0}', [formatDuration(step.server)]),
                 if (step.mbps != null)
                   '${step.mbps!.toStringAsFixed(1)} Mbit/s',
-              ].join(' · ')
+              ].join('   ')
             : [
                 tr('servidor {0}', [formatDuration(step.server)]),
                 tr('transferência {0}', [formatDuration(step.transfer)]),
                 tr('tratamento {0}', [formatDuration(step.processing)]),
                 if (step.bytes > 0) formatBytes(step.bytes),
                 if (step.count != null) tr('{0} itens', [step.count]),
-              ].join(' · '));
+              ].join('   '));
     return ListTile(
       leading: icon,
       title: Text(tr(step.label)),

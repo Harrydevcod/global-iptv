@@ -211,9 +211,9 @@ class KeepAliveService : Service() {
         )
         val playing = MediaControls.playing
         val style = androidx.media.app.NotificationCompat.MediaStyle()
-            .setShowActionsInCompactView(0, 1, 2)
+            .setShowActionsInCompactView(*(if (MediaControls.live) intArrayOf(0, 1) else intArrayOf(0, 1, 2)))
         MediaControls.session?.sessionToken?.let { style.setMediaSession(it) }
-        return NotificationCompat.Builder(this, MEDIA_CHANNEL)
+        val builder = NotificationCompat.Builder(this, MEDIA_CHANNEL)
             .setContentTitle(MediaControls.title)
             .setContentText(MediaControls.artist)
             .setLargeIcon(MediaControls.art)
@@ -223,13 +223,18 @@ class KeepAliveService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
-            .addAction(android.R.drawable.ic_media_previous, "Anterior", mediaAction("media.previous", 11))
-            .addAction(
+        if (!MediaControls.live) {
+            builder.addAction(android.R.drawable.ic_media_previous, "Anterior", mediaAction("media.previous", 11))
+        }
+        builder.addAction(
                 if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                 if (playing) "Pausa" else "Tocar",
                 mediaAction("media.toggle", 12),
             )
-            .addAction(android.R.drawable.ic_media_next, "Seguinte", mediaAction("media.next", 13))
+        if (!MediaControls.live) {
+            builder.addAction(android.R.drawable.ic_media_next, "Seguinte", mediaAction("media.next", 13))
+        }
+        return builder
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Fechar", mediaAction("media.stop", 15))
             .setStyle(style)
             .build()

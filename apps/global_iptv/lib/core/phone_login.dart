@@ -26,7 +26,7 @@ class PhoneLoginTexts {
     this.username = 'Utilizador',
     this.password = 'Palavra-passe',
     this.send = 'Enviar para a TV',
-    this.done = 'Pronto! Veja a TV: a conta está a ser ligada.',
+    this.done = 'Pronto. Veja a TV: a conta está a ser ligada.',
     this.missing = 'Preencha o servidor, o utilizador e a palavra-passe.',
   });
 

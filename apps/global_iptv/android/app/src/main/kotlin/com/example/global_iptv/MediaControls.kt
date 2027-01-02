@@ -33,6 +33,8 @@ object MediaControls {
         private set
     var playing = false
         private set
+    var live = false
+        private set
     var art: Bitmap? = null
         private set
     private var artPath: String? = null
@@ -73,6 +75,7 @@ object MediaControls {
         val duration = (args["duration"] as? Number)?.toLong() ?: 0L
         val position = (args["position"] as? Number)?.toLong() ?: 0L
         val speed = (args["speed"] as? Number)?.toFloat() ?: 1f
+        live = args["live"] as? Boolean ?: false
         val wasPlaying = playing
         playing = args["playing"] as? Boolean ?: false
         val cover = args["cover"] as? String
@@ -92,12 +95,12 @@ object MediaControls {
         val actions = PlaybackStateCompat.ACTION_PLAY or
             PlaybackStateCompat.ACTION_PAUSE or
             PlaybackStateCompat.ACTION_PLAY_PAUSE or
-            PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
+            PlaybackStateCompat.ACTION_STOP or
+            (if (live) 0L else PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
             PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
             PlaybackStateCompat.ACTION_SEEK_TO or
             PlaybackStateCompat.ACTION_FAST_FORWARD or
-            PlaybackStateCompat.ACTION_REWIND or
-            PlaybackStateCompat.ACTION_STOP
+            PlaybackStateCompat.ACTION_REWIND)
         s.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setActions(actions)
@@ -124,6 +127,7 @@ object MediaControls {
         }
         session = null
         playing = false
+        live = false
         art = null
         artPath = null
         KeepAliveService.mediaClosed(context)

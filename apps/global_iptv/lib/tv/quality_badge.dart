@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/stream_quality.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Selo SD/HD/FHD/4K na lista de canais. [upgraded] = vai tocar uma
 /// versão melhor do que a do nome (Definições > Qualidade: Automática).
@@ -13,7 +14,7 @@ class QualityBadge extends StatelessWidget {
   final bool upgraded;
 
   Color get color => switch (tier) {
-    VideoTier.uhd => const Color(0xFFFF8A00),
+    VideoTier.uhd => Brand.accent,
     VideoTier.fhd => const Color(0xFF2F80ED),
     VideoTier.hd => const Color(0xFF27AE60),
     VideoTier.sd => const Color(0xFF828282),
@@ -37,7 +38,7 @@ class QualityBadge extends StatelessWidget {
           tr(label),
           style: TextStyle(
             color: color,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.5,
           ),

@@ -86,10 +86,20 @@ void main() {
     await tester.tap(find.text('Canal Dois'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
-    expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(find.byKey(const ValueKey('previa-maximizar')), findsOneWidget);
+    expect(find.text('Ecrã inteiro'), findsNothing);
     expect(played, isEmpty);
 
     // Segundo toque no mesmo canal: fecha a pré-visualização e abre o leitor.
+    await tester.tap(find.widgetWithText(ListTile, 'Canal Dois'));
+    await tester.pumpAndSettle();
+    expect(played, ['Canal Dois']);
+    expect(find.byKey(const Key('video-teste')), findsNothing);
+
+    // Cliques repetidos durante a passagem: não abre outro leitor nem
+    // outra pré-visualização (som a dobrar).
+    await tester.tap(find.widgetWithText(ListTile, 'Canal Dois'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Canal Dois'));
     await tester.pumpAndSettle();
     expect(played, ['Canal Dois']);
@@ -110,7 +120,8 @@ void main() {
     await tester.tap(find.text('Canal Um').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
-    expect(find.text('Ecrã inteiro'), findsOneWidget);
+    expect(find.byKey(const ValueKey('previa-maximizar')), findsOneWidget);
+    expect(find.text('Ecrã inteiro'), findsNothing);
     expect(find.byKey(const ValueKey('previa-info')), findsOneWidget);
     expect(tester.getSize(find.byType(PosterGrid)).width, lessThan(wideGrid));
     expect(played, isEmpty);
@@ -124,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('video-teste')), findsOneWidget);
 
-    await tester.tap(find.text('Ecrã inteiro'));
+    await tester.tap(find.byKey(const ValueKey('previa-maximizar')));
     await tester.pumpAndSettle();
     expect(played, ['Canal Um']);
     expect(find.byKey(const Key('video-teste')), findsNothing);
@@ -138,7 +149,7 @@ void main() {
     await tester.tap(find.text('Séries').first);
     await tester.pumpAndSettle();
     // Séries abrem com destaque e filas; a barra lateral escolhe a categoria.
-    expect(find.textContaining('EM DESTAQUE'), findsOneWidget);
+    expect(find.textContaining('Em destaque'), findsOneWidget);
     await tester.tap(find.text('|PT| Notícias').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Canal Um').first);

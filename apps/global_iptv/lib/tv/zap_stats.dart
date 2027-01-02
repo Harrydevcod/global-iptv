@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../l10n/strings.dart';
 
 /// Ferramentas de diagnóstico, só com --dart-define=GLOBAL_DEV_TOOLS=true.
@@ -53,6 +54,13 @@ class ZapStats {
 /// Medidas partilhadas pela app.
 final zapStats = ZapStats();
 
+/// Resumo para enviar ao suporte (nomes de canais, sem endereços).
+String zapReport(ZapStats stats) => [
+  'Troca de canal: ${stats.samples.length} medidas',
+  'Mediana ${formatSeconds(stats.median)}, P90 ${formatSeconds(stats.p90)}',
+  for (final s in stats.slowest()) '${s.channel}: ${formatSeconds(s.time)}',
+].join('\n');
+
 String formatSeconds(Duration? d) =>
     d == null ? '—' : '${(d.inMilliseconds / 1000).toStringAsFixed(2)} s';
 
@@ -101,10 +109,32 @@ class _ZapStatsScreenState extends State<ZapStatsScreen> {
               trailing: Text(formatSeconds(s.time)),
             ),
           const SizedBox(height: 16),
-          OutlinedButton(
-            autofocus: true,
-            onPressed: () => setState(stats.clear),
-            child: Text(tr('Limpar medidas')),
+          if (stats.samples.isEmpty)
+            Text(
+              tr(
+                'Abra um canal em direto e troque de canal umas 20 vezes; os tempos aparecem aqui.',
+              ),
+            ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('copiar-zapping'),
+                autofocus: true,
+                onPressed: stats.samples.isEmpty
+                    ? null
+                    : () => Clipboard.setData(
+                        ClipboardData(text: zapReport(stats)),
+                      ),
+                icon: const Icon(Icons.copy),
+                label: Text(tr('Copiar resultado')),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(stats.clear),
+                child: Text(tr('Limpar medidas')),
+              ),
+            ],
           ),
         ],
       ),

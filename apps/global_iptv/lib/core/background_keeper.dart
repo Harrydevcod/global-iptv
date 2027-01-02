@@ -62,7 +62,7 @@ KeepAliveStatus? keepAliveStatusOf(List<DownloadItem> items, {DateTime? now}) {
       tr('A descarregar: {0}', [download.title]),
       fraction == null
           ? tr('Pode fechar a app.')
-          : tr('{0}% · Pode fechar a app.', [(fraction * 100).floor()]),
+          : tr('{0}%   Pode fechar a app.', [(fraction * 100).floor()]),
     );
   }
   if (scheduled != null) {

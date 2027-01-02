@@ -47,7 +47,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Filme B'), findsOneWidget);
-    expect(find.text('★ 7.4'), findsOneWidget);
+    expect(find.text('7.4'), findsOneWidget);
     expect(find.text('SC'), findsOneWidget);
     await tester.tap(find.text('Série C'));
     await tester.pumpAndSettle();

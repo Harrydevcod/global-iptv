@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/source_diagnostics.dart' show formatBytes;
 import '../core/xtream.dart';
 import '../l10n/strings.dart';
+import 'brand.dart';
 
 /// Indicador de carregamento do catálogo com os MB já recebidos, para as
 /// listas grandes não parecerem paradas.
@@ -77,7 +78,7 @@ class CatalogErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off, size: 40, color: Color(0xffff9800)),
+          Icon(Icons.cloud_off, size: 40, color: Brand.accent),
           const SizedBox(height: 12),
           Text(
             tr(message),

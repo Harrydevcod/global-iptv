@@ -331,6 +331,9 @@ CategoryCountry categoryCountry(String name) {
 /// Nome do país da categoria (compatível com a versão antiga).
 String countryForCategory(String name) => categoryCountry(name).name;
 
+/// Código do país do utilizador ("CV"); os seus canais aparecem primeiro.
+String preferredCountry = '';
+
 /// Ordem dos países na barra lateral: por região (lusófonos primeiro),
 /// depois alfabética; "Outros" no fim.
 int compareCountries(String a, String b) {
@@ -342,6 +345,11 @@ int compareCountries(String a, String b) {
           orElse: () => otherCountry,
         );
   final ca = find(a), cb = find(b);
+  // O país do utilizador (localização/fuso horário) vem sempre primeiro.
+  if (preferredCountry.isNotEmpty && ca.code != cb.code) {
+    if (ca.code == preferredCountry) return -1;
+    if (cb.code == preferredCountry) return 1;
+  }
   if (ca.name == otherCountry.name || cb.name == otherCountry.name) {
     return (ca.name == otherCountry.name ? 1 : 0) -
         (cb.name == otherCountry.name ? 1 : 0);

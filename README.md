@@ -13,6 +13,8 @@ Aplicação IPTV gratuita para os clientes do serviço Global IPTV, independente
 | Leitor | Zapping medido 1,0–1,3 s no PC; religação automática (direto e VOD retoma na posição); estatísticas do vídeo; legendas (importar, OpenSubtitles/SubDL, tradução por IA com chave do utilizador). |
 | Navegação | Comando/teclado em todos os ecrãs (foco visível), pesquisa única (Ctrl+F, F3 ou botão de pesquisa do comando), erros com o que fazer e "Tentar novamente". |
 | Família e privacidade | Perfis (incl. Crianças), PIN parental, modo anónimo, apagar histórico. Credenciais só no armazenamento seguro; nunca em mensagens de erro, relatórios ou nomes de ficheiros. |
+| Rádio (em desenvolvimento) | Diretório Radio Browser, Cabo Verde por defeito, pesquisa por nome e género, favoritos por perfil e última pesquisa guardada. Utiliza o leitor de áudio da app. O diretório está indisponível no perfil Crianças enquanto não houver classificação segura. |
+| Podcasts (em desenvolvimento) | Pesquisa no catálogo Apple Podcasts de Portugal, adição de feeds RSS, subscrições e retoma de episódios por perfil. Disponível fora do perfil Crianças. |
 
 ## Plataformas
 

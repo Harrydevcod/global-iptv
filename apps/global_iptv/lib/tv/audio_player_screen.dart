@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../core/audio_session.dart';
 import '../l10n/strings.dart';
 import 'sound_settings.dart';
+import 'brand.dart';
 
 String _time(Duration d) {
   final h = d.inHours;
@@ -26,13 +27,7 @@ class AudioCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff2b3a67), Color(0xff111827)],
-        ),
-      ),
+      color: Brand.poster,
       child: Icon(
         Icons.music_note,
         color: Colors.white54,
@@ -92,11 +87,12 @@ class AudioMiniBar extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  LinearProgressIndicator(
-                    value: fraction,
-                    minHeight: 2,
-                    backgroundColor: Colors.white12,
-                  ),
+                  if (!track.live)
+                    LinearProgressIndicator(
+                      value: fraction,
+                      minHeight: 2,
+                      backgroundColor: Colors.white12,
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
                     child: Row(
@@ -127,12 +123,13 @@ class AudioMiniBar extends StatelessWidget {
                             ],
                           ),
                         ),
-                        IconButton(
-                          key: const Key('audio-mini-anterior'),
-                          tooltip: tr('Anterior'),
-                          onPressed: () => unawaited(s.previous()),
-                          icon: const Icon(Icons.skip_previous),
-                        ),
+                        if (!track.live)
+                          IconButton(
+                            key: const Key('audio-mini-anterior'),
+                            tooltip: tr('Anterior'),
+                            onPressed: () => unawaited(s.previous()),
+                            icon: const Icon(Icons.skip_previous),
+                          ),
                         IconButton(
                           key: const Key('audio-mini-tocar'),
                           tooltip: s.playing ? tr('Pausa') : tr('Tocar'),
@@ -142,12 +139,13 @@ class AudioMiniBar extends StatelessWidget {
                             size: 30,
                           ),
                         ),
-                        IconButton(
-                          key: const Key('audio-mini-seguinte'),
-                          tooltip: tr('Seguinte'),
-                          onPressed: () => unawaited(s.next()),
-                          icon: const Icon(Icons.skip_next),
-                        ),
+                        if (!track.live)
+                          IconButton(
+                            key: const Key('audio-mini-seguinte'),
+                            tooltip: tr('Seguinte'),
+                            onPressed: () => unawaited(s.next()),
+                            icon: const Icon(Icons.skip_next),
+                          ),
                         IconButton(
                           key: const Key('audio-mini-fechar'),
                           tooltip: tr('Fechar'),
@@ -243,7 +241,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     } catch (_) {}
   }
 
-  Color get tint => _colors[s.current?.cover ?? ''] ?? const Color(0xff2b3a67);
+  Color get tint => _colors[s.current?.cover ?? ''] ?? Brand.poster;
 
   Future<void> chooseSpeed() async {
     final v = await showDialog<double>(
@@ -313,6 +311,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   Widget seekBar() {
+    if (s.current?.live == true) {
+      return Center(
+        child: Text(
+          tr('EM DIRETO'),
+          key: const Key('audio-em-direto'),
+          style: const TextStyle(color: Colors.white70, letterSpacing: 1.2),
+        ),
+      );
+    }
     final total = s.duration;
     final pos = dragging ?? s.position;
     final max = total.inMilliseconds.toDouble();
@@ -362,12 +369,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   Widget controls() {
-    const accent = Color(0xffff9800);
+    final accent = Brand.accent;
     final book = s.audiobook;
+    final live = s.current?.live == true;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        if (book)
+        if (live)
+          const SizedBox.shrink()
+        else if (book)
           IconButton(
             key: const Key('audio-recuar'),
             tooltip: tr('Recuar 30 s'),
@@ -385,13 +395,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               color: s.shuffle ? accent : Colors.white70,
             ),
           ),
-        IconButton(
-          key: const Key('audio-anterior'),
-          tooltip: tr('Anterior'),
-          iconSize: 40,
-          onPressed: () => unawaited(s.previous()),
-          icon: const Icon(Icons.skip_previous),
-        ),
+        if (!live)
+          IconButton(
+            key: const Key('audio-anterior'),
+            tooltip: tr('Anterior'),
+            iconSize: 40,
+            onPressed: () => unawaited(s.previous()),
+            icon: const Icon(Icons.skip_previous),
+          ),
         SizedBox(
           width: 72,
           height: 72,
@@ -408,14 +419,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             child: Icon(s.playing ? Icons.pause : Icons.play_arrow, size: 40),
           ),
         ),
-        IconButton(
-          key: const Key('audio-seguinte'),
-          tooltip: tr('Seguinte'),
-          iconSize: 40,
-          onPressed: () => unawaited(s.next()),
-          icon: const Icon(Icons.skip_next),
-        ),
-        if (book)
+        if (!live)
+          IconButton(
+            key: const Key('audio-seguinte'),
+            tooltip: tr('Seguinte'),
+            iconSize: 40,
+            onPressed: () => unawaited(s.next()),
+            icon: const Icon(Icons.skip_next),
+          ),
+        if (live)
+          const SizedBox.shrink()
+        else if (book)
           IconButton(
             key: const Key('audio-avancar'),
             tooltip: tr('Avançar 30 s'),
@@ -439,17 +453,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Widget extras() {
     final sleep = sleepLabel();
+    final live = s.current?.live == true;
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: 8,
       runSpacing: 8,
       children: [
-        ActionChip(
-          key: const Key('audio-velocidade'),
-          avatar: const Icon(Icons.speed, size: 18),
-          label: Text('${s.speed}x'),
-          onPressed: () => unawaited(chooseSpeed()),
-        ),
+        if (!live)
+          ActionChip(
+            key: const Key('audio-velocidade'),
+            avatar: const Icon(Icons.speed, size: 18),
+            label: Text('${s.speed}x'),
+            onPressed: () => unawaited(chooseSpeed()),
+          ),
         ActionChip(
           key: const Key('audio-dormir'),
           avatar: Icon(
@@ -472,13 +488,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           selected: panel == 'fila',
           onSelected: (_) => setState(() => panel = 'fila'),
         ),
-        ChoiceChip(
-          key: const Key('audio-ver-letra'),
-          avatar: const Icon(Icons.lyrics_outlined, size: 18),
-          label: Text(tr('Letra')),
-          selected: panel == 'letra',
-          onSelected: (_) => setState(() => panel = 'letra'),
-        ),
+        if (!live)
+          ChoiceChip(
+            key: const Key('audio-ver-letra'),
+            avatar: const Icon(Icons.lyrics_outlined, size: 18),
+            label: Text(tr('Letra')),
+            selected: panel == 'letra',
+            onSelected: (_) => setState(() => panel = 'letra'),
+          ),
       ],
     );
   }
@@ -633,8 +650,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               title: Column(
                 children: [
                   Text(
-                    s.audiobook ? tr('A OUVIR') : tr('A TOCAR DE'),
-                    style: const TextStyle(fontSize: 11, letterSpacing: 1.2),
+                    s.audiobook ? tr('A ouvir') : tr('A tocar de'),
+                    style: TextStyle(fontSize: 12, color: Brand.muted),
                   ),
                   Text(
                     track.group,
@@ -651,13 +668,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             extendBodyBehindAppBar: true,
             body: AnimatedContainer(
               duration: const Duration(milliseconds: 600),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [tint, const Color(0xff0b0f19)],
-                ),
-              ),
+              // Fundo liso no tom da capa, escurecido (sem gradiente).
+              color: Color.lerp(tint, Brand.bg, 0.55),
               child: SafeArea(
                 child: wide
                     ? Padding(

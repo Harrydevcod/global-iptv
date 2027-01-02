@@ -100,8 +100,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Mais de 8 países: títulos de região e selos.
-    expect(find.text('LUSÓFONOS'), findsOneWidget);
-    expect(find.text('EUROPA'), findsOneWidget);
+    expect(find.text('Lusófonos'), findsOneWidget);
+    expect(find.text('Europa'), findsOneWidget);
     expect(find.text('Cabo Verde (1)'), findsOneWidget);
     await tester.tap(find.text('Portugal (2)'));
     await tester.pumpAndSettle();

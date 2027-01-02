@@ -200,7 +200,7 @@ class MusicSoundPanel extends StatelessWidget {
                           Text(
                             eqBandLabel(hz),
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: Colors.white60,
                             ),
                           ),

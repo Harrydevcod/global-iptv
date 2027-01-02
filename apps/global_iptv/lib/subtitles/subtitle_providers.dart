@@ -32,6 +32,7 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
   Uri url, {
   Map<String, String> headers = const {},
   Object? body,
+  Duration timeout = const Duration(seconds: 25),
 }) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
   try {
@@ -42,9 +43,15 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
     }
-    final response = await request.close().timeout(const Duration(seconds: 25));
+    // O limite vale para o pedido inteiro (cabeçalhos e corpo): uma ligação
+    // parada a meio do corpo deixava a tradução presa para sempre.
+    final deadline = DateTime.now().add(timeout);
+    final response = await request.close().timeout(timeout);
     final out = BytesBuilder(copy: false);
-    await for (final chunk in response) {
+    final left = deadline.difference(DateTime.now());
+    await for (final chunk in response.timeout(
+      left > Duration.zero ? left : const Duration(milliseconds: 1),
+    )) {
       out.add(chunk);
       if (out.length > 8 * 1024 * 1024) {
         throw const SubtitleProviderException('Resposta demasiado grande.');
@@ -54,10 +61,16 @@ Future<SubtitleHttpReply> defaultSubtitleHttp(
   } on SocketException {
     throw SubtitleProviderException(tr('Sem ligação ao serviço.'));
   } on TimeoutException {
-    throw SubtitleProviderException(tr('O serviço demorou a responder.'));
+    throw SubtitleTimeoutException(tr('O serviço demorou a responder.'));
   } finally {
     client.close(force: true);
   }
+}
+
+/// O serviço não respondeu a tempo (a tradução tenta de novo com menos
+/// linhas de cada vez).
+class SubtitleTimeoutException extends SubtitleProviderException {
+  const SubtitleTimeoutException(super.message);
 }
 
 class SubtitleProviderException implements Exception {
@@ -93,13 +106,160 @@ class SubtitleQuery {
   /// Códigos ISO (pt-pt, pt-br, en, es, fr…).
   final List<String> languages;
 
+  /// Etiquetas de idioma/país que as listas IPTV põem no nome
+  /// ("EN - Gladiador", "PT-BR | Casa", "Filme - VOSTFR").
+  static const languageTags = {
+    'en',
+    'eng',
+    'pt',
+    'por',
+    'br',
+    'ptbr',
+    'pt-br',
+    'pt-pt',
+    'es',
+    'esp',
+    'spa',
+    'lat',
+    'latam',
+    'fr',
+    'fra',
+    'fre',
+    'it',
+    'ita',
+    'de',
+    'ger',
+    'deu',
+    'nl',
+    'ar',
+    'arab',
+    'tr',
+    'ru',
+    'pl',
+    'ro',
+    'hi',
+    'in',
+    'us',
+    'uk',
+    'gb',
+    'ca',
+    'cv',
+    'ao',
+    'mz',
+    'al',
+    'gr',
+    'se',
+    'no',
+    'dk',
+    'fi',
+    'vo',
+    'vos',
+    'vost',
+    'vostfr',
+    'vf',
+    'vff',
+    'sub',
+    'subs',
+    'dub',
+    'dual',
+    'multi',
+    'multisub',
+    'leg',
+    'dub-pt',
+    'top',
+    'vod',
+    'tv',
+    '4k',
+    'uhd',
+    'fhd',
+    'hd',
+    'sd',
+  };
+
+  static const _looseTags = {
+    'ita',
+    'nl',
+    'ar',
+    'tr',
+    'ru',
+    'pl',
+    'ro',
+    'hi',
+    'us',
+    'uk',
+    'latam',
+    'en',
+    'eng',
+    'pt',
+    'br',
+    'pt-br',
+    'pt-pt',
+    'es',
+    'esp',
+    'fr',
+    'it',
+    'de',
+    'lat',
+    'vostfr',
+    'vost',
+    'vos',
+    'multi',
+    'dual',
+    'sub',
+    'dub',
+    'leg',
+  };
+
+  /// Siglas que também são palavras de títulos ("It", "Up", "Us").
+  static const _wordTags = {'it', 'up', 'us', 'no', 'in', 'top', 'tv'};
+
+  /// Tira as etiquetas de idioma do início e do fim do nome, quando vêm
+  /// separadas por | : - – » ▎ • (não mexe em títulos como "It (2017)").
+  static String stripLanguageTags(String raw) {
+    final sep = r'\s*[|:\-–—»▎•/]+\s*';
+    final tag = r'[A-Za-z]{2,7}(?:[-_][A-Za-z]{2,3})?|4K';
+    final lead = RegExp('^\\s*\\|?\\s*($tag)$sep');
+    final trail = RegExp('$sep($tag)\\s*\$');
+    var text = raw;
+    for (var i = 0; i < 4; i++) {
+      final m = lead.firstMatch(text);
+      if (m == null || !languageTags.contains(m.group(1)!.toLowerCase())) {
+        break;
+      }
+      // "IT: Capítulo Dois": sigla que também é palavra, seguida de dois
+      // pontos, faz parte do título.
+      if (_wordTags.contains(m.group(1)!.toLowerCase()) &&
+          m.group(0)!.trim().endsWith(':')) {
+        break;
+      }
+      text = text.substring(m.end);
+    }
+    for (var i = 0; i < 4; i++) {
+      final m = trail.firstMatch(text);
+      if (m == null || !languageTags.contains(m.group(1)!.toLowerCase())) {
+        break;
+      }
+      text = text.substring(0, m.start);
+    }
+    // Etiquetas soltas em maiúsculas no meio/fim ("Gladiador EN 1080p").
+    text = text.replaceAllMapped(
+      RegExp(
+        r'(?<=^|\s)([A-Z]{2,3}(?:-[A-Z]{2})?|VOSTFR|MULTI|DUAL|LATAM)(?=\s|$)',
+      ),
+      (m) => _looseTags.contains(m.group(1)!.toLowerCase()) ? ' ' : m.group(0)!,
+    );
+    text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return text.isEmpty ? raw : text;
+  }
+
   /// "Casa de Papel S02E05 (2017) [PT] 1080p" → título, ano, temporada e
   /// episódio.
   factory SubtitleQuery.fromTitle(
     String raw, {
     List<String> languages = const ['pt-pt', 'pt-br', 'en'],
+    bool keepTags = false,
   }) {
-    var text = raw;
+    var text = keepTags ? raw : stripLanguageTags(raw);
     int? season, episode, year;
     final se = RegExp(
       r'\bS(\d{1,2})\s*E(\d{1,3})\b',
@@ -382,12 +542,47 @@ class SubDlProvider extends SubtitleProvider {
     ];
   }
 
+  /// Endereço de descarga a partir do campo "url" da pesquisa (caminho
+  /// relativo "/subtitle/123-456.zip" ou endereço completo).
+  static Uri downloadUrl(String handle) {
+    final full = Uri.tryParse(handle);
+    if (full != null && full.hasScheme && full.host.isNotEmpty) return full;
+    final path = handle.startsWith('/') ? handle : '/$handle';
+    return Uri.parse('https://dl.subdl.com$path');
+  }
+
   @override
   Future<SubtitleDocument> download(SubtitleResult result) async {
-    final url = Uri.https('dl.subdl.com', result.handle);
-    final file = await _http('GET', url);
+    final url = downloadUrl(result.handle);
+    // Sem chave primeiro (descarga anónima); se o servidor recusar, de novo
+    // com a chave (contas que a exigem).
+    var file = await _http('GET', url);
+    if (file.status != 200 && configured) {
+      file = await _http(
+        'GET',
+        url.replace(queryParameters: {'api_key': apiKey.trim()}),
+        headers: {'x-api-key': apiKey.trim()},
+      );
+    }
     if (file.status != 200) {
-      throw SubtitleProviderException('Descarga falhou (${file.status}).');
+      final head = file.bytes.length > 300
+          ? file.bytes.sublist(0, 300)
+          : file.bytes;
+      final text = utf8.decode(head, allowMalformed: true);
+      final blocked =
+          file.status == 403 ||
+          text.contains('cf-') ||
+          text.toLowerCase().contains('cloudflare');
+      throw SubtitleProviderException(
+        blocked
+            ? tr(
+                'O SubDL bloqueou a descarga (proteção do site). Tente o OpenSubtitles ou de novo mais tarde.',
+              )
+            : tr('O SubDL não tem este ficheiro ({0}, {1}).', [
+                file.status,
+                url.path,
+              ]),
+      );
     }
     final doc = subtitleFromArchive(file.bytes, result.name);
     return SubtitleDocument(

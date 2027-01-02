@@ -13,7 +13,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const GlobalIptv());
     await tester.pumpAndSettle();
-    expect(find.text('BEM-VINDO'), findsOneWidget);
+    expect(find.text('Bem-vindo'), findsOneWidget);
     expect(find.text('Vistos recentemente'), findsNothing);
     expect(find.text('As minhas contas'), findsOneWidget);
     final focused = FocusManager.instance.primaryFocus!.context!;

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import '../l10n/strings.dart';
 
@@ -125,4 +126,31 @@ String formatDelay(double seconds) {
   return rounded > 0
       ? tr('Mostrada {0} s mais tarde', [abs])
       : tr('Mostrada {0} s mais cedo', [abs]);
+}
+
+/// Grava a legenda num .srt temporário da app e devolve o caminho normal do
+/// sistema (C:\...\x.srt), que o mpv abre em todas as plataformas. Apaga
+/// as legendas temporárias com mais de 2 dias. Null se não conseguir gravar.
+Future<String?> writeSubtitleFile(String srt, {Directory? base}) async {
+  try {
+    final dir = Directory(
+      '${(base ?? Directory.systemTemp).path}${Platform.pathSeparator}global_iptv_legendas',
+    );
+    await dir.create(recursive: true);
+    final now = DateTime.now();
+    await for (final old in dir.list()) {
+      if (old is File &&
+          now.difference(await old.lastModified()) > const Duration(days: 2)) {
+        await old.delete().catchError((_) => old);
+      }
+    }
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}'
+      '${now.microsecondsSinceEpoch}-${srt.hashCode.toUnsigned(32)}.srt',
+    );
+    await file.writeAsString(srt, flush: true);
+    return file.absolute.path;
+  } catch (_) {
+    return null;
+  }
 }

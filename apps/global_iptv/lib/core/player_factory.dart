@@ -33,7 +33,10 @@ Map<String, String> mpvTuning({
     'cache-secs': vod ? '600' : (quick ? '5' : '20'),
     'demuxer-readahead-secs': vod ? '600' : (quick ? '5' : '20'),
     'demuxer-max-bytes': '${mib}MiB',
-    'demuxer-max-back-bytes': vod ? '48MiB' : '8MiB',
+    // Direto: guarda ~1 min do que já passou para recuar 10 s (pausar o
+    // direto e voltar atrás sem pedir nada ao servidor).
+    'demuxer-max-back-bytes': vod ? '48MiB' : (quick ? '8MiB' : '32MiB'),
+    if (!vod && !quick) 'force-seekable': 'yes',
     // Se o buffer esvaziar, espera 3 s de vídeo antes de continuar, em vez
     // de andar aos solavancos.
     'cache-pause-wait': vod ? '3' : (quick ? '0.5' : '1'),
@@ -152,6 +155,9 @@ class PlayerHandoff<T> {
     return value;
   }
 
+  /// Fecha já o leitor à espera (outro vídeo começou: não toca por baixo).
+  void clear() => _drop();
+
   void _drop() {
     _expire?.cancel();
     final value = _value;
@@ -160,6 +166,54 @@ class PlayerHandoff<T> {
     if (value != null) release(value);
   }
 }
+
+/// Evita leitores repetidos quando se clica várias vezes durante a
+/// passagem entre a pré-visualização e o ecrã inteiro (som a dobrar).
+class PlayerGate {
+  PlayerGate({this.settle = const Duration(milliseconds: 1200)});
+
+  final Duration settle;
+  int _open = 0;
+  DateTime? _last;
+
+  /// Há um leitor de ecrã inteiro aberto, ou um acabou de abrir/fechar.
+  bool get busy {
+    if (_open > 0) return true;
+    final last = _last;
+    return last != null && DateTime.now().difference(last) < settle;
+  }
+
+  /// Nenhum leitor aberto, mas um acabou de fechar ou de ser pedido.
+  bool get justChanged => _open == 0 && busy;
+
+  /// Um clique vai abrir o ecrã inteiro.
+  void opening() => _last = DateTime.now();
+
+  /// Abre só se não houver um leitor a abrir/aberto (cliques repetidos).
+  bool tryOpen() {
+    if (busy) return false;
+    opening();
+    return true;
+  }
+
+  void opened() => _open++;
+
+  /// Leitores de ecrã inteiro abertos agora.
+  int get openCount => _open;
+
+  /// Testes: começa sem leitores nem cliques recentes.
+  void reset() {
+    _open = 0;
+    _last = null;
+  }
+
+  void closed() {
+    if (_open > 0) _open--;
+    _last = DateTime.now();
+  }
+}
+
+final playerGate = PlayerGate();
 
 final playerHandoff = PlayerHandoff<(Player, VideoController)>(
   release: (value) => unawaited(value.$1.dispose()),

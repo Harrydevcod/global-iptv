@@ -16,6 +16,10 @@ class AudioTrack {
     this.subtitle = '',
     this.cover,
     this.group = '',
+    this.live = false,
+    this.restricted = false,
+    this.source = '',
+    this.onProgress,
   });
 
   final String path;
@@ -29,6 +33,19 @@ class AudioTrack {
 
   /// Álbum/livro de onde veio (para "A tocar de …").
   final String group;
+
+  /// Fluxo em direto: pode atualizar o título enquanto toca.
+  final bool live;
+
+  /// Conteúdo sem classificação adequada para o perfil Crianças.
+  final bool restricted;
+
+  /// De onde veio: 'radio', 'podcast' ou vazio (conteúdo local).
+  final String source;
+
+  /// Progresso próprio de conteúdos que não pertencem à biblioteca local.
+  final void Function(Duration position, Duration duration, bool done)?
+  onProgress;
 }
 
 enum AudioRepeat { off, all, one }
@@ -158,10 +175,25 @@ class AudioSession extends ChangeNotifier {
   DateTime? sleepAt;
   bool sleepAtEnd = false;
   Timer? _sleep;
+  Timer? _metadataTimer;
+  int _metadataGeneration = 0;
+  bool _metadataReading = false;
+  bool _currentCompleted = false;
 
   /// Guardar onde parou (liga ao "continuar a ver" do conteúdo local).
   void Function(String path, Duration position, Duration duration)? onProgress;
   DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// "Continuar a ouvir": chamado ao abrir e enquanto toca, também no rádio.
+  void Function(
+    AudioTrack track,
+    Duration position,
+    Duration duration,
+    bool done,
+    bool audiobook,
+    List<AudioTrack> queue,
+  )?
+  onListen;
 
   /// Ao começar a tocar (a app usa para manter viva no Android).
   VoidCallback? onActive;
@@ -179,7 +211,7 @@ class AudioSession extends ChangeNotifier {
   String get subtitle {
     final artist = tags['artist'];
     final album = tags['album'];
-    if (artist != null && album != null) return '$artist · $album';
+    if (artist != null && album != null) return '$artist   $album';
     return artist ?? current?.subtitle ?? '';
   }
 
@@ -229,6 +261,9 @@ class AudioSession extends ChangeNotifier {
   Future<void> _open(Duration start) async {
     final track = current;
     if (track == null) return;
+    _currentCompleted = false;
+    _metadataTimer?.cancel();
+    final generation = ++_metadataGeneration;
     tags = const {};
     position = start;
     duration = Duration.zero;
@@ -238,10 +273,30 @@ class AudioSession extends ChangeNotifier {
     await e.setRate(speed);
     await e.play();
     onActive?.call();
+    onListen?.call(track, start, Duration.zero, false, audiobook, queue);
     try {
-      tags = await e.tags();
+      final read = await e.tags();
+      if (generation != _metadataGeneration) return;
+      tags = read;
     } catch (_) {}
     notifyListeners();
+    if (track.live && generation == _metadataGeneration) {
+      _metadataTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+        if (_metadataReading) return;
+        _metadataReading = true;
+        try {
+          final read = await e.tags();
+          if (generation == _metadataGeneration && !mapEquals(tags, read)) {
+            tags = read;
+            notifyListeners();
+          }
+        } catch (_) {
+          // Uma emissora pode não enviar metadados.
+        } finally {
+          _metadataReading = false;
+        }
+      });
+    }
   }
 
   void _shuffleRest() {
@@ -279,7 +334,7 @@ class AudioSession extends ChangeNotifier {
 
   /// Volta ao início da faixa; se já estiver no início, à anterior.
   Future<void> previous() async {
-    if (!active) return;
+    if (!active || current?.live == true) return;
     if (position > const Duration(seconds: 3) || _at == 0) {
       await seek(Duration.zero);
       return;
@@ -299,7 +354,8 @@ class AudioSession extends ChangeNotifier {
   }
 
   Future<void> seek(Duration to) async {
-    if (!active) return;
+    if (!active || current?.live == true) return;
+    _currentCompleted = false;
     final max = duration > Duration.zero ? duration : to;
     final clamped = to < Duration.zero ? Duration.zero : (to > max ? max : to);
     position = clamped;
@@ -355,6 +411,7 @@ class AudioSession extends ChangeNotifier {
   }
 
   Future<void> _finished() async {
+    _currentCompleted = true;
     _saveNow(done: true);
     if (sleepAtEnd) {
       sleepAtEnd = false;
@@ -381,16 +438,31 @@ class AudioSession extends ChangeNotifier {
 
   void _saveNow({bool done = false}) {
     final track = current;
-    if (track == null || onProgress == null) return;
+    if (track == null) return;
     _lastSave = DateTime.now();
     final d = duration;
-    if (d <= Duration.zero) return;
+    onListen?.call(
+      track,
+      done ? d : position,
+      d,
+      done || _currentCompleted,
+      audiobook,
+      queue,
+    );
+    if (track.live) return;
+    if (track.onProgress != null) {
+      track.onProgress!(position, d, done || _currentCompleted);
+      return;
+    }
+    if (track.restricted || onProgress == null || d <= Duration.zero) return;
     onProgress!(track.path, done ? d : position, d);
   }
 
   /// Fecha o leitor (botão ✕ da barra).
   Future<void> stop() async {
     _saveNow();
+    _metadataGeneration++;
+    _metadataTimer?.cancel();
     _sleep?.cancel();
     sleepAt = null;
     sleepAtEnd = false;
