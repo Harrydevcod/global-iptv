@@ -1,13 +1,12 @@
 {
-  "build": 1798896133,
-  "version": "0.44.4",
-  "commit": "00ba615",
-  "file": "app-1798896133.js",
-  "size": 1690698,
-  "sig": "AQjxJTIXUiCljc4i0IEFjK/xJeD/WZzP8KswFl1bF/gt6gHm7XlHBuxL9wdlfvlDUd6sZSiqpUoRizHIv55TDg==",
+  "build": 1798897235,
+  "version": "0.44.5",
+  "commit": "722d51b",
+  "file": "app-1798897235.js",
+  "size": 1691881,
+  "sig": "VwhNLRrB3aXWjX5shcmLM3gTHx4kwfecVjxw8DVIrITRJcuHNcq0F61FnGKB+wRBO+I25tUqak9yyX8cSU+eAg==",
   "shell": 1,
   "notes": [
-    "Troca de canal mais rápida ao carregar várias vezes seguidas: o nome e o guia mudam logo, mas só abre o canal onde parar (antes abria cada canal de passagem, o que prendia a TV e atrasava o último).",
-    "Carregar OK duas vezes depressa já não abre o leitor duas vezes por cima um do outro."
+    "Direto sempre perto da emissão: se um canal ficar mais de 45 s atrás do direto (20 s em baixa latência), por paragens a carregar, a app religa-o no direto sozinha. Não conta quando pôs em pausa, nem na pré-visualização, nem ao recuar no direto."
   ]
 }
