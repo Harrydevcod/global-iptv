@@ -44,7 +44,7 @@ import 'dart:io';
 /// Versão da app (do pubspec; o GitHub Actions passa-a com --dart-define).
 const appVersion = String.fromEnvironment(
   'GLOBAL_VERSION',
-  defaultValue: '0.46.3',
+  defaultValue: '0.47.0',
 );
 
 /// N.º da compilação no GitHub Actions (vazio em compilações locais).
@@ -908,7 +908,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           title: Text(tr('Atraso no direto')),
                           subtitle: Text(
                             tr(
-                              'Baixa latência fica mais perto da emissão (bom para desporto), mas pára mais em redes instáveis. Vale a partir do próximo canal.',
+                              'Automático recupera sozinho o atraso depois de pausas ou paragens. Baixa latência fica mais perto da emissão (desporto), mas pára mais em redes instáveis. Estável não mexe no atraso. Vale a partir do próximo canal.',
                             ),
                           ),
                         ),

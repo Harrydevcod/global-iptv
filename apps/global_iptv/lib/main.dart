@@ -2292,12 +2292,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// reserva; acelera 5% até voltar a ~3 s ou salta para o direto.
   void watchLatency() {
     latencyTimer?.cancel();
-    if (!widget.live || !qualityPrefs.lowLatency) return;
+    if (!widget.live || !qualityPrefs.watchesLatency) return;
     latencyTimer = Timer.periodic(
       const Duration(seconds: 1),
       (_) => unawaited(tuneLatency()),
     );
   }
+
+  DateTime? lastStallAt;
 
   Future<void> tuneLatency() async {
     if (!mounted || casting != null || failed || zapWatch != null) return;
@@ -2308,7 +2310,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
         DateTime.now().difference(opened) < const Duration(seconds: 10)) {
       return;
     }
+    if (player.state.buffering) lastStallAt = DateTime.now();
     if (!player.state.playing || player.state.buffering) return;
+    final auto = !qualityPrefs.lowLatency;
+    // Automático: depois de uma paragem a rede está fraca; não gasta a
+    // reserva a acelerar durante 30 s.
+    final stall = lastStallAt;
+    if (auto &&
+        stall != null &&
+        DateTime.now().difference(stall) < const Duration(seconds: 30)) {
+      if (playbackRate != 1.0) {
+        playbackRate = 1.0;
+        unawaited(player.setRate(1.0));
+      }
+      return;
+    }
     final native = player.platform;
     if (native is! NativePlayer) return;
     double? ahead;
@@ -2320,7 +2336,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     if (ahead == null || !mounted) return;
-    final step = latencyStep(ahead, playbackRate);
+    final step = latencyStep(ahead, playbackRate, auto: auto);
     if (step.jump) {
       // Só salta se continuar longe do direto 5 s seguidos.
       if (++farChecks < 5) return;

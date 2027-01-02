@@ -1317,4 +1317,6 @@ const enStrings = <String, String>{
       'The TV and the PC must be on the same network. If Windows asks, allow access on private networks. Closes in {0}:{1}.',
   'Sair da app?': 'Exit the app?',
   'Ficar': 'Stay',
+  'Automático recupera sozinho o atraso depois de pausas ou paragens. Baixa latência fica mais perto da emissão (desporto), mas pára mais em redes instáveis. Estável não mexe no atraso. Vale a partir do próximo canal.':
+      'Automatic catches up on its own after pauses or stalls. Low latency stays closer to the broadcast (sports) but stalls more on unstable networks. Stable leaves the delay alone. Applies from the next channel.',
 };

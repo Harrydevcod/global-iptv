@@ -9,6 +9,16 @@ O n.º da compilação é o do GitHub Actions e sobe sozinho a cada envio.
 - Subir o **meio** (0.10, 0.11…) a cada conjunto de funcionalidades;
   o **último** (0.9.1…) só para correções.
 
+## 0.47.0 — Atraso do direto tratado sozinho
+
+- Novo modo "Automático" (por omissão, PC e Android): o direto vigia o
+  atraso e, se passar de ~15 s (depois de uma pausa, de uma paragem ou
+  de o servidor começar muito atrás), acelera 3 % sem se notar até ficar
+  a ~10 s da emissão. Acima de 45 s volta a ligar no ponto mais recente.
+  Depois de uma paragem espera 30 s antes de acelerar.
+- "Baixa latência" (desporto, ~3 s) e "Estável" (não mexe no atraso)
+  continuam em Definições > Qualidade de vídeo > Atraso no direto.
+
 ## 0.46.3 — Ecrã inteiro nunca fica preso ao voltar
 
 - Corrige a 0.46.2: depois de abrir um leitor, a lista deixava de
