@@ -1,12 +1,13 @@
 {
-  "build": 1798548592,
-  "version": "0.44.3",
-  "commit": "4c3d969",
-  "file": "app-1798548592.js",
-  "size": 1690080,
-  "sig": "SVZPwq/PCpkLfx97NXAR0KLYsW7wiQ3xD+XMOZ3RC7tFagLIRiuoeJyb9CrX8O7WaftI1zq7NqJrUPxzxZPgDw==",
+  "build": 1798896133,
+  "version": "0.44.4",
+  "commit": "00ba615",
+  "file": "app-1798896133.js",
+  "size": 1690698,
+  "sig": "AQjxJTIXUiCljc4i0IEFjK/xJeD/WZzP8KswFl1bF/gt6gHm7XlHBuxL9wdlfvlDUd6sZSiqpUoRizHIv55TDg==",
   "shell": 1,
   "notes": [
-    "Pesquisa inteligente mais robusta: carregar OK várias vezes faz só uma pergunta; uma resposta atrasada já não apaga a pergunta nova; sair da Pesquisa a meio não muda o foco noutro ecrã; sem resposta em 20 s mostra aviso em vez de ficar preso; mensagens claras para chave recusada, limite de pedidos e pedido não percebido."
+    "Troca de canal mais rápida ao carregar várias vezes seguidas: o nome e o guia mudam logo, mas só abre o canal onde parar (antes abria cada canal de passagem, o que prendia a TV e atrasava o último).",
+    "Carregar OK duas vezes depressa já não abre o leitor duas vezes por cima um do outro."
   ]
 }
